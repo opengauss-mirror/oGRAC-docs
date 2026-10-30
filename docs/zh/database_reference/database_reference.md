@@ -176,6 +176,28 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='PAGE_CLEAN_MODE
 ALTER SYSTEM SET PAGE_CLEAN_MODE = ALL SCOPE=MEMORY;
 ```
 
+## **PAGE_SIZE**
+
+**参数描述**
+
+数据库页大小，建库时确定。
+
+**取值范围**
+
+`8K`、`16K`、`32K`。
+
+**默认值**
+
+`8K`。
+
+**生效方式**
+
+**只读参数**（`MODIFIABLE=FALSE`、`EFFECTIVE=reboot`）：建库后不能通过 `ALTER SYSTEM SET` 修改，设置会报 `OG-00203, PAGE_SIZE is a readonly parameter`。
+
+**配置建议**
+
+页大小在创建数据库时确定，建库后不可更改；规划时按行宽与 I/O 特征选择。
+
 ## **ENABLE_QUICK_CKPT**
 
 **结论**：该参数在 7.0.0-LTS 安装包中不存在，本节不提供参数定义；待升级到包含提交 `34f2b0f` 的版本后，在对应版本文档中补充定义。
@@ -738,6 +760,30 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'BACKUP_RETRY'
 ALTER SYSTEM SET BACKUP_RETRY = TRUE SCOPE=MEMORY;
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'BACKUP_RETRY';
 ```
+
+## **NBU_BACKUP_TIMEOUT**
+
+**参数描述**
+
+向 NBU 代理**发送数据时的等待超时，单位为秒**。
+
+`bak_agent_send`（`pkg/src/kernel/backup/bak_common.c`）把该值乘 `MILLISECS_PER_SECOND` 后作为 `cs_uds_send_timed` 的等待上限；接收侧使用另一个默认超时参数。它**不是整个备份任务的执行上限**——备份总时长超过该值不会因此直接超时。
+
+**取值范围**
+
+整数，`[1,4294967295]`，单位秒。
+
+**默认值**
+
+`90`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+仅在向 NBU 发送阻塞、介质背压等场景评估调大；不要按备份集大小直接调整。
 
 ## **BATCH_FLUSH_CAPACITY**
 
@@ -2586,6 +2632,132 @@ OG-00202, The parameter value "LOG_FILE_NAME_CONVERT" was invalid
 
 **配置建议**：RAFT 日志写入压力大、出现等待时可适当增大；增大占用更多内存。
 
+## **RAFT_ELECTION_TIMEOUT**
+
+**参数描述**
+
+RAFT 选举超时，**单位为秒**。
+
+**取值范围**
+
+整数，`[3, 60]`，单位秒。
+
+**默认值**
+
+`5`。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+保持默认值；网络抖动较大的部署可适当调大，但会延长选举完成时间。
+
+## **RAFT_FAILOVER_LIB_TIMEOUT**
+
+**参数描述**
+
+RAFT 故障切换库超时，**单位为秒**。
+
+下发给 RAFT 库之前会乘 `MILLISECS_PER_SECOND`；默认 `600` 即 10 分钟。
+
+**取值范围**
+
+大于等于 `5` 的整数，单位秒；视图 `RANGE` 为 `[5, -)`，表示未给出上限。
+
+**默认值**
+
+`600`（10 分钟）。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+按故障切换可接受时长设置；调大会延长切换判定时间。
+
+## **RAFT_LAYOUT_INFO**
+
+**参数描述**
+
+RAFT 集群布局信息。
+
+启动加载时该值若为空，`attr->raft_layout_info` 被置为空串；但 `repl_raft.c` 随后仍**无条件**调用 `raft_lib_set_param("RAFT_LAYOUT_INFO", …)` 把该值传给 RAFT 库——空值也会调用设置接口。
+
+**取值范围**
+
+字符串；参数视图未提供范围。
+
+**默认值**
+
+空。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+该值由集群建立流程维护，不建议人工修改；需要重建集群关系时应使用配套的 RAFT 管理接口。
+
+## **RAFT_LOCAL_ADDR**
+
+**参数描述**
+
+本节点的 RAFT 通信地址。
+
+启动时与 `RAFT_NODE_ID`、`RAFT_PEER_IDS`、`RAFT_PEER_ADDRS`、`RAFT_KUDU_DIR` 一起传给 RAFT 库（`repl_raft.c`），用于建立节点间通信。
+
+**取值范围**
+
+字符串（`IP:端口`）；参数视图未提供范围。
+
+**默认值**
+
+空（未配置）。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+启用 RAFT（`ENABLE_RAFT=TRUE`）时必须配置本节点地址，并与对端地址列表一致；未启用 RAFT 时保持为空。
+
+## **RAFT_NODE_ID**
+
+**参数描述**
+
+RAFT 节点编号。
+
+**取值范围**
+
+大于等于 `1` 的整数；视图 `RANGE` 为 `[1,-)`，表示未给出上限。
+
+**默认值**
+
+空（未配置）。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+集群内必须唯一，并与 `RAFT_PEER_IDS`（对端节点**编号**列表）、`RAFT_PEER_ADDRS`（对端地址列表）以及本节点 `RAFT_LOCAL_ADDR` 共同规划，保证编号与地址映射一致。注意 `RAFT_PEER_IDS` 存的是编号，不要填入 `IP:端口`。
+
 ## **RAFT_LOG_LEVEL**
 
 **参数说明**：RAFT 日志级别，数值越大输出越详细。
@@ -2695,6 +2867,54 @@ OG-00202, The parameter value "LOG_FILE_NAME_CONVERT" was invalid
 **依赖与配置建议**
 仅在启用 RAFT 且评估日志负载、内存预算后调整；避免为缓存分配过多内存。变更前规划重启及回退窗口。
 
+## **RAFT_MAX_SIZE_PER_MSG**
+
+**参数描述**
+
+RAFT 单条消息的最大容量。
+
+**取值范围**
+
+容量值，**不小于 `64M`**；视图 `RANGE` 为 `[64M,-)`，表示未给出上限。
+
+**默认值**
+
+`128M`。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+按日志/消息大小与网络 MTU 评估；调大会增加单次发送的内存占用。
+
+## **RAFT_MEMORY_THRESHOLD**
+
+**参数描述**
+
+RAFT 使用的内存阈值，按容量描述。
+
+**取值范围**
+
+容量值；参数视图未提供范围。
+
+**默认值**
+
+`5G`。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+按实例内存总量与 RAFT 日志量评估，预留足够余量，避免与数据库缓冲池争抢内存。
+
 ## **RAFT_START_MODE**
 
 **参数描述**
@@ -2728,6 +2948,32 @@ OG-00202, The parameter value "LOG_FILE_NAME_CONVERT" was invalid
 
 **依赖与配置建议**
 仅在按 RAFT 安全部署方案准备好各节点所需材料和目录权限后设置；避免把目录内容或密钥写入命令输出、日志和截图。未启用 RAFT 时保持默认值。
+
+## **RAFT_KUDU_DIR**
+
+**参数描述**
+
+RAFT 使用的本地数据目录。
+
+启动加载时若该值为空，内核会把它补成默认目录 `<数据目录>/kudu`（`pkg/src/kernel/replication/repl_raft.c`），再传给 RAFT 库。
+
+**取值范围**
+
+字符串（目录路径）；参数视图未提供范围。
+
+**默认值**
+
+空（启动时按 `<数据目录>/kudu` 处理）。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+仅在需要把 RAFT 数据放到独立磁盘时显式指定；目录需预先存在且属主为数据库用户。
 
 ## **REPL_AUTH**
 
