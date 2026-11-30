@@ -7,3 +7,7 @@ sections:
         href: ./a_compatibility/index.md
       - label: 系统函数
         href: ./a_compatibility/system_functions.md
+      - label: SELECT
+        sections:
+          - label: OFFSET FETCH
+            href: ./a_compatibility/SELECT/OFFSET_FETCH.md
