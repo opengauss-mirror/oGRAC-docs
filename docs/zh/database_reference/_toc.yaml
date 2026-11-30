@@ -5,3 +5,7 @@ sections:
     href: ./database_reference.md
   - label: RBP加速恢复参考
     href: ./rbp_accelerated_recovery_reference.md
+  - label: 基于内存语义的GBP参考
+    sections:
+      - label: GBP参数说明
+        href: ./gbp_reference/gbp_parameters.md
