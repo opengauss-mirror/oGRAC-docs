@@ -5,3 +5,7 @@ sections:
     sections:
       - label: CMS磁盘阈值管理检测
         href: ./resource_pooling/CMS_disk_usage_readonly_protection.md
+  - label: 基于内存语义的GBP
+    sections:
+      - label: 基于内存语义的全局缓冲池（GBP）
+        href: ./global_buffer_pool/memory_semantic_gbp.md
