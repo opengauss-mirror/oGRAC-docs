@@ -1,3 +1,8 @@
+---
+description: "介绍 oGRAC A 兼容模式下使用 Bison 解析器时的 SELECT OFFSET FETCH 语法，包括分页、按行数或百分比取行，以及结合 ORDER BY 保留边界并列行。"
+keywords: [oGRAC, A 兼容模式, Bison, SELECT, OFFSET FETCH, 分页查询, PERCENT, WITH TIES, ORDER BY]
+---
+
 # OFFSET FETCH
 
 ## 功能描述
