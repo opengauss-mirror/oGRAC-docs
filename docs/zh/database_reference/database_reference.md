@@ -564,6 +564,307 @@ RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所�
 
 - 一般保持默认值。
 
+## **_TABLE_COMPRESS_ALGO**
+
+**参数描述**
+
+设置新建表的默认压缩算法。`NONE` 表示不启用默认压缩，`ZSTD` 表示默认使用 ZSTD 压缩。显式指定的压缩算法优先于该默认值。
+
+**类型与取值范围**
+
+`OG_TYPE_VARCHAR`；`NONE`、`ZSTD`。
+
+**默认值**
+
+`NONE`。
+
+**生效方式**
+
+实例级，立即生效。新建对象时读取该值，修改不会自动重写或解压已有表。
+
+**设置示例**
+
+以下使用 `SCOPE=MEMORY` 临时修改；持久化配置使用 `SCOPE=BOTH`。测试后恢复修改前记录的运行值。
+
+```sql
+ALTER SYSTEM SET _TABLE_COMPRESS_ALGO = ZSTD SCOPE=MEMORY;
+SHOW PARAMETERS _TABLE_COMPRESS_ALGO;
+```
+
+**配置建议**
+
+默认压缩适用于用户位图表空间中的普通堆表，不适用于临时表及子分区表等不满足条件的对象。不符合默认压缩条件的表不会因将此参数设为 `ZSTD` 而自动获得压缩能力。结合实际数据评估压缩率、CPU 开销和读写性能。
+
+实际写入压缩表还要求表空间具有可用于压缩的数据文件。7.0.0 的集群模式不支持创建 `COMPRESS` 数据文件，参见 [CREATE TABLESPACE](../sql_reference/create_tablespace.md)。单个运行节点也可能启用了集群模式，应查询 `CLUSTER_DATABASE` 确认。参数设置成功或表元数据显示 `ZSTD`，均不能单独证明压缩数据写入可用。
+
+## **_TABLE_COMPRESS_BUFFER_SIZE**
+
+**参数描述**
+
+设置表页面压缩操作预留缓冲区的大小。启用缓冲区时，从临时内存池分配 VM 页，用于压缩操作的临时缓冲。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`，单位为字节，支持容量单位；`[16M, MIN(1G, TEMP_BUFFER_SIZE)]`，边界均包含。
+
+**默认值**
+
+`16M`。
+
+**生效方式**
+
+实例级，修改后重启生效。
+
+**设置示例**
+
+使用 `SCOPE=PFILE` 写入配置文件，重启后核对 `RUNTIME_VALUE`。修改前备份配置，回退时恢复配置并重启。
+
+```sql
+SHOW PARAMETERS TEMP_BUFFER_SIZE;
+ALTER SYSTEM SET _TABLE_COMPRESS_BUFFER_SIZE = '32M' SCOPE=PFILE;
+-- 重启实例后核对实际生效值。
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS
+WHERE NAME = '_TABLE_COMPRESS_BUFFER_SIZE';
+```
+
+**配置建议**
+
+与 `_TABLE_COMPRESS_ENABLE_BUFFER` 配合使用。上调前应为临时表、排序等其他临时内存使用者保留空间。即使缓冲开关关闭，配置值仍须满足大小约束；不能直接将 `1G` 作为所有实例均可设置的上限。
+
+## **_TABLE_COMPRESS_ENABLE_BUFFER**
+
+**参数描述**
+
+控制是否为表页面压缩预留缓冲区。`TRUE` 表示预留并优先使用缓冲区；`FALSE` 表示不预留，压缩操作按需申请临时内存。预留缓冲区不足时，压缩路径仍可尝试从系统内存分配缓冲。
+
+**类型与取值范围**
+
+`OG_TYPE_BOOLEAN`；`FALSE`、`TRUE`。
+
+**默认值**
+
+`FALSE`。
+
+**生效方式**
+
+实例级，修改后重启生效。
+
+**设置示例**
+
+使用 `SCOPE=PFILE` 写入配置文件，重启后核对 `RUNTIME_VALUE`。修改前备份配置，回退时恢复配置并重启。
+
+```sql
+ALTER SYSTEM SET _TABLE_COMPRESS_ENABLE_BUFFER = TRUE SCOPE=PFILE;
+-- 重启实例后查询 RUNTIME_VALUE。
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS
+WHERE NAME = '_TABLE_COMPRESS_ENABLE_BUFFER';
+```
+
+**配置建议**
+
+该开关控制压缩缓冲分配方式，不决定表是否压缩。启用前检查 `_TABLE_COMPRESS_BUFFER_SIZE` 与 `TEMP_BUFFER_SIZE`，结合压缩并发和临时内存占用评估。
+
+缓冲区开关和大小参数不会解除表压缩对表空间、数据文件及部署模式的限制。
+
+## **_TEMPTABLE_SUPPORT_BATCH_INSERT**
+
+**参数描述**
+
+控制会话级和事务级临时表是否允许使用批量插入执行路径。`TRUE` 允许临时表进入该路径，`FALSE` 关闭此项支持。
+
+**类型与取值范围**
+
+`OG_TYPE_BOOLEAN`；`FALSE`、`TRUE`。
+
+**默认值**
+
+`FALSE`。
+
+**生效方式**
+
+实例级，立即生效。
+
+**设置示例**
+
+以下使用 `SCOPE=MEMORY` 临时修改；持久化配置使用 `SCOPE=BOTH`。测试后恢复修改前记录的运行值。
+
+```sql
+ALTER SYSTEM SET _TEMPTABLE_SUPPORT_BATCH_INSERT = TRUE SCOPE=MEMORY;
+SHOW PARAMETERS _TEMPTABLE_SUPPORT_BATCH_INSERT;
+```
+
+**配置建议**
+
+实际是否采用批量路径还取决于执行器、表类型及其他限制。存在需执行的触发器或启用表级逻辑复制时，相关检查会禁止批量路径。验证时检查批量写入的数据正确性；一次普通 `INSERT` 成功不能证明使用了批量路径。
+
+启用前应覆盖会话级和事务级临时表的多行写入、提交、回滚及连接退出场景，并检查实例日志。未完成目标构建版本的回归验证前，建议保持默认值 `FALSE`。
+
+## **_THREAD_STACK_SIZE**
+
+**参数描述**
+
+设置内核相关线程所使用的线程栈大小，启动时也用于初始化 reactor 线程的栈大小。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`，单位为字节，支持容量单位；配置校验范围为 `[256K, 7.5M]`。在 Linux 上，启动时还要求不超过 `MIN(RLIMIT_STACK, 8M) - 512K`；`RLIMIT_STACK` 为无限制时按 `8M` 参与计算。
+
+**默认值**
+
+`512K`。
+
+**生效方式**
+
+实例级，修改后重启生效。
+
+**设置示例**
+
+使用 `SCOPE=PFILE` 写入配置文件，重启后核对 `RUNTIME_VALUE`。修改前备份配置，回退时恢复配置并重启。
+
+在启动数据库的操作系统用户环境中执行 `ulimit -s`，确认线程栈限制后修改：
+
+```sql
+ALTER SYSTEM SET _THREAD_STACK_SIZE = '1M' SCOPE=PFILE;
+-- 重启实例后查询 RUNTIME_VALUE。
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS
+WHERE NAME = '_THREAD_STACK_SIZE';
+```
+
+**配置建议**
+
+栈过小可能无法满足调用深度需求，过大会增加线程内存开销。`7.5M` 是配置上限，不代表当前操作系统设置允许以该值启动。调整前同时评估线程数和内存预算。
+
+## **_TX_ROLLBACK_PROC_NUM**
+
+**参数描述**
+
+设置后台事务回滚工作线程数量，用于后台回滚及恢复相关工作，不是用户事务中单条 `ROLLBACK` 的并行度开关。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`；`1`、`2`。
+
+**默认值**
+
+`2`。
+
+**生效方式**
+
+实例级，修改后重启生效。
+
+**设置示例**
+
+使用 `SCOPE=PFILE` 写入配置文件，重启后核对 `RUNTIME_VALUE`。修改前备份配置，回退时恢复配置并重启。
+
+```sql
+ALTER SYSTEM SET _TX_ROLLBACK_PROC_NUM = 1 SCOPE=PFILE;
+-- 重启实例后查询 RUNTIME_VALUE。
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS
+WHERE NAME = '_TX_ROLLBACK_PROC_NUM';
+```
+
+**配置建议**
+
+结合后台回滚负载、恢复耗时和资源占用评估。合法值设置及回读仅证明配置生效，后台回滚能力应在隔离测试环境中单独验证。
+
+## **_UNDO_ACTIVE_SEGMENTS**
+
+**参数描述**
+
+设置事务分配可使用的活动 UNDO 段数量，不改变数据库已经配置的 UNDO 总段数。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`；`[2, MIN(4096, _UNDO_SEGMENTS)]`，允许等于 `_UNDO_SEGMENTS`。
+
+**默认值**
+
+内核默认 `32`；标准安装脚本配置为 `64`，以实际安装配置为准。
+
+**生效方式**
+
+数据库级，立即生效。
+
+**设置示例**
+
+以下使用 `SCOPE=MEMORY` 临时修改；持久化配置使用 `SCOPE=BOTH`。测试后恢复修改前记录的运行值。
+
+```sql
+SHOW PARAMETERS _UNDO_SEGMENTS;
+-- 确认 _UNDO_SEGMENTS 不小于 32 后执行。
+ALTER SYSTEM SET _UNDO_ACTIVE_SEGMENTS = 32 SCOPE=MEMORY;
+SHOW PARAMETERS _UNDO_ACTIVE_SEGMENTS;
+```
+
+**配置建议**
+
+结合事务并发和段争用评估。`_UNDO_SEGMENTS` 是 UNDO 总段数，不能为测试此参数而随意修改。启用自治事务独立段绑定时，应使活动段数大于 `_UNDO_AUTON_TRANS_SEGMENTS`，以保留普通事务与自治事务分段的效果。缩小活动段数不等于立即回收所有对应空间。
+
+## **_UNDO_AUTON_BIND_OWN_SEGMENT**
+
+**参数描述**
+
+控制自治事务是否绑定独立的 UNDO 段集合。为 `TRUE` 且 `_UNDO_ACTIVE_SEGMENTS` 大于 `_UNDO_AUTON_TRANS_SEGMENTS` 时，自治事务从预留段集合分配 UNDO 段，普通事务使用其余活动段。
+
+**类型与取值范围**
+
+`OG_TYPE_BOOLEAN`；`FALSE`、`TRUE`。
+
+**默认值**
+
+`FALSE`。
+
+**生效方式**
+
+实例级，立即生效。
+
+**设置示例**
+
+以下使用 `SCOPE=MEMORY` 临时修改；持久化配置使用 `SCOPE=BOTH`。测试后恢复修改前记录的运行值。
+
+```sql
+SHOW PARAMETERS _UNDO_ACTIVE_SEGMENTS;
+SHOW PARAMETERS _UNDO_AUTON_TRANS_SEGMENTS;
+ALTER SYSTEM SET _UNDO_AUTON_BIND_OWN_SEGMENT = TRUE SCOPE=MEMORY;
+SHOW PARAMETERS _UNDO_AUTON_BIND_OWN_SEGMENT;
+```
+
+**配置建议**
+
+若活动段数小于或等于自治事务预留段数，UNDO 段分配会使用共享活动段集合，不能仅凭开关值为 `TRUE` 判断已实现独立绑定。调整前核对活动段数、预留段数及自治事务并发量。
+
+## **_UNDO_AUTON_TRANS_SEGMENTS**
+
+**参数描述**
+
+设置自治事务使用的事务段数量；启用独立 UNDO 段绑定时，该值还决定自治事务预留的 UNDO 段集合大小。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`；校验逻辑要求 `1 <= 值 < MIN(4096, _UNDO_SEGMENTS)`，即 `[1, MIN(4095, _UNDO_SEGMENTS - 1)]`。对于标准安装脚本中的 `_UNDO_SEGMENTS=1024`，可用范围为 `[1, 1023]`。
+
+**默认值**
+
+`1`。
+
+**生效方式**
+
+数据库级，立即生效。
+
+**设置示例**
+
+以下使用 `SCOPE=MEMORY` 临时修改；持久化配置使用 `SCOPE=BOTH`。测试后恢复修改前记录的运行值。
+
+```sql
+SHOW PARAMETERS _UNDO_SEGMENTS;
+ALTER SYSTEM SET _UNDO_AUTON_TRANS_SEGMENTS = 1 SCOPE=MEMORY;
+SHOW PARAMETERS _UNDO_AUTON_TRANS_SEGMENTS;
+```
+
+**配置建议**
+
+必须小于 UNDO 总段数，避免挤占普通事务可用的事务段。若需要独立 UNDO 段绑定，还应使其小于 `_UNDO_ACTIVE_SEGMENTS`。7.0.0 参数视图声明范围为 `[1, 1024)`；实际可用范围还须满足上述校验条件。
+
 ## 数据库参数配置说明
 
 ### 1. 全局共享内存
@@ -648,14 +949,34 @@ RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所�
 
 #### `_UNDO_AUTO_SHRINK`
 
-**作用**：控制是否启用 Undo Segment 的自动收缩功能。
+**参数描述**
 
-**取值**：
+控制系统监控线程是否周期性执行 UNDO 段自动收缩。`TRUE` 开启，`FALSE` 关闭。
 
-- `true`：启用自动收缩
-- `false`：禁用自动收缩
+**类型与取值范围**
 
-**默认值**：`true`
+`OG_TYPE_BOOLEAN`；`FALSE`、`TRUE`。
+
+**默认值**
+
+内核默认 `TRUE`；标准安装脚本配置为 `FALSE`，以实际安装配置为准。
+
+**生效方式**
+
+实例级，立即生效。
+
+**设置示例**
+
+以下使用 `SCOPE=MEMORY` 临时修改；持久化配置使用 `SCOPE=BOTH`。测试后恢复修改前记录的运行值。
+
+```sql
+ALTER SYSTEM SET _UNDO_AUTO_SHRINK = TRUE SCOPE=MEMORY;
+SHOW PARAMETERS _UNDO_AUTO_SHRINK;
+```
+
+**配置建议**
+
+自动收缩由后台周期任务触发，还取决于段和页面是否满足回收条件。开启后不会立即缩小 UNDO 数据文件的物理大小。应结合 UNDO 使用量和长期查询需求观察效果；本参数与 `_UNDO_AUTO_SHRINK_INACTIVE` 控制的非活动段收缩不等同。
 
 ### 4. 进程类
 
