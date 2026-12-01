@@ -5,3 +5,5 @@ sections:
     href: ./client_tool/ogsql_instructions.md
   - label: rbps使用说明
     href: ./server_tool/rbps_instructions.md
+  - label: dual_ctl使用说明
+    href: ./server_tool/dual_ctl_instructions.md

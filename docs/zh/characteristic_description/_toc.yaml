@@ -9,3 +9,9 @@ sections:
     sections:
       - label: 基于内存语义的全局缓冲池（GBP）
         href: ./global_buffer_pool/memory_semantic_gbp.md
+  - label: 双集群说明
+    sections:
+      - label: 双集群搭建指南
+        href: ./dual_cluster_description/dual_cluster_setup_guide.md
+      - label: 双集群操作说明文档
+        href: ./dual_cluster_description/dual_cluster_operations_guide.md
