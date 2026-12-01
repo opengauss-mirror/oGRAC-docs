@@ -21,7 +21,7 @@ oGRAC 分区表提供四种分区策略，分别应对不同使用场景。
 
 **PartitionOpt:**
 
-![PartitionOpt](public_sys-resources/分区表管理/PartitionOpt.svg)
+![PartitionOpt](public_sys-resources/partitioned_tables_management/PartitionOpt.svg)
 
 ```
 PartitionOpt
@@ -33,7 +33,7 @@ PartitionOpt
 
 **RangePartitionOpt:**
 
-![RangePartitionOpt](public_sys-resources/分区表管理/RangePartitionOpt.svg)
+![RangePartitionOpt](public_sys-resources/partitioned_tables_management/RangePartitionOpt.svg)
 
 ```
 RangePartitionOpt
@@ -46,7 +46,7 @@ referenced by:
 
 **RangePartitionItem:**
 
-![RangePartitionItem](public_sys-resources/分区表管理/RangePartitionItem.svg)
+![RangePartitionItem](public_sys-resources/partitioned_tables_management/RangePartitionItem.svg)
 
 ```
 RangePartitionItem
@@ -60,7 +60,7 @@ referenced by:
 
 **ListPartitionOpt:**
 
-![ListPartitionOpt](public_sys-resources/分区表管理/ListPartitionOpt.svg)
+![ListPartitionOpt](public_sys-resources/partitioned_tables_management/ListPartitionOpt.svg)
 
 ```
 ListPartitionOpt
@@ -73,7 +73,7 @@ referenced by:
 
 **ListPartitionItem:**
 
-![ListPartitionItem](public_sys-resources/分区表管理/ListPartitionItem.svg)
+![ListPartitionItem](public_sys-resources/partitioned_tables_management/ListPartitionItem.svg)
 
 ```
 ListPartitionItem
@@ -86,7 +86,7 @@ referenced by:
 
 **HashPartitionOpt:**
 
-![HashPartitionOpt](public_sys-resources/分区表管理/HashPartitionOpt.svg)
+![HashPartitionOpt](public_sys-resources/partitioned_tables_management/HashPartitionOpt.svg)
 
 ```
 HashPartitionOpt
@@ -99,7 +99,7 @@ referenced by:
 
 **HashPartitionItem1:**
 
-![HashPartitionItem1](public_sys-resources/分区表管理/HashPartitionItem1.svg)
+![HashPartitionItem1](public_sys-resources/partitioned_tables_management/HashPartitionItem1.svg)
 
 ```
 HashPartitionItem1
@@ -112,7 +112,7 @@ referenced by:
 
 **HashPartitionItem2:**
 
-![HashPartitionItem2](public_sys-resources/分区表管理/HashPartitionItem2.svg)
+![HashPartitionItem2](public_sys-resources/partitioned_tables_management/HashPartitionItem2.svg)
 
 ```
 HashPartitionItem2
@@ -125,7 +125,7 @@ referenced by:
 
 **IntervalPartitionOpt:**
 
-![IntervalPartitionOpt](public_sys-resources/分区表管理/IntervalPartitionOpt.svg)
+![IntervalPartitionOpt](public_sys-resources/partitioned_tables_management/IntervalPartitionOpt.svg)
 
 ```
 IntervalPartitionOpt
@@ -138,7 +138,7 @@ referenced by:
 
 **TablespaceOpt:**
 
-![TablespaceOpt](public_sys-resources/分区表管理/TablespaceOpt.svg)
+![TablespaceOpt](public_sys-resources/partitioned_tables_management/TablespaceOpt.svg)
 
 ```
 TablespaceOpt
@@ -153,7 +153,7 @@ referenced by:
 
 **PartitionKey:**
 
-![PartitionKey](public_sys-resources/分区表管理/PartitionKey.svg)
+![PartitionKey](public_sys-resources/partitioned_tables_management/PartitionKey.svg)
 
 ```
 PartitionKey
@@ -265,7 +265,7 @@ DROP TABLE sales_range ;
 
 **AlterTableStmt:**
 
-![AlterTableStmt](public_sys-resources/分区表管理/AlterTableStmt.svg)
+![AlterTableStmt](public_sys-resources/partitioned_tables_management/AlterTableStmt.svg)
 
 ```
 AlterTableStmt
@@ -274,7 +274,7 @@ AlterTableStmt
 
 **AddPartitionClause:**
 
-![AddPartitionClause](public_sys-resources/分区表管理/AddPartitionClause.svg)
+![AddPartitionClause](public_sys-resources/partitioned_tables_management/AddPartitionClause.svg)
 
 ```
 AddPartitionClause
@@ -287,7 +287,7 @@ referenced by:
 
 **TableName:**
 
-![TableName](public_sys-resources/分区表管理/TableName.svg)
+![TableName](public_sys-resources/partitioned_tables_management/TableName.svg)
 
 ```
 TableName
@@ -296,7 +296,7 @@ TableName
 
 **TablespaceOpt:**
 
-![TablespaceOpt](public_sys-resources/分区表管理/TablespaceOpt.svg)
+![TablespaceOpt](public_sys-resources/partitioned_tables_management/TablespaceOpt.svg)
 
 ```
 TablespaceOpt
@@ -309,7 +309,7 @@ referenced by:
 
 **PhysicalAttrItem:**
 
-![PhysicalAttrItem](public_sys-resources/分区表管理/PhysicalAttrItem.svg)
+![PhysicalAttrItem](public_sys-resources/partitioned_tables_management/PhysicalAttrItem.svg)
 
 ```
 PhysicalAttrItem
@@ -322,7 +322,7 @@ referenced by:
 
 **DropPartitionClause:**
 
-![DropPartitionClause](public_sys-resources/分区表管理/DropPartitionClause.svg)
+![DropPartitionClause](public_sys-resources/partitioned_tables_management/DropPartitionClause.svg)
 
 ```
 DropPartitionClause
@@ -335,7 +335,7 @@ referenced by:
 
 **TruncatePartitionClause:**
 
-![TruncatePartitionClause](public_sys-resources/分区表管理/TruncatePartitionClause.svg)
+![TruncatePartitionClause](public_sys-resources/partitioned_tables_management/TruncatePartitionClause.svg)
 
 ```
 TruncatePartitionClause
@@ -348,7 +348,7 @@ referenced by:
 
 **TruncatePartitionStorage:**
 
-![TruncatePartitionStorage](public_sys-resources/分区表管理/TruncatePartitionStorage.svg)
+![TruncatePartitionStorage](public_sys-resources/partitioned_tables_management/TruncatePartitionStorage.svg)
 
 ```
 TruncatePartitionStorage
