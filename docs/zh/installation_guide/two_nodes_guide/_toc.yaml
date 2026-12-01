@@ -5,6 +5,8 @@ sections:
     href: ./compiling_the_version_two_node.md
   - label: oGRAC 两节点部署指南
     href: ./ograc_two_node_installation.md
+  - label: oGRAC Ubuntu 24.04 两节点部署指南
+    href: ./ubuntu_two_node_installation.md
   - label: oGRAC 两节点多写功能测试 DEMO 使用指南
     href: ./ograc_two_nodes_multiwrite_testdemo.md
   - label: oGRAC搭建存储设备挂载配置完整操作指南

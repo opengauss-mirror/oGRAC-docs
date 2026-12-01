@@ -23,7 +23,7 @@ sed -i 's/DUSE_PROTECT_VM=ON/DUSE_PROTECT_VM=OFF/g' Makefile.sh
 
 ### 单节点编译
 
-当前 oGRAC 单节点仅支持单机开发调试，不支持打包功能。
+单节点支持本地编译调试。单节点 RPM 编译打包和 RPM 部署**仅支持 Ubuntu 24.04 LTS x86**。
 
 ```shell
 cd build
@@ -36,11 +36,49 @@ sh local_install.sh compile -b debug --incremental
 - `-b, --build_type=<type>`：指定编译类型（release/debug，默认release）
 - `--incremental`：启用增量编译，仅支持 debug；首次使用前必须完成一次全量 Debug 编译
 
+针对 Ubuntu 24.04 LTS x86，要使用 `bash local_install.sh`，不要使用 `sh local_install.sh`，以免 `/bin/sh` 指向 `dash` 导致执行失败。完整环境准备和安装步骤请参考 [oGRAC Ubuntu 24.04 单节点安装指南](../installation_guide/single_node_guide/ubuntu_installation_on_a_single_node.md)。
+
 #### 生成目录
 
-输出包位于：`oGRAC/oGRAC-DATABASE-*-64bit`
+本地编译输出包位于：`oGRAC/oGRAC-DATABASE-*-64bit`
+
+### Ubuntu 24.04 单节点 RPM 编译出包
+
+本方式适用于 Ubuntu 24.04 LTS x86，RPM 部署仅支持单节点。构建环境需已安装编译依赖和 `rpmbuild`；如果缺少 `rpmbuild`，可执行 `apt-get install -y rpm`。
+
+在 `oGRAC/build` 目录执行：
+
+```bash
+cd oGRAC/build
+# 构建 Release RPM
+bash build_ograc_rpm.sh -b release
+
+# 构建 Debug RPM
+bash build_ograc_rpm.sh -b debug
+```
+
+`-b` 可指定 `release` 或 `debug`，默认为 `release`。`build_ograc_rpm.sh` 会自动执行 oGRAC 编译和 RPM 打包，无需提前执行 `local_install.sh compile`、`build.sh` 或 `build_ograc.sh`。
+
+#### 生成目录
+
+产物位于 `oGRAC/output/rpm/RPMS/x86_64/`：
+
+```text
+ograc_all_in_one-1.0.0-00.release.x86_64.rpm
+ograc_all_in_one-1.0.0-00.debug.x86_64.rpm
+```
+
+在 `oGRAC/build` 目录可执行以下命令确认 release 产物：
+
+```bash
+ls -l ../output/rpm/RPMS/x86_64/ograc_all_in_one-1.0.0-00.release.x86_64.rpm
+```
+
+RPM 的配置、安装、验证和卸载方法请参考 [oGRAC Ubuntu 24.04 单节点安装指南](../installation_guide/single_node_guide/ubuntu_installation_on_a_single_node.md)。
 
 ### 两节点编译出包
+
+针对 Ubuntu 24.04 LTS x86，oGRAC 支持两节点非 RPM 源码编译出包部署，编译及部署脚本应使用 `bash` 执行；不支持 RPM 部署双节点。完整步骤请参考 [oGRAC Ubuntu 24.04 两节点安装指南](../installation_guide/two_nodes_guide/ubuntu_two_node_installation.md)。
 
 #### 下载第三方依赖并解压
 
