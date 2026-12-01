@@ -264,6 +264,7 @@ vim config_params_lun.json
         "vg2": "/dev/dss-disk2",
         "vg3": "/dev/dss-disk3"
     },
+    "ENABLE_PARA_LOG_FLUSH": false,
     "gcc_home": "/dev/gcc-disk",
     "cms_port": "14587",
     "dss_port": "1811",
@@ -290,6 +291,7 @@ vim config_params_lun.json
 * redo_size：Redo 文件大小。由于首次起库会通过 `dd` 抹除盘中所有内容，不建议设置过大，以免首次 `start` 时间过长。
 * auto_tune：是否开启自适应参数配置（小规格机器建议开启）；
 * dss_vg_list：分别对应数据盘、Redo 盘和归档盘盘符；
+* ENABLE_PARA_LOG_FLUSH：是否启用并行持久化Redo的部署架构，默认不启用；
 * gcc_home：CM 仲裁盘盘符；
 * cms_port：CMS 端口，支持自定义；
 * dss_port：DSS 端口，支持自定义；
