@@ -10,4 +10,4 @@ sections:
       - label: SELECT
         sections:
           - label: OFFSET FETCH
-            href: ./a_compatibility/SELECT/OFFSET_FETCH.md
+            href: ./a_compatibility/select/offset_fetch.md

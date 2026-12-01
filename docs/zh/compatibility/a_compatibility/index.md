@@ -12,4 +12,4 @@
 
 ## SELECT
 
-[OFFSET FETCH](./SELECT/OFFSET_FETCH.md)：从查询结果中跳过指定行数，按行数或百分比取行，也可保留边界并列行。
+[OFFSET FETCH](./select/offset_fetch.md)：从查询结果中跳过指定行数，按行数或百分比取行，也可保留边界并列行。

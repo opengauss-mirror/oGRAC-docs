@@ -40,4 +40,4 @@ sections:
       - label: 概述
         href: ./issues_during_the_uninstallation_phase/index.md
       - label: oGRAC 卸载失败（进程残留导致）
-        href: ./issues_during_the_uninstallation_phase/Caused_by_Residual_Processes.md
+        href: ./issues_during_the_uninstallation_phase/caused_by_residual_processes.md
