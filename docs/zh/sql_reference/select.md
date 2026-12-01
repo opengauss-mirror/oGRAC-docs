@@ -8,7 +8,7 @@ SELECT 操作是只读的，不会修改数据库中的任何数据，但能以�
 
 SELECT 语句涉及大量子句和连接操作时，请注意列别名、分组字段和排序字段的匹配关系；使用 `FOR UPDATE` 会对结果行加锁，可能影响并发性能。
 
-A 兼容模式下使用 Bison 解析器时，还可使用 [OFFSET FETCH](../compatibility/a_compatibility/SELECT/OFFSET_FETCH.md) 限制查询结果。
+A 兼容模式下使用 Bison 解析器时，还可使用 [OFFSET FETCH](../compatibility/a_compatibility/SELECT/offset_fetch.md) 限制查询结果。
 
 ## 语法格式
 

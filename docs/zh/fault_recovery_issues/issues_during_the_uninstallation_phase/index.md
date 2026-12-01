@@ -4,4 +4,4 @@
 
 ## 常见问题列表
 
-- [oGRAC 卸载失败（进程残留导致）](./Caused_by_Residual_Processes.md)
+- [oGRAC 卸载失败（进程残留导致）](./caused_by_residual_processes.md)
