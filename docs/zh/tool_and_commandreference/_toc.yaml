@@ -1,6 +1,12 @@
 label: 工具与命令参考
 isManual: true
 sections:
+  - label: 普罗米修斯导出器工具
+    sections:
+      - label: oGRAC Prometheus Exporter 使用说明
+        href: ./prometheus_exporter/ograc_prometheus_exporter_instructions.md
+      - label: Prometheus 监控组件安装部署
+        href: ./prometheus_exporter/prometheus_components_installation.md
   - label: ogsql使用说明
     href: ./client_tool/ogsql_instructions.md
   - label: rbps使用说明
