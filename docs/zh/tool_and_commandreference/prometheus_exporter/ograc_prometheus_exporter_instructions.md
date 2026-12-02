@@ -184,7 +184,7 @@ Prometheus 配置由 Prometheus 加载，按第 7 章部署到其实际配置目
 | 文件 | 格式 | 谁读取 | 作用 | 修改后 |
 | --- | --- | --- | --- | --- |
 | `config.json` | JSON | Exporter | 多目标公共 SQL 查询配置 | 重启或按第 10.3 节热重载 |
-| `multi-target.json` | JSON | Exporter | 多目标入口：`port`、线程池参数、`targets`、`query_config_file` | 目标可热重载；监听端口、全局并发和等待参数变更须重启 |
+| `multi-target.json` | JSON | Exporter | 运行参数、端口、目标连接信息及查询文件路径 | 目标连接信息可热重载；端口和三个运行参数变更须重启 |
 | `prometheus.yml` | YAML | Prometheus | 抓取任务、`job_name`、`instance` 标签、`exporter_target_id` relabel | 重载 Prometheus |
 | `detail.json` / `node.json` | JSON | Grafana | 数据库看板 / 主机看板 | 重新导入或更新看板 |
 | `scripts/ograc_lun_disk_textfile.sh` | Shell | cron | 生成 LUN 存在性 `.prom` 文件 | 修改后下次 cron 生效 |
@@ -288,15 +288,15 @@ systemctl status ograc-exporter
 
 ## 5. 配置说明
 
-Exporter 以多目标方式运行：`multi-target.json` 是入口配置，负责端口、线程池、`targets` 列表和公共查询路径；`config.json` 是所有目标共用的查询配置。入口必须包含 `targets`，每个目标必须有连接信息，或通过 `config_file` 指向完整配置。
+本文采用多目标模式：`multi-target.json` 统一维护端口、三个运行参数、`targets` 连接信息和查询文件路径；`config.json` 只维护 `queries` 及可选的 SQL 默认执行超时 `timeout_seconds`。需要独立 SQL 的目标可通过 `config_file` 指定查询文件，但运行参数仍统一从入口读取。
 
 ### 5.1 多目标配置
 
 ```json
 {
   "collection_parallelism": 4,
-  "collection_queue_capacity": 128,
-  "refresh_wait_seconds": 10,
+  "connect_timeout_seconds": 5,
+  "socket_timeout_seconds": 15,
   "port": 9853,
   "query_config_file": "config.json",
   "targets": [
@@ -324,7 +324,7 @@ Exporter 以多目标方式运行：`multi-target.json` 是入口配置，负责
 - `id` 同时用于 `/metrics/<id>` 路径。
 - 每个目标都应显式填写 `hostname`；目标不会继承入口配置的 `hostname`，缺省时会回退到本机主机名，多个目标可能同名。
 - 只提供 `/metrics/<id>` 和 `/metrics_now/<id>` 接口。
-- `connect_timeout_seconds`、`socket_timeout_seconds`、`timeout_seconds` 属于目标查询配置，写在 `config.json` 或目标级 `config_file` 的顶层；只写在入口 `multi-target.json` 里不会用于目标连接。
+- `collection_parallelism`、`connect_timeout_seconds`、`socket_timeout_seconds` 仅在入口顶层配置，所有目标共用；写在查询文件或 `targets[]` 中会报错。SQL 执行超时 `timeout_seconds` 则在公共或目标独立查询文件中设置，单条 SQL 可覆盖。
 
 目标级环境变量可以覆盖连接项。目标 ID 转大写，`-` 替换为 `_`，例如 `cluster_a_db1`：
 
@@ -367,6 +367,13 @@ Exporter 以多目标方式运行：`multi-target.json` 是入口配置，负责
 
 显式值列和标签列模式在存在标签列时处理所有行；自动模式默认只处理第一行，`multi_row=true` 时处理所有行并用第一列作为行名。设置 `value_columns` 时 `label_columns` 被忽略，其余结果列作为标签；没有标签列时默认只处理第一行，可用 `multi_row` 处理所有行。
 
+对于已选作指标值的结果列，当前实现按以下规则转换：
+
+- SQL `NULL` 和空字符串（包括仅包含空白的字符串）转换为 `0`，不作为缺失样本跳过。查询应明确区分“没有数据”和业务上的零值。
+- 数值转换为 Java `double`；字符串在能够解析为数值时转换，不能解析时不更新对应样本，既有缓存值可能继续保留；布尔值转换为 `1` 或 `0`。自动模式和标签列模式还会先按结果列类型筛选数值列，并非所有字符串列都会作为指标。
+- 大整数和高精度小数转换为 `double` 时可能损失精度，不适合依赖逐位精确数值的场景。
+- Counter 列返回 `NULL` 或空字符串时也会变为 `0`，可能在时序上表现为累计值归零。应在 SQL 中根据实际业务含义处理空值，不能将其一概理解为数据库重启。
+
 #### 5.3.1 Counter 指标
 
 默认配置把累计次数、累计耗时等列配置为 Counter，例如检查点、等待事件、Latch、DSS、`SESSION_GLOBAL_STATUS`、`CR_FILE_STATS`。Counter 使用数据库绝对值，不在每次抓取时累加；数据库重启后允许归零。
@@ -396,25 +403,23 @@ Exporter 以多目标方式运行：`multi-target.json` 是入口配置，负责
 
 首次部署保持默认值即可。仅在查询积压、连接配额不足或超时时调整，并先在测试环境验证。普通连接配置见第 5.1 节。
 
-多目标入口配置可以设置以下全局参数：
+多目标运行参数只在入口 `multi-target.json` 顶层设置。以下默认值适用于常规部署，通常无需修改：
 
-| 字段 | 默认值 | 说明 |
-| --- | ---: | --- |
-| `collection_parallelism` | 4 | 全局采集调度并发上限，所有目标共用 |
-| `collection_queue_capacity` | 128 | 全局采集等待队列容量 |
-| `refresh_wait_seconds` | 10 | `/metrics_now/<id>` 一次请求等待采集的总预算（秒） |
-| `port` | 9853 | HTTP 监听端口 |
+| 参数 | 默认值 | 允许范围 | 作用 |
+| --- | ---: | --- | --- |
+| `collection_parallelism` | 4 | 1～16 的整数 | 所有数据库目标共用的 SQL 采集并发上限 |
+| `connect_timeout_seconds` | 5 秒 | 1～30 的整数，单位为秒 | 传给 JDBC 驱动的连接超时 |
+| `socket_timeout_seconds` | 15 秒 | 1～120 的整数，单位为秒 | 传给 JDBC 驱动的网络读取超时 |
 
-并发、队列容量和刷新等待参数接受 1～86400 的整数；`port` 应使用可用的 TCP 端口（1～65535）。线程池和 HTTP 等待参数在入口配置中设置，调整后重启生效；队列满时定时调度稍后重试，`/metrics_now/<id>` 返回已有缓存。
+未填写时使用默认值。显式填写 `null`、小数、字符串、布尔值、非正数或超出范围的整数均会报错；例如 `"collection_parallelism": "4"` 无效，必须填写数值 `4`。启动、`--check-config` 和热重载读取配置时使用相同的范围校验。
 
-`connect_timeout_seconds` 和 `socket_timeout_seconds` 不是入口参数。它们属于目标查询配置，写在 `config.json` 或目标级 `config_file` 的顶层；入口 `multi-target.json` 里的同名值不会用于目标连接。
+三个运行参数修改后必须重启 Exporter，不能热重载；重载请求会被拒绝并提示 `Changing runtime parameters requires restart`，原运行配置继续生效。
 
-`collection_parallelism` 有两层作用：
+全局等待队列容量固定为 **128**，`/metrics_now/<id>` 的总等待上限固定为 **10 秒**。`collection_queue_capacity` 和 `refresh_wait_seconds` 已移除，不得写在任何配置位置；即使填写原默认值，仍会提示删除旧字段。队列满时调度稍后重试；刷新达到等待上限时返回当前缓存，后台任务继续执行。
 
-- 入口 `multi-target.json` 里的值控制**全局调度并发**；
-- 目标查询配置里的同名值控制该目标**空闲连接池最多保留多少条连接**，不填默认 4。
+各目标的空闲连接池由程序按全局并发上限管理，不再通过查询文件中的同名 `collection_parallelism` 单独设置。并发上限不等于所有目标的连接总数上限，还应考虑各目标空闲连接和探活连接，合理预留数据库连接配额。允许范围是误配置保护，不是任意目标数量和数据库负载下的容量保证。
 
-外层值不会自动传给目标的空闲连接池。例如外层 8、内层不填时：全局最多 8 个查询并发，但每个目标空闲池仍按 4 条缓存。
+HTTP 监听端口由入口的 `port` 指定，默认 9853；应选择可用的 TCP 端口。连接和网络超时能否按预期执行还取决于 JDBC 驱动。`socket_timeout_seconds` 限制网络读取等待，不是整条 SQL 的总执行时间，也不会替代查询的 `timeout_seconds`。
 
 全局环境变量：
 
@@ -440,34 +445,52 @@ Java 系统属性：
 4. 配置文件 `port`
 5. 默认 9853
 
-连接字段优先级：目标级环境变量 > 外层 `targets[]` 字段 > 内层配置文件 > 默认值。其他参数按 5.4.1 的归属生效，不存在统一的“外层一定覆盖内层”。
+连接字段优先级：目标级环境变量 > 外层 `targets[]` 字段 > 内层配置文件 > 默认值。运行参数只从入口顶层读取，SQL 参数按第 5.4.1 节的归属生效。
 
-#### 5.4.1 外层与内层同名参数谁生效
+#### 5.4.1 配置文件分工
 
-| 参数 | 外层 `multi-target.json` | 内层 `config.json` / `config_file` | 实际以谁为准 |
-| --- | --- | --- | --- |
-| `port` | 可设 | 可设但忽略 | 外层 |
-| `targets` | 必须 | 忽略 | 外层 |
-| `query_config_file` | 可设 | 忽略 | 外层 |
-| `collection_parallelism` | 全局调度并发 | 目标空闲池容量 | 两边各管一段 |
-| `collection_queue_capacity` | 可设 | 忽略 | 外层 |
-| `refresh_wait_seconds` | 可设 | 忽略 | 外层 |
-| `queries` | 忽略 | 可设 | 内层 |
-| `timeout_seconds` | 忽略 | 可设 | 内层 |
-| `connect_timeout_seconds` | 可设但目标连接不用 | 可设 | 内层 |
-| `socket_timeout_seconds` | 可设但目标连接不用 | 可设 | 内层 |
-| `jdbc_url` / `username` / `password` / `driver_class` / `hostname` | `targets[]` 可覆盖 | 可设 | 目标环境变量 > 外层 `targets[]` > 内层 |
+| 配置内容 | `multi-target.json` | 公共 `config.json` / 目标独立查询文件 |
+| --- | --- | --- |
+| HTTP 端口 `port` | 入口顶层设置 | 不在查询文件设置 |
+| 三个运行参数 | 入口顶层设置，所有目标共用 | 禁止重复设置，误放会报错 |
+| 目标 ID、连接地址、账号、口令、驱动和主机标签 | 在 `targets[]` 中按目标填写 | 公共查询模板不保存连接信息 |
+| `query_config_file` / `targets[].config_file` | 指定公共或独立查询文件 | 不设置入口路径 |
+| `queries` | 不在入口配置 SQL | 定义 SQL、周期、标签、指标类型等 |
+| SQL 默认执行超时 `timeout_seconds` | 不在入口设置，入口同名项不参与查询超时 | 文件顶层设置，默认 5 秒；单条查询可覆盖 |
+| 已移除的队列、刷新等待字段 | 禁止设置，保留时会报错 | 禁止设置，保留时会报错 |
 
-一句话：**全局调度参数以外层为准，目标查询/连接参数以内层为准，`collection_parallelism` 两层各管一段。**
+指定 `targets[].config_file` 时，只替换该目标使用的查询文件；不改变三个运行参数的来源。目标连接字段仍可由第 5.1 节的环境变量覆盖。不要在不同文件中重复设置运行参数来尝试覆盖入口值。
 
-Exporter 内部超时分为三层，另有 Prometheus 的抓取超时，互不替代：
+以下为公共查询文件的结构示例：
 
-- `timeout_seconds`：SQL 执行超时，默认 5 秒；0 只关闭 SQL 期限；
-- `connect_timeout_seconds`：JDBC 建连超时，默认 5 秒；
-- `socket_timeout_seconds`：网络读取超时，默认 15 秒；
-- Prometheus 的 `scrape_timeout` 是 HTTP 抓取超时，与上面三项独立。
+```json
+{
+  "timeout_seconds": 5,
+  "queries": [
+    {
+      "name": "SESSION_COUNT",
+      "interval": 60,
+      "value_columns": ["VALUE"],
+      "sql": "SELECT COUNT(*) AS VALUE FROM DV_SESSIONS"
+    }
+  ]
+}
+```
 
-`timeout_seconds=0` 不会关闭网络读取超时，也不会关闭建连超时。SQL 超时 `timeout_seconds` 要写在公共查询配置或目标级 `config_file` 的顶层；入口 `multi-target.json` 里的 `timeout_seconds` 不参与查询超时。
+上例仅说明文件分工，不用于替换发布包的完整查询模板。`timeout_seconds=0` 仅关闭 SQL 执行期限，不会关闭建连和网络读取超时；Prometheus 的 `scrape_timeout` 是另一个独立的 HTTP 抓取超时。
+
+#### 5.4.2 旧配置迁移
+
+升级到本配置规则对应的 Exporter 版本时，按以下步骤整理实际运行配置，而不是只修改仓库模板：
+
+1. 备份入口文件和所有实际使用的查询文件。
+2. 从所有位置删除 `collection_queue_capacity`、`refresh_wait_seconds`，程序分别固定为 128、10 秒。
+3. 将查询文件中的 `collection_parallelism`、`connect_timeout_seconds`、`socket_timeout_seconds` 移到入口顶层，并删除原位置的字段；`targets[]` 中也不能保留这三项。
+4. 按本节范围核对参数。旧部署若在不同目标使用不同超时，应选择适合所有目标的统一值；不要直接照搬超过新范围的值。不需调整时可省略，使用默认值。
+5. 公共查询文件只保留查询定义和 SQL 默认执行超时；连接信息统一维护到对应 `targets[]`。
+6. 使用新版本 JAR 执行 `--check-config`。校验通过后重启 Exporter，再验证数据库探活和查询健康状态。
+
+旧字段不会被静默忽略，参数位置错误会给出迁移提示。仅更换 JAR 而保留旧参数可能导致启动失败。本文使用多目标模式；原有单目标部署仍可在一个完整入口文件中配置连接、三个运行参数和查询，首次自动生成的单目标模板保持可用。
 
 ### 5.5 高级配置：新增一个指标
 
@@ -493,7 +516,7 @@ Exporter 内部超时分为三层，另有 Prometheus 的抓取超时，互不�
 | 路径 | 说明 |
 | --- | --- |
 | `/metrics/<id>` | 返回指定目标的缓存指标；未知 id 返回 404 |
-| `/metrics_now/<id>` | 刷新并返回指定目标；距上次成功超过 5 秒才刷新，最多等待 `refresh_wait_seconds`（默认 10 秒），超时返回当前缓存 |
+| `/metrics_now/<id>` | 刷新并返回指定目标；距上次成功超过 5 秒才刷新，最多等待固定的 10 秒，超时返回当前缓存 |
 | `/-/reload` | POST；仅回环地址 + Bearer Token |
 
 
@@ -752,12 +775,12 @@ Prometheus 抓取 node_exporter 的 9100 端口，`detail.json` 通过两类抓�
 + 后台运行：重定向到 `exporter.log`，建议配置 logrotate。
 
 ### 10.2 容量与性能
-+ **采集线程池**：所有数据库目标共用一个固定线程池，默认 `collection_parallelism=4`，即最多 4 个查询同时执行；等待队列默认 128。
++ **采集线程池**：所有数据库目标共用一个固定线程池，默认 `collection_parallelism=4`，即最多 4 个查询同时执行；等待队列固定为 128，不提供配置项。
 + **连接**：每个正在执行的查询独占一个 JDBC 连接，完成后归还该目标的空闲连接池。连接数不再简单等于“查询数 × 目标数”，取决于并发上限、各目标空闲池和实际负载，但仍需为每个目标预留连接配额。
 + **探活与退避**：同一目标的探活和查询共享连接失败退避，失败后等待 5、10、20、40、60 秒，最高 60 秒；成功后重置。退避只限制重连，不改变采集间隔。
 + **采集间隔**：随附配置中的大部分查询每 60 秒采集一次，`DRC_BUF_SUMMARY` 为 300 秒；高频采集和大结果集查询会增加数据库压力，先在测试环境评估。
 + **超时**：`timeout_seconds` 只保证客户端中断读取，不保证服务端立即停止 SQL；它不等同于 `connect_timeout_seconds`、`socket_timeout_seconds` 或 Prometheus 的 `scrape_timeout`。
-+ **刷新等待**：`/metrics_now/<id>` 最多等待 `refresh_wait_seconds`（默认 10 秒），达到上限返回当前缓存，后台任务继续执行。
++ **刷新等待**：`/metrics_now/<id>` 最多等待固定的 10 秒，达到上限返回当前缓存，后台任务继续执行。
 + **标签基数**：慢 SQL 的 `SQL_ID`/`SQL_TEXT`、`DRC_BUF_INFO` 等明细标签可能产生大量时间序列；默认关闭逐页明细，排障时先设计数据库端过滤和行数上限。
 + **Counter**：累计指标按 Counter 暴露，数据库重启后允许归零；不要用 `rate()` 去套非 Counter 的瞬时值。
 
@@ -784,11 +807,12 @@ curl -fsS -X POST \
 成功返回类似 `Configuration reloaded: targets=2 changed=1`。400 表示配置非法，旧配置继续生效；401 表示令牌不匹配，403 表示请求不是来自回环地址，503 表示启动时未设置令牌。
 
 - 查询定义、目标连接信息和目标增删可以热重载；未变化目标保留现有采集任务。
-- HTTP 监听端口、全局并发、等待队列和刷新等待参数变更后应重启 Exporter。
+- HTTP 监听端口及三个运行参数变更后应重启 Exporter；队列容量和刷新等待为固定值，不支持配置。
 - 增删目标或修改 ID 后，还须同步 Prometheus 抓取配置并重载 Prometheus；修改端口也须同步抓取地址。
 - Prometheus 配置使用第 7.3 节的方式校验并重载，不使用 Exporter 的令牌和接口。
 
 ### 10.4 升级
+升级前先按第 5.4.2 节迁移旧配置，删除已移除参数，并核对三个运行参数的位置、类型和范围。
 停止服务 → 备份 `multi-target.json`、实际使用的查询配置、`detail.json` 和当前 jar → 替换 jar → 同步查询配置和看板（尤其是 Counter 名称变化）→ `--check-config` → 启动 → 验证 `up`、`ograc_db_up`、`ograc_query_success`、Grafana 面板。
 
 默认使用官方 JDBC `org.opengauss:opengauss-jdbc:8.0.0-RC1`。仅替换 JAR、不同步实际查询配置和看板，可能无法获得 Counter 或 `BUFFER_POOL_STATS` 的 `ID` 标签修复。
@@ -804,7 +828,8 @@ curl -fsS -X POST \
 | `ograc_query_success=0` | 视图/权限/SQL/超时 | 查 query 标签对应 SQL；看日志中的 stage 和 SQLState |
 | Grafana 无数据 | 数据源、job、instance、时间范围 | 逐项核对；在 Prometheus 里先执行同样 PromQL |
 | reload 返回 401/403/503 | Token 错、非回环、未设 Token | 本机执行；设置 `OGRAC_EXPORTER_RELOAD_TOKEN` |
-| reload 返回 400 | 新配置非法 | 旧配置仍生效；修正后重试 |
+| reload 返回 400 | 新配置非法，或修改了必须重启生效的参数 | 查看日志；配置错误应修正，运行参数变化则校验后重启，旧配置继续生效 |
+| 启动或配置检查提示运行参数非法 | 旧字段未删除、参数位置错误、类型或范围错误 | 按第 5.4.2 节迁移，删除已移除字段，运行参数只放入口顶层 |
 | 启动端口冲突 | 9853 被占用 | 换端口或停止占用进程 |
 | 连接数耗尽 | 并发/空闲池/目标数过多 | 降低目标数或 `collection_parallelism`，并扩大数据库连接配额 |
 | 查询成功但数值长时间不变 | 采集间隔未到、`/metrics/<id>` 只返回缓存、上游查询无变化 | 看 `ograc_query_last_success_timestamp_seconds`；必要时请求 `/metrics_now/<id>` |

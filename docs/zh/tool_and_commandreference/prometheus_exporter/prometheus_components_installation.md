@@ -17,6 +17,8 @@
 
 部署顺序：先按 Exporter 使用说明启动数据库采集，再按需安装 node_exporter 和 Pushgateway；准备好所有抓取地址后，统一配置并启动 Prometheus，最后配置 Grafana 数据源和看板。仅监控数据库时，可跳过第 3、4 节。
 
+Exporter 的运行参数与采集 SQL 分开维护：三个可配置运行参数统一放在 `multi-target.json` 顶层，`config.json` 负责 SQL 查询；队列容量固定为 128，刷新等待固定为 10 秒。参数范围见 [Exporter 运行参数说明](ograc_prometheus_exporter_instructions.md#54-高级配置并发超时与参数优先级)，旧部署更换 JAR 前先按 [旧配置迁移](ograc_prometheus_exporter_instructions.md#542-旧配置迁移) 整理配置。
+
 ## 2. 安装前准备
 
 ### 2.1 软件包与架构
@@ -212,7 +214,7 @@ scrape_configs:
       - targets: ["192.0.2.11:9853"]
         labels:
           instance: ograc_b
-          exporter_target_id: cluster_a_db2
+          exporter_target_id: cluster_b_db1
           host_id: host_b
 
   - job_name: node_exporter
@@ -228,7 +230,7 @@ scrape_configs:
 ```
 
 - `ograc` 任务中两条 `targets` 都是 `192.0.2.11:9853`，因为共用节点 1 上的 Exporter；这不是重复采集，两条路径分别选择不同数据库目标。
-- `exporter_target_id` 必须与 `multi-target.json` 的 `targets[].id` 相同，示例中两个目标 ID 分别为 `cluster_a_db1`、`cluster_a_db2`，请求路径分别为 `/metrics/cluster_a_db1`、`/metrics/cluster_a_db2`。请在 `multi-target.json` 中分别将它们连接到节点 0 和节点 1。
+- `exporter_target_id` 必须与 `multi-target.json` 的 `targets[].id` 相同，示例中两个目标 ID 分别为 `cluster_a_db1`、`cluster_b_db1`，与 Exporter 使用说明及配置模板一致，请求路径分别为 `/metrics/cluster_a_db1`、`/metrics/cluster_b_db1`。这两个 ID 是自定义标识，不表示必须属于不同集群；本例将它们分别连接到同一集群的节点 0 和节点 1。
 - `instance` 是看板中显示的数据库实例名，每个数据库目标应唯一。
 - `host_id` 是数据库实际所在主机的标识。需要看板联动主机指标时，在 node_exporter 任务中配置相同值；它与 Exporter 所在主机无关。
 
