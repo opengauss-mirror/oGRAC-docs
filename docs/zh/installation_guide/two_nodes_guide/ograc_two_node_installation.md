@@ -247,6 +247,7 @@ vim config_params_lun.json
 5. 如端口与现有服务冲突，需调整对应端口；同一环境部署多套数据库时，`_SHM_KEY` 应使用不同值。
 6. 内存较小的机器（如 DCS 虚拟机、内存小于 300 GB 的物理机等）请设置 `auto_tune = 1`。
 7. `redo_num × redo_size × 2` 应小于 Redo 盘大小。
+8. Node VIP / SCAN VIP 为可选能力：配置组合、校验规则与示例见 [VIP / SCAN 搭建指南](../../characteristic_description/vip_scan_description/vip_scan_setup_guide.md)。
 
 节点 0 示例。节点 1 的 `node_id` 需设置为 `1`；两节点的其余参数也应按上方清单逐项核对：
 
@@ -301,6 +302,7 @@ vim config_params_lun.json
 * interconnect_port：oGRAC 数据库节点间通信端口，支持自定义；
 * _SHM_KEY：共享内存 key 值。如果当前环境需要安装多个数据库，建议修改为唯一 key 值，以避免冲突。
 * module_config：模块安装配置。其中 `ograc_home` 为 oGRAC 安装目录，`data_root` 为数据库数据目录（建议与安装目录使用统一根目录），`user` 为数据库用户，均支持自定义。
+* （可选）`node_vip` / `vip_netmask` / `vip_nic` / `scan_name` / `scan_vip` / `scan_port`：启用 Node VIP 与 SCAN 时追加；默认不配置则不启用。详见 [VIP / SCAN 搭建指南](../../characteristic_description/vip_scan_description/vip_scan_setup_guide.md)。
 ---
 
 ### 6.2 修改数据库兼容性（可选）

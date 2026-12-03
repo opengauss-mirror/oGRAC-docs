@@ -310,6 +310,7 @@ vi config_params_lun.json
 4. `ograc_home`、`data_root` 和 `user` 符合本机部署规划，两个节点的运行用户应保持一致。
 5. `redo_num × redo_size × 2` 小于 Redo 盘可用容量。
 6. 端口未被其他服务占用；同机部署其他实例时，`_SHM_KEY` 不得冲突。
+7. Node VIP / SCAN 为可选项，默认示例不含相关字段；如需启用见 [VIP / SCAN 搭建指南](../../characteristic_description/vip_scan_description/vip_scan_setup_guide.md)。
 7. 小规格环境可设置 `auto_tune` 为 `"1"`，由安装流程进行自适应参数配置。
 
 如需指定数据库兼容性，可在两个节点的 `action/ograc/install_config.json` 中配置相同的 `DBCOMPATIBILITY`：

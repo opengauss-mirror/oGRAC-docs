@@ -15,3 +15,11 @@ sections:
         href: ./dual_cluster_description/dual_cluster_setup_guide.md
       - label: 双集群操作说明文档
         href: ./dual_cluster_description/dual_cluster_operations_guide.md
+  - label: VIP / SCAN 说明
+    sections:
+      - label: Node VIP / SCAN VIP 特性说明
+        href: ./vip_scan_description/vip_scan_overview.md
+      - label: VIP / SCAN 搭建指南
+        href: ./vip_scan_description/vip_scan_setup_guide.md
+      - label: VIP / SCAN 操作说明
+        href: ./vip_scan_description/vip_scan_operations_guide.md
