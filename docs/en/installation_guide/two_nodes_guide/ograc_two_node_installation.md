@@ -104,15 +104,17 @@ The following command can be used to check the operating system version of the n
 cat /etc/os-release
 ```
 
-In the current directory of node 0 and node 1, download the corresponding official installation package from the official website. The download URLs for the installation packages of each Arm system version are as follows:
+In the current directory of node 0 and node 1, download the official 7.0.0 installation package matching the operating system version and CPU architecture:
 
 ```shell
-# openEuler 20.03
-wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0-RC3/oGRAC/openGauss-oGRAC-openEuler20.03-aarch64-RELEASE.tgz
-# openEuler 22.03
-wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0-RC3/oGRAC/openGauss-oGRAC-openEuler22.03-aarch64-RELEASE.tgz
-# openEuler 24.03
-wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0-RC3/oGRAC/openGauss-oGRAC-openEuler24.03-aarch64-RELEASE.tgz
+# openEuler 20.03 / aarch64
+wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0/openEuler20.03/arm/openGauss-oGRAC-7.0.0-openEuler20.03-aarch64.tgz
+# openEuler 22.03 / aarch64
+wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0/openEuler22.03/arm/openGauss-oGRAC-7.0.0-openEuler22.03-aarch64.tgz
+# openEuler 24.03 / aarch64
+wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0/openEuler24.03/arm/openGauss-oGRAC-7.0.0-openEuler24.03-aarch64.tgz
+# openEuler 24.03 / x86_64
+wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0/openEuler24.03/x86/openGauss-oGRAC-7.0.0-openEuler24.03-x86_64.tgz
 ```
 
 ---
@@ -177,17 +179,27 @@ lsblk -d -o NAME,SIZE,TYPE,WWN,MODEL
 
 Both nodes should show the same four LUN WWNs, with each symbolic link pointing to the intended device. The installation process initializes these disks, so confirm that they contain no data that needs to be retained before installation.
 
-For DSS mode, the installation script changes the ownership of the devices specified by `dss_vg_list` and `gcc_home` to the oGRAC installation user and group. There is no need to manually set disk permissions to `777`.
+As `root`, set the permissions of the four shared disks described above to `777` on both nodes:
+
+```shell
+chmod 777 /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
+ls -lL /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
+```
+
+`chmod` changes the permissions of the devices to which the symbolic links ultimately point. Use `ls -lL` to verify that the actual block devices have permissions of `brwxrwxrwx`; checking the symbolic links alone is insufficient. If your configuration uses different device paths, replace the paths in these commands accordingly.
+
+Manual permission changes may be reset when devices are rediscovered or the system restarts. Verify permissions again before reinstalling.
 
 ---
 
 ### 5.2 Extracting the Installation File
 
-Execute the following on both nodes, where `[os version]` indicates the architecture version:
+Execute the following on both nodes, replacing the example filename with the downloaded package filename:
 
 ```shell
 cd /data/ograc
-tar -zxvf openGauss-oGRAC-openEuler[os version]-aarch64-RELEASE.tgz
+# Example for openEuler 24.03 / aarch64; replace with the downloaded package filename
+tar -zxvf openGauss-oGRAC-7.0.0-openEuler24.03-aarch64.tgz
 chmod -R 777 ograc_connector
 chown -R root:root ograc_connector
 ```
@@ -324,6 +336,22 @@ Add the `DBCOMPATIBILITY` field to declare the database compatibility, which sup
 ```
 
 If this is the first installation of the database using the current package, the `install_config.json` file must be created in advance. If the database has already been installed, simply modify the corresponding `DBCOMPATIBILITY` field.
+
+### 6.3 Using the Deployment Skill (Optional)
+
+Use the [ograc-deploy-two-node skill](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/skills/ograc-deploy-two-node/SKILL.md) with an AI coding assistant that supports skills to install, start, and verify a two-node cluster.
+
+Send the skill link to the AI coding assistant along with the node addresses and login method, installation package path, installation directory, paths of the four shared disks allocated to this cluster, and port settings. Ask the assistant to check the environment, inter-node SSH access, and disk permissions, and help complete any missing prerequisites before installation. You do not need to clone the repository manually. For example:
+
+```text
+Read the following skill and obtain its supporting scripts and configuration files as needed:
+https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/skills/ograc-deploy-two-node/SKILL.md
+Install oGRAC on the two specified nodes using the prepared installation package.
+First check the environment and disk permissions, then install node 0 followed by node 1,
+start the cluster, and verify it.
+```
+
+Supply passwords through environment variables as required by the skill; do not include them in documentation or logs. After completion, use the following sections to check cluster status without repeating installation.
 
 ## 7. Cluster Installation and Startup
 
