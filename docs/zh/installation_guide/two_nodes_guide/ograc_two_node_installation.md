@@ -98,14 +98,16 @@ cd /data/ograc
 cat /etc/os-release
 ```
 
-在节点 0 和节点 1 的当前目录下，从官网下载对应的官方安装包，各个 ARM 系统版本的安装包下载地址如下：
+在节点 0 和节点 1 的当前目录下，根据操作系统版本和 CPU 架构下载对应的 7.0.0 官方安装包：
 ```shell
-# openEuler 20.03
-wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0-RC3/oGRAC/openGauss-oGRAC-openEuler20.03-aarch64-RELEASE.tgz
-# openEuler 22.03
-wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0-RC3/oGRAC/openGauss-oGRAC-openEuler22.03-aarch64-RELEASE.tgz
-# openEuler 24.03
-wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0-RC3/oGRAC/openGauss-oGRAC-openEuler24.03-aarch64-RELEASE.tgz
+# openEuler 20.03 / aarch64
+wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0/openEuler20.03/arm/openGauss-oGRAC-7.0.0-openEuler20.03-aarch64.tgz
+# openEuler 22.03 / aarch64
+wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0/openEuler22.03/arm/openGauss-oGRAC-7.0.0-openEuler22.03-aarch64.tgz
+# openEuler 24.03 / aarch64
+wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0/openEuler24.03/arm/openGauss-oGRAC-7.0.0-openEuler24.03-aarch64.tgz
+# openEuler 24.03 / x86_64
+wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/7.0.0/openEuler24.03/x86/openGauss-oGRAC-7.0.0-openEuler24.03-x86_64.tgz
 ```
 ---
 
@@ -169,17 +171,27 @@ lsblk -d -o NAME,SIZE,TYPE,WWN,MODEL
 
 两节点应看到相同的四个 LUN WWN，且每个软链接均指向预期的设备。安装过程会初始化这些磁盘，开始安装前请确认盘上没有需要保留的数据。
 
-DSS 模式安装时，安装脚本会根据配置中的 `dss_vg_list` 和 `gcc_home`，将对应设备的所有者调整为 oGRAC 安装用户和用户组；无需手工将磁盘权限设为 `777`。
+以 `root` 用户在两台节点上分别将上述四块共享盘的权限设置为 `777`：
+
+```shell
+chmod 777 /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
+ls -lL /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
+```
+
+`chmod` 会修改软链接最终指向的设备权限；使用 `ls -lL` 核验实际块设备的权限应为 `brwxrwxrwx`，不能仅查看软链接本身的权限。如果配置中使用其他设备路径，请相应替换命令中的路径。
+
+设备重新发现或系统重启后，手工设置的权限可能被重置；再次安装前应重新核验。
 
 ---
 
 ### 5.2 解压安装文件
 
-在两节点上分别执行，其中 `[os version]` 为当前下载的架构版本：
+在两节点上分别执行，将示例文件名替换为实际下载的安装包文件名：
 
 ```shell
 cd /data/ograc
-tar -zxvf openGauss-oGRAC-openEuler[os version]-aarch64-RELEASE.tgz
+# 以 openEuler 24.03 / aarch64 为例，请替换为实际下载的安装包文件名
+tar -zxvf openGauss-oGRAC-7.0.0-openEuler24.03-aarch64.tgz
 chmod -R 777 ograc_connector
 chown -R root:root ograc_connector
 ```
@@ -316,48 +328,20 @@ vim ograc/install_config.json
 
 如果当前包第一次安装数据库，则需要提前创建 `install_config.json` 文件。若安装过则直接修改对应的 `DBCOMPATIBILITY` 字段即可。
 
-### 6.3 自动化安装脚本（可选）
-自动化安装脚本链接：https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/common-scripts/install-two-node.sh
+### 6.3 使用部署 skill（可选）
 
-如需减少手工修改配置文件和逐节点执行安装命令的操作，可在节点 0 上使用自动化安装脚本。该脚本会根据传入参数自动生成两个节点的 `config_params_lun.json`，并完成磁盘清理、节点 0 安装启动、安装包同步到节点 1、节点 1 安装启动等步骤。
+可使用 [ograc-deploy-two-node skill](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/skills/ograc-deploy-two-node/SKILL.md)，让支持 skill 的 AI 编程助手协助完成两节点安装、启动和验证。
 
-使用该脚本前，仍需完成前文的系统初始化、依赖安装、安装包准备、共享 LUN 规划和盘符确认等前置操作。脚本中的 `vg1`、`vg2`、`vg3`、`gcc_home` 参数需要分别对应前文规划的数据盘、Redo 盘、归档盘和 CMS 仲裁盘。
+将 skill 链接发送给 AI 编程助手，并提供两节点地址及登录方式、安装包路径、安装目录、分配给本集群的四块共享盘路径及端口配置。由 AI 先检查环境、节点间 SSH 和磁盘权限，协助补齐安装条件后再执行安装，无需手工克隆仓库。例如：
 
-> 说明：脚本仅执行安装流程，不执行卸载、不删除数据库用户、不删除安装目录。如需重新安装，请先按照“重新安装 oGRAC”章节完成停止和清理。
-
-#### 使用方法
-
-将以下脚本保存为 `install.sh`，并在节点 0 上使用 `root` 用户执行。推荐使用单行命令，避免多行命令中反斜杠后存在空格导致参数解析失败。
-
-```shell
-bash install.sh --cms-ips <node0_ip>,<node1_ip> --vg1 <vg1_disk> --vg2 <vg2_disk> --vg3 <vg3_disk> --gcc-home <gcc_home_disk> --package-path <package_file_or_dir> --password '<database_password>'
+```text
+请读取以下 skill，并按需获取其配套脚本和配置文件：
+https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/skills/ograc-deploy-two-node/SKILL.md
+使用已准备好的安装包，完成指定环境的 oGRAC 两节点安装。
+先核对环境和磁盘权限，再依次安装节点 0、节点 1，完成启动和集群验证。
 ```
 
-示例：
-如果磁盘不做软链接，也可以用盘符代替：
-```shell
-bash install.sh --cms-ips node0_ip,node1_ip --vg1 /dev/dss-disk1 --vg2 /dev/dss-disk2 --vg3 /dev/dss-disk3 --gcc-home /dev/gcc-disk --package-path /data/ograc --password '<database_password>'
-```
-
-如果节点 0 到节点 1 未配置 SSH 互信，需要额外传入节点 1 的 root 密码：
-
-```shell
-bash install.sh --cms-ips node0_ip,node1_ip --vg1 /dev/dss-disk1 --vg2 /dev/dss-disk2 --vg3 /dev/dss-disk3 --gcc-home /dev/gcc-disk --package-path /data/ograc --node1-root-password '<node1_root_password>' --password '<database_password>'
-```
-
-如果节点 1 上安装包存放目录与节点 0 不一致，可增加 `--node1-package-dir <node1_package_dir>` 参数。
-
-如果想用
-常用参数说明如下：
-
-* `--cms-ips`：两个节点的 CMS IP，按 `node0_ip,node1_ip` 或 `node0_ip;node1_ip` 传入。脚本会自动生成配置文件中的 `cms_ip`，并将节点 0 的 `node_id` 设置为 `0`、节点 1 的 `node_id` 设置为 `1`。
-* `--vg1`、`--vg2`、`--vg3`：分别对应 `config_params_lun.json` 中 `dss_vg_list.vg1`、`dss_vg_list.vg2`、`dss_vg_list.vg3`，同时用于执行 `sg_persist` 清理。
-* `--gcc-home`：对应 `config_params_lun.json` 中的 `gcc_home`，同时用于执行 `sg_persist` 清理。
-* `--package-path`：oGRAC 安装包路径，可以传入具体 `oGRAC*.tgz` 文件，也可以传入包含唯一 `oGRAC*.tgz` 文件的目录。
-* `--password`：数据库安装过程中自动输入的 oGRAC 数据库密码。
-* `--node1-root-password`：节点 0 通过 SSH/SCP 操作节点 1 时使用的 root 密码，仅在未配置 SSH 互信时需要。
-
-可选高级参数包括 `--deploy-mode`、`--db-type`、`--mes-ssl-switch`、`--max-arch-files-size`、`--redo-num`、`--redo-size`、`--auto-tune`、`--cms-port`、`--dss-port`、`--ograc-port`、`--interconnect-port`、`--shm-key`、`--ograc-home`、`--data-root`、`--ograc-user`。如需交互式指定这些参数，可使用 `--ask-extra`。
+密码按 skill 要求通过环境变量提供，勿写入文档或日志。完成后可参照后续章节核验集群状态，无需重复安装。
 
 ## 7. 安装与启动集群
 
