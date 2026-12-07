@@ -1,5 +1,17 @@
 # JDBC常用参数参考<a name="ZH-CN_TOPIC_0000001399380057"></a>
 
+## enableScanRedirect
+
+**作用**：是否在数据库握手前启用 oGRAC SCAN 重定向。为 `true` 时，驱动会对 URL 中的主机名做 DNS 展开，向 SCAN Listener 发送 `GET ogdb`；若返回 `REDIRECT ip port`，则改连该 Node VIP 再完成建连。为 `false`（默认）时保持原直连路径，不发送 GET 探测。
+
+**建议**：仅在服务端已部署 SCAN、客户端使用 SCAN 名称或 SCAN VIP 作为入口时开启。也可配合 `scanRedirectTimeoutMs`（默认 2000）调整探测超时。服务端与运维说明见 [VIP / SCAN 操作说明](../../characteristic_description/vip_scan_description/vip_scan_operations_guide.md)。
+
+**示例**：
+
+```text
+jdbc:oGRAC://ograc-scan.example.com:1611?enableScanRedirect=true
+```
+
 ## autoBalance
 
 **作用**：JDBC可以通过URL中设置多个数据库节点，实现对多节点的访问。通过设置负载均衡算法，JDBC可以在建立连接时，依照特定规则将客户端与多个节点的连接依次建立在URL中配置的各个节点上，以此实现连接的负载均衡。为false时，JDBC始终与URL中配置的同一个满足建连条件的节点建立连接。
