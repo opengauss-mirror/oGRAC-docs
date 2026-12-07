@@ -32,9 +32,6 @@ oGRAC（openGauss Real Application Cluster）7.0.0(LTS) 是 openGauss 社区 202
 - **高可靠**：支持[RBPS(Recovery buffer pool server)](../tool_and_commandreference/server_tool/rbps_instructions.md)
   - 数据库可在恢复过程中使用 RBPS 中保存的页面，从而缩短节点故障恢复场景下的RTO时间。[#298](https://atomgit.com/opengauss/oGRAC/pull/298) [#337](https://atomgit.com/opengauss/oGRAC/pull/337) [@Miyano](https://atomgit.com/Miyano)
 
-- **高可靠**：[备份恢复](../database_administration_guide/online_backup_offline_restore.md)支持离线操作
-  - 全量备份及全量/增量恢复均支持离线操作。[#383](https://atomgit.com/opengauss/oGRAC/pull/383) [@gcw_Y2UmAK9J](https://atomgit.com/gcw_Y2UmAK9J)
-
 - **企业级能力增强**：
   - [ogsql](../tool_and_commandreference/client_tool/ogsql_instructions.md#交互式输入编辑)支持readline，关键字自动补齐。[#316](https://atomgit.com/opengauss/oGRAC/pull/316) [@leweiyang](https://atomgit.com/leweiyang)
   - 支持查看[DSS设备信息](../database_administration_guide/basic_management_of_database_system/dynamic_views.md#dv_dss_time_stats)、[SQL语句历史执行计划及各计划执行信息](../database_administration_guide/basic_management_of_database_system/dynamic_views.md#dv_sql_execution)、[慢SQL信息](../database_administration_guide/basic_management_of_database_system/dynamic_views.md#dv_slow_sql)、[本地节点的缓存区页面信息](../database_administration_guide/basic_management_of_database_system/dynamic_views.md#dv_drc_buf_info)、[本地锁信息](../database_administration_guide/basic_management_of_database_system/dynamic_views.md#dv_drc_local_lock_info)、[本地节点缓冲区控制块信息](../database_administration_guide/basic_management_of_database_system/dynamic_views.md#dv_buf_ctrl_info)视图。[#93](https://atomgit.com/opengauss/oGRAC/pull/93) [@jyn88](https://atomgit.com/jyn88)
