@@ -1,52 +1,55 @@
 # oGRAC Prometheus Exporter 使用说明
 
-
-本文说明 oGRAC Exporter 的配置、采集和使用。尚未部署监控平台时，先参考 [Prometheus 监控组件安装部署](prometheus_components_installation.md)，按需安装以下组件；已有组件可直接接入，不必重复安装。安装顺序为采集组件、Prometheus、Grafana；先完成所需采集组件部署，再统一配置和启动 Prometheus。
+本文说明 oGRAC Exporter 的配置、采集和使用。尚未部署监控平台时，先参考 [Prometheus 监控组件安装部署](prometheus_components_installation.md)，按需安装以下组件；已有监控平台时，配置抓取任务和看板即可。安装顺序为采集组件、Prometheus、Grafana。
 
 | 监控需求 | 安装部署参考 |
 | --- | --- |
-| 数据库指标采集与存储 | [安装 Prometheus](prometheus_components_installation.md#5-安装与配置-prometheus) |
-| 监控指标可视化 | [安装 Grafana 并导入看板](prometheus_components_installation.md#6-安装-grafana-并导入看板) |
-| 主机资源与 LUN 状态监控 | [安装 node_exporter](prometheus_components_installation.md#3-安装-node_exporter)；LUN 脚本配置见本文第 9 章 |
-| 短期任务指标推送 | [安装 Pushgateway](prometheus_components_installation.md#4-安装-pushgateway仅短期任务需要)（可选，常规数据库及主机监控无需部署） |
+| 数据库指标采集与存储 | [安装 Prometheus](prometheus_components_installation.md#user-content-5-安装与配置-prometheus) |
+| 监控指标可视化 | [安装 Grafana 并导入看板](prometheus_components_installation.md#user-content-6-安装-grafana-并导入看板) |
+| 主机资源与 LUN 状态监控 | [安装 node_exporter](prometheus_components_installation.md#user-content-3-安装-node_exporter)；LUN 脚本配置见本文第 9 章 |
+| 短期任务指标推送 | [安装 Pushgateway](prometheus_components_installation.md#user-content-4-安装-pushgateway仅短期任务需要)（可选） |
 
 ## 目录
-1. [快速开始](#1-快速开始)
-2. [组件与运行方式](#2-组件与运行方式)
-3. [环境准备](#3-环境准备)
-4. [安装与启动](#4-安装与启动)
-5. [配置说明](#5-配置说明)
-6. [接口与验证](#6-接口与验证)
-7. [Prometheus 接入](#7-prometheus-接入)
-8. [Grafana 接入](#8-grafana-接入)
-9. [主机与 LUN 指标](#9-主机与-lun-指标)
-10. [日常运维](#10-日常运维)
-11. [常见问题](#11-常见问题)
-12. [附录](#12-附录)
+1. [快速开始](#user-content-1-快速开始)
+2. [组件与运行方式](#user-content-2-组件与运行方式)
+3. [环境准备](#user-content-3-环境准备)
+4. [安装与启动](#user-content-4-安装与启动)
+5. [配置说明](#user-content-5-配置说明)
+6. [接口与验证](#user-content-6-接口与验证)
+7. [Prometheus 接入](#user-content-7-prometheus-接入)
+8. [Grafana 接入](#user-content-8-grafana-接入)
+9. [主机与 LUN 指标](#user-content-9-主机与-lun-指标)
+10. [日常运维](#user-content-10-日常运维)
+11. [常见问题](#user-content-11-常见问题)
+12. [附录](#user-content-12-附录)
 
 ---
 
 ## 1. 快速开始
-首次部署先完成第 3 章的账号准备和第 4.1 节的文件准备。本文统一采用多目标配置；只有一个数据库时，在 `targets` 中保留一个目标即可。随后按下面 5 步操作。
+首次部署先完成第 3 章的账号准备和第 4.1 节的源码编译、配置修改。以下命令在 Exporter 源码目录执行。本文统一采用多目标配置；只有一个数据库时，在 `targets` 中保留一个目标即可。随后按下面 5 步操作。
 
 | 步骤 | 操作 | 说明 |
 | --- | --- | --- |
-| 1 | 准备环境 | JDK 8+；能访问 oGRAC 的 JDBC 端口；准备只读账号 |
+| 1 | 准备环境 | JDK 8+；能访问 oGRAC 的 JDBC 端口；准备具备查询权限的账号 |
 | 2 | 准备配置 | 准备 `multi-target.json`（入口）和 `config.json`（公共查询） |
 | 3 | 静态检查 | `--check-config`，只校验配置，不连接数据库 |
 | 4 | 启动 | `java -jar ...` |
 | 5 | 验证 | `curl http://127.0.0.1:9853/metrics/cluster_a_db1` |
 
-
 ```bash
 # 1) 静态检查
-java -Dogracexporter.config=multi-target.json \
-     -jar ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar --check-config
+java -Dogracexporter.config=config/exporter/multi-target.json \
+     -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar --check-config
 
 # 2) 启动
-java -Dogracexporter.config=multi-target.json \
-     -jar ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
+java -Dogracexporter.config=config/exporter/multi-target.json \
+     -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
 
+```
+
+保持 Exporter 在该终端运行，另开一个终端执行以下验证命令：
+
+```bash
 # 3) 抓取指标（cluster_a_db1 换成实际 targets[].id）
 curl -fsS http://127.0.0.1:9853/metrics/cluster_a_db1 | head
 
@@ -54,7 +57,7 @@ curl -fsS http://127.0.0.1:9853/metrics/cluster_a_db1 | head
 curl -fsS http://127.0.0.1:9853/metrics/cluster_a_db1 | grep '^ograc_query_'
 ```
 
-接口返回指标只说明 HTTP 服务可访问。等待首次采集完成后，还需确认 `ograc_db_up=1`、各启用查询的 `ograc_query_success=1`，以及最后成功时间为近期时间戳，才能判断采集正常。时间戳按各查询周期更新，不会在每次 HTTP 抓取时改变；异常处理见第 6.2 节。
+接口返回指标只说明 HTTP 服务可访问。等待首次采集完成后，还需确认 `ograc_db_up=1`、各启用查询的 `ograc_query_success=1`，确认最后成功时间更新，可判断采集正常。
 
 ## 2. 组件与运行方式
 Exporter 位于 Prometheus 和被监控的 oGRAC 数据库之间。Prometheus 主动访问 Exporter 的 HTTP 接口，Exporter 通过 JDBC 查询 oGRAC，把查询结果转换为 Prometheus 指标。
@@ -63,13 +66,6 @@ Exporter 位于 Prometheus 和被监控的 oGRAC 数据库之间。Prometheus �
 
 **图 1 组件关系**
 
-几个关键点：
-
-+ **Prometheus 主动抓取**：Exporter 不主动推送，只把当前指标放在 `/metrics/<id>` 接口上；历史数据存在 Prometheus，不存 Exporter。
-+ **JDBC 只读查询**：oGRAC Exporter 通过 JDBC 查询系统视图，将瞬时值作为 Gauge 导出，将配置为累计值的列或指定行作为 Counter 导出。
-+ **Pushgateway 可选**：用于短期任务主动 push；oGRAC Exporter 本身不依赖 Pushgateway。
-+ **Grafana**：查询 Prometheus 并展示数据库和主机指标。
-
 | 组件 | 职责 |
 | --- | --- |
 | oGRAC 数据库 | 被监控对象，提供 DV_* 等系统视图 |
@@ -77,7 +73,7 @@ Exporter 位于 Prometheus 和被监控的 oGRAC 数据库之间。Prometheus �
 | Prometheus Server | 抓取、存储时序数据 |
 | Grafana | 看板展示，按 instance 切换目标 |
 | node_exporter | 可选，补充主机 CPU/内存/网络和 LUN textfile 指标 |
-
+| Pushgateway | 可选，接收短期任务主动推送的指标 |
 
 ---
 
@@ -92,7 +88,6 @@ Exporter 位于 Prometheus 和被监控的 oGRAC 数据库之间。Prometheus �
 | Grafana | 10.x | 默认 3000 |
 | node_exporter | 可选 | 默认 9100；LUN 需要 textfile collector |
 
-
 网络方向：
 
 + Prometheus → Exporter:9853
@@ -100,14 +95,14 @@ Exporter 位于 Prometheus 和被监控的 oGRAC 数据库之间。Prometheus �
 + Grafana → Prometheus:9090
 
 ### 3.2 数据库账号
-建议为 exporter 创建独立的只读账号，不要直接使用 `sys` 等管理账号。账号至少需要：
+建议使用专用的监控账号，授予连接和采集 SQL 所需视图的查询权限：
 
 + 连接 oGRAC 的权限；
 + 对 exporter 查询涉及的 `DV_*` 视图/系统表的 `SELECT` 权限；
 
-内置查询访问 `DV_SESSIONS`、`DV_SYS_STATS`、`DV_LATCHS`、`DB_TABLES` 等视图，探活还访问 `SYS.SYS_DUMMY`。请 DBA 根据实际启用的查询逐项授予读取权限，并使用监控账号执行这些 SQL 验证。若视图名无法解析，先核对当前版本的对象归属和公共同义词，再使用实际 schema 限定名称。
+内置查询访问 `DV_SESSIONS`、`DV_SYS_STATS`、`DV_LATCHS`、`DB_TABLES` 等视图，探活还访问 `SYS.SYS_DUMMY`。根据实际启用的查询逐项授予读取权限，并使用监控账号执行这些 SQL 验证。若视图名无法解析，先核对当前版本的对象归属和公共同义词，再使用实际 schema 限定名称。
 
-以下是 DBA 在数据库客户端执行的部分授权示例，不是完整授权清单。`MONITOR_USER` 应替换为已按现场规范创建的专用账号：
+以下为部分授权示例。`MONITOR_USER` 应替换为已按现场规范创建的专用账号：
 
 ```sql
 GRANT CREATE SESSION TO MONITOR_USER;
@@ -116,130 +111,125 @@ GRANT SELECT ON SYS.DV_SESSIONS TO MONITOR_USER;
 GRANT SELECT ON SYS.DV_SYS_STATS TO MONITOR_USER;
 ```
 
-其余对象以实际查询配置为准。不要为方便采集直接授予 `DBA`，也不需要为了专用监控账号开启 SYS/SYSDBA 远程登录。授权后仍提示权限不足时，应由 DBA 核对当前数据库版本的视图访问要求。
-
-口令可通过第 5.1 节的目标级环境变量提供，也可保存在 `multi-target.json` 中。文件保存口令时应设置权限 `600`，仅允许运行 Exporter 的账号读取；不要将实际配置提交到代码仓库。
+其余对象以实际查询配置为准。授权后仍提示权限不足时，应核对当前数据库的视图访问要求。
 
 ---
 
 ## 4. 安装与启动
 ### 4.1 准备文件
-从所用发行版的发布说明获取兼容的 `ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar`，或按下文从源码构建。配置文件和看板从 [oGRAC-common-tools 仓库](https://gitcode.com/opengauss/oGRAC-common-tools) 获取，选择与 JAR 兼容的版本。
+获取 [oGRAC-common-tools 仓库](https://gitcode.com/opengauss/oGRAC-common-tools)，进入 `tools/oGRAC-prometheus-exporter` 目录，按下文编译生成 `ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar`。配置文件、看板和脚本均位于该目录下。
 
-仅运行 Exporter 必须获取前两个 JSON 文件；接入 Prometheus 和 Grafana 时，再获取对应配置及看板。
+需要 Git、JDK 8+ 和 Maven 3.6+。执行：
+
+```bash
+git clone https://gitcode.com/opengauss/oGRAC-common-tools.git
+cd oGRAC-common-tools/tools/oGRAC-prometheus-exporter
+```
+
+Exporter 运行需要前两个 JSON 文件；接入 Prometheus 和 Grafana 时，使用对应配置及看板。
 
 | 文件及仓库链接 | 何时需要 | 用途 |
 | --- | --- | --- |
-| [multi-target.json](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/config/exporter/multi-target.json) | 必需 | 多目标入口：数据库连接、端口、线程池与公共查询配置路径 |
+| [multi-target.json](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/config/exporter/multi-target.json) | 必需 | 多目标入口：数据库连接、端口、运行参数与公共查询配置路径 |
 | [config.json](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/config/exporter/config.json) | 必需 | 所有目标共用的 SQL 查询、间隔与指标定义 |
 | [prometheus.yml](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/config/prometheus/prometheus.yml) | 接入 Prometheus 时 | 抓取配置参考；仅保留 `global` 与 `scrape_configs`，按第 7 章调整 |
 | [detail.json](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/config/grafana/detail.json) | 使用数据库看板时 | 数据库主看板，包含通过 `host_id` 联动的主机面板 |
 | [node.json](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/config/grafana/node.json) | 可选 | 独立主机看板 |
 | [ograc_lun_disk_textfile.sh](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/scripts/ograc_lun_disk_textfile.sh) | 采集 LUN 存在性时 | 配合 node_exporter 的 textfile collector 生成 LUN 指标 |
 
-下载时保存文件内容，不能将网页 HTML 保存为 JSON、YAML 或 Shell 文件。`multi-target.json` 和 `config.json` 默认放在同一目录，保留 `query_config_file: "config.json"` 的相对路径关系；修改连接地址和凭据后再启动。Prometheus 配置放在其实际配置目录，看板文件上传到 Grafana。
+入口和查询配置位于 `config/exporter/`。Prometheus 配置放在其实际配置目录，看板文件上传到 Grafana。
 
-本文统一使用 `/opt/ograc-exporter`。下文无绝对路径的 Exporter 命令均在该目录执行；Prometheus 和 Grafana 使用各自的部署目录。
+下文 Exporter 命令均在克隆后的 `oGRAC-common-tools/tools/oGRAC-prometheus-exporter` 目录执行。后台启动日志保存在该目录的 `exporter.log`。
 
-如果从源码构建：
+默认 JDBC 依赖为 `org.opengauss:opengauss-jdbc:8.0.0-RC1`。可通过以下任一方式获取驱动：
+
+- 从 [官方测试包目录](https://download-opengauss.osinfra.cn/archive_test/8.0.0-RC1/) 可按操作系统和架构选择最新版本 JDBC 压缩包，解压取得 `opengauss-jdbc-8.0.0-RC1.jar`。
+- 从 [openGauss-connector-jdbc 仓库](https://gitcode.com/opengauss/openGauss-connector-jdbc) 获取 8.0.0-RC1 源码并构建jdbc。
+
+在 Exporter 源码目录执行以下命令，将 `-Dfile` 替换为实际 JAR 路径，安装驱动并构建 Exporter：
 
 ```bash
-cd tools/oGRAC-prometheus-exporter
+mvn install:install-file \
+  -Dfile=/absolute/path/to/opengauss-jdbc-8.0.0-RC1.jar \
+  -DgroupId=org.opengauss -DartifactId=opengauss-jdbc \
+  -Dversion=8.0.0-RC1 -Dpackaging=jar -DgeneratePom=true
 mvn clean package
 ```
 
-需要 JDK 8+、Maven 3.6+。默认使用官方 JDBC `org.opengauss:opengauss-jdbc:8.0.0-RC1`。
+编译生成的 `target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar` 已包含 JDBC 驱动。
 
-构建后，在 `tools/oGRAC-prometheus-exporter` 目录执行以下命令。创建目录和设置权限可能需要管理员权限；复制模板后，仍须按第 5 章修改连接信息：
+构建完成后，按第 5 章编辑 `config/exporter/multi-target.json` 中的数据库地址、账号和口令：
 
 ```bash
-install -d /opt/ograc-exporter/scripts
-cp target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar /opt/ograc-exporter/
-cp config/exporter/multi-target.json config/exporter/config.json /opt/ograc-exporter/
-cp config/prometheus/prometheus.yml /opt/ograc-exporter/
-cp scripts/ograc_lun_disk_textfile.sh /opt/ograc-exporter/scripts/
-chmod 600 /opt/ograc-exporter/multi-target.json
-cd /opt/ograc-exporter
+vi config/exporter/multi-target.json
 ```
 
-源码中的配置模板统一位于 `config/`：`exporter/` 保存连接与查询配置，`prometheus/` 保存抓取配置，`grafana/` 保存看板。`detail.json` 和 `node.json` 可从 `config/grafana/` 或同版本发布附件获取。看板用于上传 Grafana，不是 Exporter 启动的必需文件。
+运行账号须能读取连接与查询配置，并能在 Exporter 目录写入日志。配置文件包含明文口令时，建议执行 `chmod 600 config/exporter/multi-target.json`；文件所有者须为 Exporter 运行账号。
 
-最小启动文件布局如下：
+运行所需文件位于：
 
 ```text
-/opt/ograc-exporter/
-├── ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
-├── multi-target.json
-└── config.json
+oGRAC-prometheus-exporter/
+├── config/exporter/
+│   ├── multi-target.json
+│   └── config.json
+├── scripts/ograc_lun_disk_textfile.sh
+└── target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
 ```
 
-Prometheus 配置由 Prometheus 加载，按第 7 章部署到其实际配置目录。
+#### 4.1.1 配置文件分工
 
-#### 4.1.1 配置文件与 YAML 文件介绍
-**Exporter 读取 `multi-target.json` 和查询配置 JSON；`prometheus.yml` 由 Prometheus 加载，Grafana 看板 JSON 由 Grafana 导入。**
-
-+ `multi-target.json` 决定连接哪些目标、端口和线程池；`config.json` 决定采哪些指标、SQL、间隔和标签；
-+ `prometheus.yml` 决定 **Prometheus 去哪些节点抓取数据**；
-
-| 文件 | 格式 | 谁读取 | 作用 | 修改后 |
-| --- | --- | --- | --- | --- |
-| `config.json` | JSON | Exporter | 多目标公共 SQL 查询配置 | 重启或按第 10.3 节热重载 |
-| `multi-target.json` | JSON | Exporter | 运行参数、端口、目标连接信息及查询文件路径 | 目标连接信息可热重载；端口和三个运行参数变更须重启 |
-| `prometheus.yml` | YAML | Prometheus | 抓取任务、`job_name`、`instance` 标签、`exporter_target_id` relabel | 重载 Prometheus |
-| `detail.json` / `node.json` | JSON | Grafana | 数据库看板 / 主机看板 | 重新导入或更新看板 |
-| `scripts/ograc_lun_disk_textfile.sh` | Shell | cron | 生成 LUN 存在性 `.prom` 文件 | 修改后下次 cron 生效 |
-
-因此：
-
-+ 查询定义和目标连接信息修改后，重启或按第 10.3 节热重载 Exporter。增删目标或修改 ID 后，还须同步 Prometheus 抓取配置；修改 HTTP 端口也须同步抓取地址。
-+ 只改 `prometheus.yml`：不需要重启 Exporter，按第 7.3 节校验并重载 Prometheus；
-+ `--check-config` 只检查 Exporter 的 JSON，不检查 Prometheus 的 YAML；Prometheus YAML 用 `promtool check config` 校验。
-
+| 文件 | 用途 |
+| --- | --- |
+| `multi-target.json` | 数据库连接、端口、运行参数和查询文件路径 |
+| `config.json` | SQL、采集间隔、指标及标签 |
+| `prometheus.yml` | Prometheus 抓取目标和标签 |
+| `detail.json` / `node.json` | Grafana 看板 |
+| `scripts/ograc_lun_disk_textfile.sh` | LUN 采集脚本 |
 
 ### 4.2 配置路径
-本文将多目标入口命名为 `multi-target.json`，启动时通过 `-Dogracexporter.config` 指定；文件名可以自定义。公共 `config.json` 只包含查询定义时，不能直接作为入口配置。
+本文将多目标入口命名为 `multi-target.json`，启动时通过 `-Dogracexporter.config` 指定；文件名可以自定义。
 
 ```bash
 # Linux
-java -Dogracexporter.config=/opt/ograc-exporter/multi-target.json \
-     -jar /opt/ograc-exporter/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
+java -Dogracexporter.config=config/exporter/multi-target.json \
+     -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
 ```
 
 `multi-target.json` 里的 `query_config_file` 用相对路径指向同目录的 `config.json`；部署时确认该路径存在、可读。
 
 ### 4.3 静态检查
-启动前先执行 `--check-config`。它校验目标定义、`jdbc:` 前缀、`driver_class` 是否可加载、`username`/`password` 是否存在、查询定义能否解析；它不连接数据库、不执行 SQL，也不校验 Prometheus 的 YAML。
+启动前执行 `--check-config` 可校验目标定义的 `jdbc:` 前缀、`driver_class` 是否可加载。
 
 ```bash
-java -Dogracexporter.config=multi-target.json \
-     -jar ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar --check-config
+java -Dogracexporter.config=config/exporter/multi-target.json \
+     -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar --check-config
 echo "exit=$?"
 ```
 
 预期输出类似：
 
 ```text
-Using config file: multi-target.json
+Using config file: config/exporter/multi-target.json
 Configuration is valid: targets=2 queries=42 port=9853
 exit=0
 ```
 
 `queries` 是所有目标查询数的总和。例如 2 个目标共用 21 条查询，显示 `queries=42`。
 
-
 ### 4.4 启动方式
 前台启动（调试用）：
 
 ```bash
-java -Dogracexporter.config=multi-target.json \
-     -jar ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
+java -Dogracexporter.config=config/exporter/multi-target.json \
+     -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
 ```
 
 后台启动：
 
 ```bash
-nohup java -Dogracexporter.config=multi-target.json \
-  -jar ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar \
+nohup java -Dogracexporter.config=config/exporter/multi-target.json \
+  -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar \
   > exporter.log 2>&1 &
 ```
 
@@ -247,42 +237,13 @@ nohup java -Dogracexporter.config=multi-target.json \
 
 ```bash
 # Java 属性
-java -Dogracexporter.port=9853 -Dogracexporter.config=multi-target.json \
-     -jar ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
+java -Dogracexporter.port=9853 -Dogracexporter.config=config/exporter/multi-target.json \
+     -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
 
 # 环境变量
-OGRAC_EXPORTER_PORT=9853 java -Dogracexporter.config=multi-target.json \
-     -jar ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
+OGRAC_EXPORTER_PORT=9853 java -Dogracexporter.config=config/exporter/multi-target.json \
+     -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
 ```
-
-systemd 示例：
-
-```ini
-[Unit]
-Description=oGRAC Prometheus Exporter
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/ograc-exporter
-ExecStart=/usr/bin/java -Dogracexporter.config=/opt/ograc-exporter/multi-target.json \
-  -jar /opt/ograc-exporter/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-保存为 `/etc/systemd/system/ograc-exporter.service` 后执行：
-
-```bash
-systemctl daemon-reload
-systemctl enable --now ograc-exporter
-systemctl status ograc-exporter
-```
-
-停止服务：`systemctl stop ograc-exporter`。
 
 ---
 
@@ -318,17 +279,32 @@ systemctl status ograc-exporter
 }
 ```
 
-- `query_config_file` 指向公共查询配置，路径**相对于多目标入口配置文件所在目录**，不是启动目录；公共配置通常只放 `queries`、`timeout_seconds` 等公共项，连接信息放在 `targets` 里。
+- `query_config_file` 指向公共查询配置，路径**相对于多目标入口配置文件所在目录**；公共查询配置保存 `queries`、`timeout_seconds` 等公共项，连接信息放在 `targets` 里。
 - `targets[].config_file` 可选；指定后会覆盖 `query_config_file`，适合该目标需要独立 SQL 的场景。
-- `id` 只能包含字母、数字、下划线和连字符，且必须唯一；转成环境变量前缀后也不能重复（例如 `a-b` 和 `a_b` 都会变成 `A_B`）。
+- `id` 只能包含字母、数字、下划线和连字符，且必须唯一；转成大写并将 `-` 替换为 `_` 后也须唯一，例如 `a-b` 与 `a_b` 不能同时使用。
 - `id` 同时用于 `/metrics/<id>` 路径。
-- 每个目标都应显式填写 `hostname`；目标不会继承入口配置的 `hostname`，缺省时会回退到本机主机名，多个目标可能同名。
+- 每个目标填写 `hostname`；默认值为 Exporter 所在主机的主机名。
 - 只提供 `/metrics/<id>` 和 `/metrics_now/<id>` 接口。
 - `collection_parallelism`、`connect_timeout_seconds`、`socket_timeout_seconds` 仅在入口顶层配置，所有目标共用；写在查询文件或 `targets[]` 中会报错。SQL 执行超时 `timeout_seconds` 则在公共或目标独立查询文件中设置，单条 SQL 可覆盖。
 
-目标级环境变量可以覆盖连接项。目标 ID 转大写，`-` 替换为 `_`，例如 `cluster_a_db1`：
+#### 5.1.1 目标级环境变量（可选）
 
-| 环境变量 | 覆盖字段 |
+环境变量可覆盖 `multi-target.json` 中指定目标的连接配置。以 `id` 为 `cluster_a_db1` 的目标为例，保留其余连接信息，用环境变量提供数据库口令。
+
+如果 Exporter 已运行，先按第 10.4 节停止原进程。在 Exporter 源码目录的同一终端设置实际口令并启动：
+
+```bash
+export OGRAC_TARGET_CLUSTER_A_DB1_PASSWORD='替换为实际数据库口令'
+nohup java -Dogracexporter.config=config/exporter/multi-target.json \
+  -jar target/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar \
+  > exporter.log 2>&1 &
+```
+
+该变量优先于该目标的 JSON `password`，JSON 中可省略该字段。变量未设置或为空时，使用 JSON 中的值。修改环境变量后需重新启动 Exporter。
+
+支持的变量如下。其他目标将变量名中的 `CLUSTER_A_DB1` 替换为对应目标 ID：字母转为大写，`-` 替换为 `_`。
+
+| 环境变量（以 `cluster_a_db1` 为例） | 覆盖字段 |
 | --- | --- |
 | `OGRAC_TARGET_CLUSTER_A_DB1_JDBC_URL` | `jdbc_url` |
 | `OGRAC_TARGET_CLUSTER_A_DB1_USER` | `username` |
@@ -336,15 +312,13 @@ systemctl status ograc-exporter
 | `OGRAC_TARGET_CLUSTER_A_DB1_DRIVER_CLASS` | `driver_class` |
 | `OGRAC_TARGET_CLUSTER_A_DB1_HOSTNAME` | `hostname` |
 
-每个目标有独立的连接池、探活线程和指标注册表；SQL 采集共用全局有界线程池，默认最多 4 个查询同时执行。一个目标连接故障不会覆盖其他目标的同名指标，但线程池排队会受全局并发上限影响。
-
 ### 5.2 查询字段
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `name` | 否 | 查询名，默认用 `prefix` 或 `query_<序号>`；重名会追加 `#2` |
 | `sql` | 是 | 只读 SQL；多条前置语句用分号加空格分隔，最后一条用于采集 |
-| `interval` | 否 | 采集间隔（秒），建议显式设置；不填时使用 2147483647 秒（约 68 年），首次采集后仍可通过刷新接口请求采集 |
+| `interval` | 否 | 采集间隔，默认 60 秒；仅接受 1～86400 秒的整数，表示本次采集完成后到下次自动采集的等待时间，与 Prometheus 抓取周期分别生效 |
 | `timeout_seconds` | 否 | 单查询 SQL 超时；0 表示禁用；不填继承公共配置的顶层默认 |
 | `prefix` | 否 | 指标名前缀；为空时直接使用列名 |
 | `enabled` | 否 | `false` 时跳过该查询 |
@@ -355,7 +329,8 @@ systemctl status ograc-exporter
 | `labels` | 否 | 固定标签，支持 `@hostname` 占位符 |
 | `include_builtin_labels` | 否 | 是否带内置 hostname 标签，默认 true |
 | `include_hostname` | 否 | 是否在指标名前加 `hostname__` 前缀，默认不加 |
-| `multi_row` | 否 | 自动模式下是否处理所有行，默认只处理第一行 |
+| `multi_row` | 否 | 是否处理所有结果行，默认 `false`；使用 SQL 标签列时自动处理所有行，无 SQL 行标签且启用时，第一列用于生成指标行名 |
+
 
 ### 5.3 结果映射
 
@@ -369,14 +344,14 @@ systemctl status ograc-exporter
 
 对于已选作指标值的结果列，当前实现按以下规则转换：
 
-- SQL `NULL` 和空字符串（包括仅包含空白的字符串）转换为 `0`，不作为缺失样本跳过。查询应明确区分“没有数据”和业务上的零值。
-- 数值转换为 Java `double`；字符串在能够解析为数值时转换，不能解析时不更新对应样本，既有缓存值可能继续保留；布尔值转换为 `1` 或 `0`。自动模式和标签列模式还会先按结果列类型筛选数值列，并非所有字符串列都会作为指标。
-- 大整数和高精度小数转换为 `double` 时可能损失精度，不适合依赖逐位精确数值的场景。
-- Counter 列返回 `NULL` 或空字符串时也会变为 `0`，可能在时序上表现为累计值归零。应在 SQL 中根据实际业务含义处理空值，不能将其一概理解为数据库重启。
+- SQL `NULL` 和空字符串（包括仅包含空白的字符串）转换为 `0`。查询应明确区分“没有数据”和业务上的零值。
+- 数值及可解析的数字字符串按浮点数导出；无法解析的值跳过，原样本可能继续保留。布尔值转换为 `1` 或 `0`。自动模式和标签列模式按结果列类型选取数值列。
+- 大整数和高精度小数转换为浮点数时可能损失精度，不适合依赖逐位精确数值的场景。
+- Counter 列返回 `NULL` 或空字符串时也会变为 `0`，可能在时序上表现为累计值归零。应在 SQL 中根据实际业务含义处理空值。
 
 #### 5.3.1 Counter 指标
 
-默认配置把累计次数、累计耗时等列配置为 Counter，例如检查点、等待事件、Latch、DSS、`SESSION_GLOBAL_STATUS`、`CR_FILE_STATS`。Counter 使用数据库绝对值，不在每次抓取时累加；数据库重启后允许归零。
+默认配置把累计次数、累计耗时等列配置为 Counter，例如检查点、等待事件、Latch、`SESSION_GLOBAL_STATUS`、`CR_FILE_STATS`。Counter 导出数据库累计值；数据库重启后允许归零。
 
 整列 Counter：
 
@@ -395,15 +370,13 @@ systemctl status ograc-exporter
 "counter_rows": {"VALUE": ["commits", "rollbacks"]}
 ```
 
-选中的行额外暴露 `<原指标名>_counter_total`，原 Gauge 仍保留用于兼容；不要把 Gauge 与 Counter 相加。未选中的行不会生成 Counter。`counter_rows` 要求查询带 `NAME` 标签，映射的列名必须大写，且不能与 `counter_columns` 重复。
+选中的行额外暴露 `<原指标名>_counter_total`，同时保留原 Gauge；不要把 Gauge 与 Counter 相加。`counter_rows` 要求查询带 `NAME` 标签，映射的列名必须大写，且不能与 `counter_columns` 重复。
 
-如果数据库返回负值或非有限值，只移除对应标签下的异常样本，其余合法样本继续导出；本轮 `ograc_query_success` 为 0，最后成功时间不更新。
+对配置为 Counter 的样本，若返回负值或非有限值，Exporter 会移除该指标对应标签组合的异常样本。该查询本轮的 ograc_query_success 为 0，最后成功时间保持不变。
 
 ### 5.4 高级配置：并发、超时与参数优先级
 
-首次部署保持默认值即可。仅在查询积压、连接配额不足或超时时调整，并先在测试环境验证。普通连接配置见第 5.1 节。
-
-多目标运行参数只在入口 `multi-target.json` 顶层设置。以下默认值适用于常规部署，通常无需修改：
+多目标运行参数只在入口 `multi-target.json` 顶层设置。省略参数时使用下列默认值：
 
 | 参数 | 默认值 | 允许范围 | 作用 |
 | --- | ---: | --- | --- |
@@ -411,15 +384,9 @@ systemctl status ograc-exporter
 | `connect_timeout_seconds` | 5 秒 | 1～30 的整数，单位为秒 | 传给 JDBC 驱动的连接超时 |
 | `socket_timeout_seconds` | 15 秒 | 1～120 的整数，单位为秒 | 传给 JDBC 驱动的网络读取超时 |
 
-未填写时使用默认值。显式填写 `null`、小数、字符串、布尔值、非正数或超出范围的整数均会报错；例如 `"collection_parallelism": "4"` 无效，必须填写数值 `4`。启动、`--check-config` 和热重载读取配置时使用相同的范围校验。
+参数须为表中范围内的 JSON 整数。
 
-三个运行参数修改后必须重启 Exporter，不能热重载；重载请求会被拒绝并提示 `Changing runtime parameters requires restart`，原运行配置继续生效。
-
-全局等待队列容量固定为 **128**，`/metrics_now/<id>` 的总等待上限固定为 **10 秒**。`collection_queue_capacity` 和 `refresh_wait_seconds` 已移除，不得写在任何配置位置；即使填写原默认值，仍会提示删除旧字段。队列满时调度稍后重试；刷新达到等待上限时返回当前缓存，后台任务继续执行。
-
-各目标的空闲连接池由程序按全局并发上限管理，不再通过查询文件中的同名 `collection_parallelism` 单独设置。并发上限不等于所有目标的连接总数上限，还应考虑各目标空闲连接和探活连接，合理预留数据库连接配额。允许范围是误配置保护，不是任意目标数量和数据库负载下的容量保证。
-
-HTTP 监听端口由入口的 `port` 指定，默认 9853；应选择可用的 TCP 端口。连接和网络超时能否按预期执行还取决于 JDBC 驱动。`socket_timeout_seconds` 限制网络读取等待，不是整条 SQL 的总执行时间，也不会替代查询的 `timeout_seconds`。
+HTTP 监听端口由入口的 `port` 指定，默认 9853；应选择可用的 TCP 端口。`socket_timeout_seconds` 限制网络读取等待，`timeout_seconds` 限制 SQL 执行等待。
 
 全局环境变量：
 
@@ -427,7 +394,6 @@ HTTP 监听端口由入口的 `port` 指定，默认 9853；应选择可用的 T
 | --- | --- |
 | `OGRAC_EXPORTER_PORT` | HTTP 端口，优先级最高 |
 | `PORT` | 通用端口变量 |
-| `OGRAC_EXPORTER_RELOAD_TOKEN` | 热重载 Token；未设置则禁用重载 |
 
 Java 系统属性：
 
@@ -445,23 +411,19 @@ Java 系统属性：
 4. 配置文件 `port`
 5. 默认 9853
 
-连接字段优先级：目标级环境变量 > 外层 `targets[]` 字段 > 内层配置文件 > 默认值。运行参数只从入口顶层读取，SQL 参数按第 5.4.1 节的归属生效。
+运行参数从入口顶层读取；SQL 参数按第 5.4.1 节配置。
 
 #### 5.4.1 配置文件分工
 
-| 配置内容 | `multi-target.json` | 公共 `config.json` / 目标独立查询文件 |
-| --- | --- | --- |
-| HTTP 端口 `port` | 入口顶层设置 | 不在查询文件设置 |
-| 三个运行参数 | 入口顶层设置，所有目标共用 | 禁止重复设置，误放会报错 |
-| 目标 ID、连接地址、账号、口令、驱动和主机标签 | 在 `targets[]` 中按目标填写 | 公共查询模板不保存连接信息 |
-| `query_config_file` / `targets[].config_file` | 指定公共或独立查询文件 | 不设置入口路径 |
-| `queries` | 不在入口配置 SQL | 定义 SQL、周期、标签、指标类型等 |
-| SQL 默认执行超时 `timeout_seconds` | 不在入口设置，入口同名项不参与查询超时 | 文件顶层设置，默认 5 秒；单条查询可覆盖 |
-| 已移除的队列、刷新等待字段 | 禁止设置，保留时会报错 | 禁止设置，保留时会报错 |
+| 配置内容 | 配置位置 |
+| --- | --- |
+| HTTP 端口 `port`、三个运行参数、公共查询路径 `query_config_file` | `multi-target.json` 顶层 |
+| 目标 ID、连接地址、账号、口令、驱动、主机标签及独立查询路径 `config_file` | `multi-target.json` 的 `targets[]` |
+| `queries` 和 SQL 默认执行超时 `timeout_seconds` | 公共 `config.json` 或目标独立查询文件 |
 
-指定 `targets[].config_file` 时，只替换该目标使用的查询文件；不改变三个运行参数的来源。目标连接字段仍可由第 5.1 节的环境变量覆盖。不要在不同文件中重复设置运行参数来尝试覆盖入口值。
+`targets[].config_file` 指定该目标使用的查询文件。
 
-以下为公共查询文件的结构示例：
+公共查询配置示例：
 
 ```json
 {
@@ -477,24 +439,11 @@ Java 系统属性：
 }
 ```
 
-上例仅说明文件分工，不用于替换发布包的完整查询模板。`timeout_seconds=0` 仅关闭 SQL 执行期限，不会关闭建连和网络读取超时；Prometheus 的 `scrape_timeout` 是另一个独立的 HTTP 抓取超时。
-
-#### 5.4.2 旧配置迁移
-
-升级到本配置规则对应的 Exporter 版本时，按以下步骤整理实际运行配置，而不是只修改仓库模板：
-
-1. 备份入口文件和所有实际使用的查询文件。
-2. 从所有位置删除 `collection_queue_capacity`、`refresh_wait_seconds`，程序分别固定为 128、10 秒。
-3. 将查询文件中的 `collection_parallelism`、`connect_timeout_seconds`、`socket_timeout_seconds` 移到入口顶层，并删除原位置的字段；`targets[]` 中也不能保留这三项。
-4. 按本节范围核对参数。旧部署若在不同目标使用不同超时，应选择适合所有目标的统一值；不要直接照搬超过新范围的值。不需调整时可省略，使用默认值。
-5. 公共查询文件只保留查询定义和 SQL 默认执行超时；连接信息统一维护到对应 `targets[]`。
-6. 使用新版本 JAR 执行 `--check-config`。校验通过后重启 Exporter，再验证数据库探活和查询健康状态。
-
-旧字段不会被静默忽略，参数位置错误会给出迁移提示。仅更换 JAR 而保留旧参数可能导致启动失败。本文使用多目标模式；原有单目标部署仍可在一个完整入口文件中配置连接、三个运行参数和查询，首次自动生成的单目标模板保持可用。
+`timeout_seconds` 可省略；填写时须为非负整数，单位为秒。查询文件顶层默认 5 秒，单条查询未设置时继承顶层值。`timeout_seconds=0` 表示禁用 SQL 执行超时；建连、网络读取和 Prometheus HTTP 抓取各使用对应的超时配置。
 
 ### 5.5 高级配置：新增一个指标
 
-在公共查询配置的 `queries` 数组中增加一个对象，重启或重载后生效：
+在公共查询配置的 `queries` 数组中增加一个对象，重启后生效：
 
 ```json
 {
@@ -504,11 +453,53 @@ Java 系统属性：
   "prefix": "MY_METRIC",
   "label_columns": ["NAME"],
   "value_columns": ["VALUE"],
-  "sql": "SELECT NAME, VALUE FROM DV_MY_VIEW"
+  "sql": "SELECT NAME, VALUE FROM DV_MY_VIEW ORDER BY NAME LIMIT 0, 100"
 }
 ```
 
-新增前先用只读账号在数据库里执行 SQL，确认视图存在、权限足够、返回列类型是数值；再用 `--check-config` 校验配置结构。
+示例最多采集 100 行，过滤和聚合方式见第 5.5.1 节。新增前先用监控账号在数据库里执行 SQL，确认视图存在、权限足够、指标值列为数值类型；再用 `--check-config` 校验配置结构。
+
+#### 5.5.1 过滤、行数限制与聚合
+
+大结果集查询应根据指标用途设置采集范围，语法见 [SELECT](../../sql_reference/select.md)。
+
+对按行标签导出的普通 Gauge 查询，每行标签组合唯一时，单次业务时间序列数约为“返回行数 × 数值列数量”。例如，100 行结果、3 个数值列约产生 300 条时间序列。
+
+例如，全量查询会话明细并以会话 ID、SQL ID 等取值多且持续变化的字段作为标签，会不断产生新时间序列，增加 Prometheus 的内存、存储和查询开销，并可能拖慢抓取。`LIMIT` 仅限制单次行数，仍需控制标签取值和变化。
+
+明细查询建议先以 100 行试采集，再根据数值列数量、标签变化、抓取耗时和数据库负载调整行数上限。100 行是建议起点；实际采集范围应满足指标用途。
+
+**条件过滤**：使用 `WHERE` 选择需要监控的对象，例如仅查询存在排队请求的页面：
+
+```sql
+SELECT FILE_ID, PAGE_ID, CONVERTQ_LEN
+FROM DV_DRC_BUF_INFO
+WHERE CONVERTQ_LEN > 0;
+```
+
+**明细行数上限**：使用 `ORDER BY` 和 `LIMIT`，例如按排队长度最多取 100 个页面：
+
+```sql
+SELECT FILE_ID, PAGE_ID, CONVERTQ_LEN
+FROM DV_DRC_BUF_INFO
+WHERE CONVERTQ_LEN > 0
+ORDER BY CONVERTQ_LEN DESC, FILE_ID, PAGE_ID
+LIMIT 0, 100;
+```
+
+100 为示例上限，应按采集需求设置。返回结果仅代表选中的明细。
+
+**聚合采集**：按状态、类型等取值数量少的维度分组，例如统计各状态的会话数量：
+
+```sql
+SELECT STATUS, COUNT(*) AS SESSION_COUNT
+FROM DV_SESSIONS
+GROUP BY STATUS;
+```
+
+配置 `label_columns: ["STATUS"]`、`value_columns: ["SESSION_COUNT"]`。`GROUP BY` 的返回行数取决于分组数量。
+
+行数限制和聚合仍可能扫描大量数据，启用前应验证 SQL 执行耗时、返回行数和数据库负载。
 
 ---
 
@@ -517,8 +508,6 @@ Java 系统属性：
 | --- | --- |
 | `/metrics/<id>` | 返回指定目标的缓存指标；未知 id 返回 404 |
 | `/metrics_now/<id>` | 刷新并返回指定目标；距上次成功超过 5 秒才刷新，最多等待固定的 10 秒，超时返回当前缓存 |
-| `/-/reload` | POST；仅回环地址 + Bearer Token |
-
 
 ### 6.1 抓取验证
 ```bash
@@ -540,140 +529,42 @@ curl -fsS http://127.0.0.1:9853/metrics_now/cluster_a_db1 | head
 | 指标 | 含义 | 异常判断 |
 | --- | --- | --- |
 | `ograc_query_success` | 最近一次采集是否成功；零行也算成功 | 0 表示失败/超时 |
-| `ograc_query_last_success_timestamp_seconds` | 最后一次成功的 Unix 时间戳；失败不覆盖 | 长期不增长表示查询陈旧 |
-| `ograc_query_duration_seconds` | 最近一次采集耗时（秒） | 接近 timeout 说明查询慢 |
+| `ograc_query_last_success_timestamp_seconds` | 最后一次成功的 Unix 时间戳；失败不覆盖 | 连续两个配置采集周期未更新时，可检查查询状态和日志 |
+| `ograc_query_duration_seconds` | 最近一次已完成采集尝试的耗时（秒） | 耗时较高时，结合日志检查各阶段耗时 |
 | `ograc_db_up` | 独立 JDBC 连接执行 `SELECT 1 FROM SYS.SYS_DUMMY`；每次探活结束后间隔 15 秒再探测 | 0 表示数据库连接/探活失败 |
 
-SQL 执行失败、网络/IO 失败或查询超时时，本轮 `ograc_query_success=0`，`last_success` 保持不变，**上一次成功采集的业务指标会继续保留**，不会立刻清空。看板应同时看 `ograc_query_success` 和 `last_success`，不要只看业务值是否存在。
+采集失败时，`ograc_query_success=0`，最后成功时间保持不变。业务指标可能包含旧值或本轮已更新的部分值，应结合查询状态和最后成功时间判断有效性。
 
-Counter 出现负数或非有限值时，只移除对应标签下的异常样本，其他合法样本继续导出；本轮 `ograc_query_success` 仍为 0。
-
-同一目标的探活和查询共享连接失败退避：失败后依次等待 5、10、20、40、60 秒，最高 60 秒；成功后重置。退避只限制重连，不改变 SQL 采集间隔。其他目标和已有正常连接不受影响。
-
-首次采集完成前，查询状态和耗时均为 0，这是正常的启动状态；不要仅凭 `ograc_query_success=0` 判断查询失败，先确认已经过一个采集周期。
+首次采集完成前，查询状态和耗时均为 0，应在首次采集完成后检查查询状态。
 
 Prometheus 的 `up` 只表示是否抓到了 Exporter。数据库不可达时，Exporter 仍可能正常提供 `/metrics/<id>`，此时 `up=1` 但 `ograc_db_up=0`；判断数据库和查询状态要看 `ograc_db_up`、`ograc_query_success` 和 `last_success`。
-
 
 ---
 
 ## 7. Prometheus 接入
 
-本章介绍 Exporter 的抓取配置。Prometheus 软件安装、启动和端口设置见 [配套组件安装文档](prometheus_components_installation.md#5-安装与配置-prometheus)。
-
-仓库中的 `prometheus.yml` 可作为抓取配置参考。本文只需要 `global` 和 `scrape_configs` 两个顶层配置；使用仓库模板时只保留这两部分，并按第 7.2 节调整数据库与主机抓取任务。请按现场修改 IP 和端口，删除未部署组件的抓取任务。
+按第 7.2 节配置数据库与主机抓取任务，替换示例 IP 和端口。
 
 ### 7.1 组件安装
 
-Prometheus 是独立的第三方组件，通常单独部署在一台监控服务器上；oGRAC Exporter 所在机器只运行 Exporter，不需要安装 Prometheus。
-
-1. **准备安装包**
-
-   从所用发行版认可的 Prometheus 发布渠道获取兼容的 Linux 二进制包，解压到监控服务器的部署目录。下面的 `./prometheus` 和 `./promtool` 命令均在该解压目录执行。
-
-2. **修改配置**
-
-   将 Exporter 随附的配置用作模板，或将需要的部分合入已有 Prometheus 配置，不要直接覆盖已有监控任务。首次只部署数据库监控时，保留自监控和 `ograc` 抓取，删除未部署的 Pushgateway、node_exporter 任务；地址使用实际可达的 Exporter 地址。
-
-   - `ograc` 的 `job_name` 建议保持 `ograc`，与 Grafana 看板变量保持一致；使用其他名称时，需要同步修改看板变量的 `job` 过滤条件。
-   - 多目标抓取配置见 7.2；每个 target 的 `exporter_target_id` 必须与 `multi-target.json` 的 `targets[].id` 完全一致。
-   - `prometheus.yml` 配置抓取目标、标签和采集间隔，不配置 Prometheus 的 HTTP 监听端口。
-
-3. **校验配置**
-
-   确认配置仅包含本文所需的 `global` 和 `scrape_configs`，并已替换目标地址后执行：
-
-   ```bash
-   ./promtool check config prometheus.yml
-   ```
-
-   校验通过后再启动，避免配置错误导致进程反复退出。
-
-4. **启动**
-
-   ```bash
-   nohup ./prometheus --config.file=prometheus.yml > prometheus.log 2>&1 &
-   ```
-
-   Prometheus 默认监听 `9090`。如果 9090 已被占用，用 `--web.listen-address` 换一个端口，例如 9091：
-
-   ```bash
-   nohup ./prometheus --config.file=prometheus.yml \
-     --web.listen-address=:9091 > prometheus.log 2>&1 &
-   ```
-
-   如果出现 `bind: address already in use`，说明端口被占用，换端口或停止占用该端口的进程；不要继续用 9090 反复启动。
-
-5. **验证**
-
-   ```bash
-   ps -ef | grep '[p]rometheus'
-   curl -s http://127.0.0.1:9090/-/healthy
-   curl -s http://127.0.0.1:9090/-/ready
-   ```
-
-   浏览器打开 `http://<Prometheus服务器IP>:9090/targets`，确认 `ograc`、`node_exporter`、`pushgateway` 等 target 为 UP。端口改成 9091 时，URL 也用 9091；只检查已部署且已配置的组件；本文按受控内网部署说明访问方式。
-
-6. **查看日志**
-
-   ```bash
-   tail -f prometheus.log
-   ```
-
-   日志中没有 `level=error`，且 `/targets` 页面目标为 UP，即表示安装和抓取配置生效。
+安装和启动步骤见 [Prometheus 安装部署](prometheus_components_installation.md#user-content-5-安装与配置-prometheus)。
 
 ### 7.2 抓取配置
 
-每个 static target 都必须加 `exporter_target_id`，并通过 relabel 改写路径：
+使用 [抓取配置示例](prometheus_components_installation.md#user-content-53-步骤三配置抓取任务)，替换 Exporter 和数据库主机地址。配置要求：
 
-```yaml
-scrape_configs:
-  - job_name: "ograc"
-    metrics_path: "/metrics"
-    static_configs:
-      - targets: ["10.0.0.10:9853"]
-        labels:
-          instance: "cluster_a_db1"
-          host_id: "host_a"
-          exporter_target_id: "cluster_a_db1"
-      - targets: ["10.0.0.10:9853"]
-        labels:
-          instance: "cluster_b_db1"
-          host_id: "host_b"
-          exporter_target_id: "cluster_b_db1"
-    relabel_configs:
-      - source_labels: [exporter_target_id]
-        target_label: __metrics_path__
-        replacement: /metrics/$1
-      - action: labeldrop
-        regex: exporter_target_id
-  - job_name: "node_exporter"
-    static_configs:
-      - targets: ["10.0.0.11:9100"]
-        labels:
-          instance: "node_a"
-          host_id: "host_a"
-      - targets: ["10.0.0.12:9100"]
-        labels:
-          instance: "node_b"
-          host_id: "host_b"
-```
-
-- `exporter_target_id` 必须与 `multi-target.json` 的 `targets[].id` 完全一致；
-- 每个数据库实例使用唯一的 `instance`；
-- 需要主看板联动主机指标时，数据库目标和对应 node_exporter 目标必须配置相同的 `host_id`。示例中 `10.0.0.11`、`10.0.0.12` 是数据库实际运行的主机，`10.0.0.10` 是 Exporter 所在主机；按现场替换。未部署 node_exporter 时，删除该抓取任务；
-- 不要漏掉 `exporter_target_id`，否则无法正确生成 `/metrics/<id>` 路径，抓取可能返回 404；
-- `job_name` 建议统一为 `ograc`，与看板变量一致；
-- 抓取间隔建议 15–30 秒；随附配置中的大部分查询间隔为 60 秒，两次抓取之间看到相同值是正常的；
-- `scrape_timeout` 是 Prometheus 的 HTTP 抓取超时，和 Exporter 的 SQL/连接/网络超时相互独立。
-
+- 每个数据库目标设置唯一的 `instance`；`exporter_target_id` 与 `multi-target.json` 的 `targets[].id` 一致。
+- `ograc` 任务通过 `exporter_target_id` 将抓取路径设置为 `/metrics/<id>`。
+- 使用随附看板时，数据库抓取任务的 `job_name` 设置为 `ograc`。
+- 联动主机面板时，数据库目标和对应 node_exporter 目标配置相同的 `host_id`。
+- 示例抓取周期为 15 秒；查询按自己的 `interval` 更新，两次抓取之间可返回相同值。
 
 ### 7.3 配置校验、重载与验证
 
-修改抓取配置后，先校验实际使用的配置文件：
+修改抓取配置后，可校验实际使用的配置文件：
 
 ```bash
-promtool check config /etc/prometheus/prometheus.yml
+/opt/ograc-monitoring/prometheus/promtool check config /opt/ograc-monitoring/prometheus/prometheus.yml
 ```
 
 校验通过后，按现场服务管理方式重载 Prometheus。直接启动的进程可向已核对的 Prometheus PID 发送 SIGHUP：
@@ -682,7 +573,7 @@ promtool check config /etc/prometheus/prometheus.yml
 kill -HUP <Prometheus_PID>
 ```
 
-systemd 单元配置了 `ExecReload` 时，也可执行相应服务的 `systemctl reload`；否则发送 SIGHUP 或安排重启。随后检查 `/targets` 及以下指标：
+随后检查 `/targets` 及以下指标：
 
 | 检查项 | 期望结果 |
 | --- | --- |
@@ -696,66 +587,50 @@ systemd 单元配置了 `ExecReload` 时，也可执行相应服务的 `systemct
 
 ## 8. Grafana 接入
 
-尚未安装 Grafana 时，先按 [Grafana 安装步骤](prometheus_components_installation.md#6-安装-grafana-并导入看板) 部署服务，再执行本章的数据源与看板配置。
+安装、数据源配置和看板导入步骤见 [Grafana 安装与看板导入](prometheus_components_installation.md#user-content-6-安装-grafana-并导入看板)。随附看板要求：
 
-1. 在 Grafana 中添加 Prometheus 数据源，URL 指向 Prometheus，例如 `http://10.0.0.20:9090`。
-2. 导入 `config/grafana/detail.json`（数据库主看板，包含联动的主机 CPU、内存和网络面板）；需要独立主机看板时再导入 `config/grafana/node.json`。主机指标均需部署 node_exporter 并配置 Prometheus 抓取。
-3. 看板内的数据源名写死为 `prometheus-ograc`，导入时不会弹出数据源选择。请先确保 Grafana 中存在同名 Prometheus 数据源，或在导入后修改面板数据源。
-4. `detail.json` 的实例变量来自 `up`，默认仅匹配 `ograc` 和 `ograc_exporter`（正则为 `ograc|ograc_exporter`）；选择实例后，数据库类面板按 instance 过滤。
-5. 主看板按指标类别分组，DRC 行默认折叠，采集健康行位于底部。`detail.json` 已同步 Counter 名称；从旧版本升级时请重新导入，不要混用旧看板。
+- 数据源名称为 `prometheus-ograc`。
+- 数据库抓取任务使用 `job_name: ograc`，每个数据库目标使用唯一的 `instance`。
+- 主机面板需要 node_exporter；数据库与对应主机目标的 `host_id` 必须一致。
 
-主看板的主机面板通过隐藏变量 `host_id` 跟随数据库实例选择。该变量从所选数据库的 `up` 指标读取 `host_id`，再过滤 `job="node_exporter"` 的主机指标。`host_id` 表示数据库实际运行的主机，与 Exporter 进程所在主机无关；同一主机上的多个数据库可以共用该值，数据库与主机的 `instance` 名称不必相同。
+页面显示 No data 时，检查数据源连接测试、所选实例和时间范围，并在 Prometheus 中查询对应指标。只有主机面板无数据时，检查 node_exporter 的抓取状态和两侧 `host_id`。
 
-部署时先按第 7.2 节补齐两类目标的 `host_id`，重载 Prometheus，并等待新标签被抓取，再导入新版看板。只替换仓库模板不会更新运行中的配置；新增标签前的历史数据没有 `host_id`，应切换到最近时段验证。
-
-常用 PromQL 见第 12.2 节。看板、查询配置和 JAR 应来自同一兼容版本；使用同版本发布说明提供的指标清单核对指标含义和单位，不要直接套用旧版本名称。
-
-如果页面显示 No data：
-
-- 确认 Prometheus 数据源 URL 正确、Save & test 通过；
-- 确认数据源名称是 `prometheus-ograc`，或已修改看板里的数据源；
-- 确认时间范围覆盖最近采集周期；
-- 确认 `instance` 变量选中的值在 Prometheus 中存在；
-- 确认 job 名称与看板变量一致；
-- 主机面板无数据时，检查 node_exporter 是否被抓取、两类目标的 `host_id` 是否一致，以及最近采集的 `up` 是否已有该标签。
-
+常用 PromQL 见第 12.2 节。
 
 ---
 
 ## 9. 主机与 LUN 指标
 
-主机指标需要在每台数据库主机安装 node_exporter，安装和抓取接入见 [node_exporter 安装步骤](prometheus_components_installation.md#3-安装-node_exporter)。
+### 9.1 主机指标
 
-数据库指标之外，主机 CPU、内存、网络由 node_exporter 提供；LUN 状态由 textfile collector 补充。
+在需要监控的数据库主机安装 node_exporter，由 Prometheus 抓取其 `node_*` 指标。安装和抓取配置见 [node_exporter 安装步骤](prometheus_components_installation.md#user-content-3-安装-node_exporter)。`detail.json` 的 CPU、内存和网络面板通过 `host_id` 关联主机，配置见第 7.2 节；`node.json` 提供独立主机看板。
 
-发布包提供 `scripts/ograc_lun_disk_textfile.sh`。脚本支持精确路径，也支持 `/dev/disk/by-id` 下的通配模式：
+### 9.2 LUN 路径存在性采集（可选）
 
-先在每个数据库节点上，以有权读取 LUN 路径并写入 textfile 目录的账号手工执行。创建目录和设置权限可能需要管理员权限，路径按现场替换：
+`scripts/ograc_lun_disk_textfile.sh` 检查指定 LUN 路径是否存在，将结果写入 `.prom` 文件，再由 node_exporter 暴露给 Prometheus。
+
+需要该项采集时，按 [组件部署第 3.4 节](prometheus_components_installation.md#user-content-34-步骤四启动服务) 启用 textfile collector。在需要检查 LUN 的主机上，使用 node_exporter 的运行账号执行以下命令，并替换示例 LUN 路径。该账号须能执行脚本、检查 LUN 路径，并在指标目录中创建和替换文件；脚本和指标目录的父目录须允许该账号访问。
 
 ```bash
 install -d /var/lib/node_exporter/textfile_collector
-chmod +x /opt/ograc-exporter/scripts/ograc_lun_disk_textfile.sh
+chmod +x scripts/ograc_lun_disk_textfile.sh
 NODE_EXPORTER_TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector \
 OGRAC_LUN_DISKS="/dev/mapper/mpatha,/dev/mapper/mpathb,/dev/mapper/mpathc,/dev/mapper/mpathd" \
-/opt/ograc-exporter/scripts/ograc_lun_disk_textfile.sh
+./scripts/ograc_lun_disk_textfile.sh
 cat /var/lib/node_exporter/textfile_collector/ograc_lun_disks.prom
 ```
 
-验证后执行 `crontab -e`，将以下内容写入同一账号的 crontab。这是定时任务配置，不能直接粘贴到终端；变量写在 crontab 中，不依赖交互终端的 `export`：
+手工执行并确认指标文件生成后，配置定时任务。
+
+使用 node_exporter 的运行账号执行 `crontab -e`，添加以下配置，将脚本路径和 LUN 路径替换为实际值。指标目录须与 node_exporter 的 `--collector.textfile.directory` 一致。
 
 ```cron
 NODE_EXPORTER_TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
 OGRAC_LUN_DISKS=/dev/mapper/mpatha,/dev/mapper/mpathb,/dev/mapper/mpathc,/dev/mapper/mpathd
-* * * * * /opt/ograc-exporter/scripts/ograc_lun_disk_textfile.sh
+* * * * * /absolute/path/to/ograc_lun_disk_textfile.sh
 ```
 
-node_exporter 运行账号需能读取生成的 `.prom` 文件。部署后检查文件更新时间，确认定时任务持续执行。
-
-node_exporter 启动参数：
-
-```bash
-node_exporter --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
-```
+任务每分钟执行一次。检查指标目录中 `ograc_lun_disks.prom` 的修改时间是否持续更新。
 
 脚本生成 `$NODE_EXPORTER_TEXTFILE_DIR/ograc_lun_disks.prom`，指标包括：
 
@@ -764,58 +639,39 @@ node_exporter --collector.textfile.directory=/var/lib/node_exporter/textfile_col
 - `ograc_lun_disk_expected_total`：预期 LUN 数；
 - `ograc_lun_disk_all_present`：是否全部存在，1/0。
 
-Prometheus 抓取 node_exporter 的 9100 端口，`detail.json` 通过两类抓取目标共有的 `host_id` 将主机指标与数据库实例关联，配置示例见第 7.2 节。
+当前 `node.json` 和 `detail.json` 未包含 LUN 路径存在性面板。完成采集配置后，可在 Prometheus 查询上述指标。如需在 Grafana 展示，可自行新增面板，选择 Prometheus 数据源，并按实际抓取标签 `instance` 或 `host_id` 过滤主机；使用 `ograc_lun_disk_present` 展示各路径状态，或使用 `ograc_lun_disk_all_present` 展示汇总状态。
+
+
 
 ---
 
 ## 10. 日常运维
 ### 10.1 启停与日志
-+ systemd：`systemctl start/stop/restart/status ograc-exporter`；
 + 前台运行：日志直接输出到终端；
 + 后台运行：重定向到 `exporter.log`，建议配置 logrotate。
 
-### 10.2 容量与性能
-+ **采集线程池**：所有数据库目标共用一个固定线程池，默认 `collection_parallelism=4`，即最多 4 个查询同时执行；等待队列固定为 128，不提供配置项。
-+ **连接**：每个正在执行的查询独占一个 JDBC 连接，完成后归还该目标的空闲连接池。连接数不再简单等于“查询数 × 目标数”，取决于并发上限、各目标空闲池和实际负载，但仍需为每个目标预留连接配额。
-+ **探活与退避**：同一目标的探活和查询共享连接失败退避，失败后等待 5、10、20、40、60 秒，最高 60 秒；成功后重置。退避只限制重连，不改变采集间隔。
-+ **采集间隔**：随附配置中的大部分查询每 60 秒采集一次，`DRC_BUF_SUMMARY` 为 300 秒；高频采集和大结果集查询会增加数据库压力，先在测试环境评估。
-+ **超时**：`timeout_seconds` 只保证客户端中断读取，不保证服务端立即停止 SQL；它不等同于 `connect_timeout_seconds`、`socket_timeout_seconds` 或 Prometheus 的 `scrape_timeout`。
-+ **刷新等待**：`/metrics_now/<id>` 最多等待固定的 10 秒，达到上限返回当前缓存，后台任务继续执行。
-+ **标签基数**：慢 SQL 的 `SQL_ID`/`SQL_TEXT`、`DRC_BUF_INFO` 等明细标签可能产生大量时间序列；默认关闭逐页明细，排障时先设计数据库端过滤和行数上限。
-+ **Counter**：累计指标按 Counter 暴露，数据库重启后允许归零；不要用 `rate()` 去套非 Counter 的瞬时值。
+### 10.2 采集负载
 
-### 10.3 修改配置与热重载
+缩短采集间隔、增加并发或查询结果行数会增加数据库负载，调整后应观察数据库 CPU、连接数和查询耗时。逐页明细 `DRC_BUF_INFO` 默认关闭；启用前按第 5.5.1 节设置 SQL 过滤、行数上限或聚合。
 
-未设置管理令牌时，热重载接口禁用，修改配置后重启 Exporter 即可。需要热重载时，在启动 Exporter 的同一环境中设置令牌：
+`timeout_seconds` 限制客户端等待 SQL 结果的时间，不保证数据库服务端立即停止 SQL。
 
-```bash
-export OGRAC_EXPORTER_RELOAD_TOKEN="$(openssl rand -hex 32)"
-java -Dogracexporter.config=/opt/ograc-exporter/multi-target.json \
-  -jar /opt/ograc-exporter/ograc-prometheus-exporter-1.0.0-jar-with-dependencies.jar
-```
+### 10.3 修改配置
 
-上例以前台运行演示。通过 systemd 启动时，将同名变量写入权限受限的环境文件，并在服务单元使用 `EnvironmentFile` 引入；交互终端的变量不会自动传入 systemd。令牌在启动时读取，启用或更换令牌须重启。
+修改配置后，按第 10.4 节停止 Exporter，再按第 4.4 节启动，并按第 6 节验证采集状态。
 
-保存 JSON 配置后，在 Exporter 所在机器执行请求。下例假定当前终端持有与启动时相同的令牌：
+增删数据库目标、修改目标 ID 或 HTTP 端口时，同步修改 Prometheus 抓取配置，并按第 7.3 节校验和重载 Prometheus。
 
-```bash
-curl -fsS -X POST \
-  -H "Authorization: Bearer $OGRAC_EXPORTER_RELOAD_TOKEN" \
-  http://127.0.0.1:9853/-/reload
-```
+### 10.4 停止进程
 
-成功返回类似 `Configuration reloaded: targets=2 changed=1`。400 表示配置非法，旧配置继续生效；401 表示令牌不匹配，403 表示请求不是来自回环地址，503 表示启动时未设置令牌。
+停止 Exporter 会结束该进程中所有数据库目标的采集。
 
-- 查询定义、目标连接信息和目标增删可以热重载；未变化目标保留现有采集任务。
-- HTTP 监听端口及三个运行参数变更后应重启 Exporter；队列容量和刷新等待为固定值，不支持配置。
-- 增删目标或修改 ID 后，还须同步 Prometheus 抓取配置并重载 Prometheus；修改端口也须同步抓取地址。
-- Prometheus 配置使用第 7.3 节的方式校验并重载，不使用 Exporter 的令牌和接口。
+- 前台运行：在启动终端按 `Ctrl+C`。
+- 后台运行：执行 `ps -eo pid,args`，核对 JAR 和配置文件路径，对确认的 PID 执行 `kill 实际PID`。
 
-### 10.4 升级
-升级前先按第 5.4.2 节迁移旧配置，删除已移除参数，并核对三个运行参数的位置、类型和范围。
-停止服务 → 备份 `multi-target.json`、实际使用的查询配置、`detail.json` 和当前 jar → 替换 jar → 同步查询配置和看板（尤其是 Counter 名称变化）→ `--check-config` → 启动 → 验证 `up`、`ograc_db_up`、`ograc_query_success`、Grafana 面板。
+执行后确认原进程已退出。
 
-默认使用官方 JDBC `org.opengauss:opengauss-jdbc:8.0.0-RC1`。仅替换 JAR、不同步实际查询配置和看板，可能无法获得 Counter 或 `BUFFER_POOL_STATS` 的 `ID` 标签修复。
+其他监控组件的操作见 [停止进程](prometheus_components_installation.md#user-content-9-停止进程)。
 
 ---
 
@@ -827,23 +683,20 @@ curl -fsS -X POST \
 | `ograc_db_up=0` | JDBC URL、账号、网络或探活 SQL 失败 | 查 exporter 日志；用同一账号手工连接测试 |
 | `ograc_query_success=0` | 视图/权限/SQL/超时 | 查 query 标签对应 SQL；看日志中的 stage 和 SQLState |
 | Grafana 无数据 | 数据源、job、instance、时间范围 | 逐项核对；在 Prometheus 里先执行同样 PromQL |
-| reload 返回 401/403/503 | Token 错、非回环、未设 Token | 本机执行；设置 `OGRAC_EXPORTER_RELOAD_TOKEN` |
-| reload 返回 400 | 新配置非法，或修改了必须重启生效的参数 | 查看日志；配置错误应修正，运行参数变化则校验后重启，旧配置继续生效 |
-| 启动或配置检查提示运行参数非法 | 旧字段未删除、参数位置错误、类型或范围错误 | 按第 5.4.2 节迁移，删除已移除字段，运行参数只放入口顶层 |
+| 启动或配置检查提示运行参数非法 | 参数位置、类型或范围错误 | 按第 5.4 节检查，运行参数只放入口顶层 |
 | 启动端口冲突 | 9853 被占用 | 换端口或停止占用进程 |
 | 连接数耗尽 | 并发/空闲池/目标数过多 | 降低目标数或 `collection_parallelism`，并扩大数据库连接配额 |
 | 查询成功但数值长时间不变 | 采集间隔未到、`/metrics/<id>` 只返回缓存、上游查询无变化 | 看 `ograc_query_last_success_timestamp_seconds`；必要时请求 `/metrics_now/<id>` |
-| 看板指标名找不到 | 仍使用旧看板/旧查询配置，Counter 名称已变为 `_total` / `_counter_total` | 同步最新 `detail.json` 和查询配置；不要混用新旧名称 |
+| 看板指标名找不到 | 看板查询的指标名与实际导出不一致 | 对照 `/metrics/<id>` 输出核对看板 PromQL 的指标名 |
 | `--check-config` 通过但采集失败 | 静态检查不连库、不执行 SQL | 检查网络、账号权限、视图和 SQL；看 `ograc_db_up`、`ograc_query_success` 与日志 |
-
 
 ---
 
 ## 12. 附录
 ### 12.1 默认查询
-发布包 `config.json` 共 22 条查询，默认启用 21 条（`DRC_BUF_INFO` 关闭）。`CKPT_STATUS`、`SYS_EVENTS`、`LATCH_STATS`、`WAIT_STATS`、`DSS_TIME_STATS` 等累计列按 Counter 导出；`SESSION_GLOBAL_STATUS`、`CR_FILE_STATS` 的部分行按 `counter_rows` 导出；`BUFFER_POOL_STATS` 使用 `ID` 区分同名缓冲池。
+源码中的 `config/exporter/config.json` 共 22 条查询，默认启用 21 条（`DRC_BUF_INFO` 关闭）。`CKPT_STATUS`、`SYS_EVENTS`、`LATCH_STATS`、`WAIT_STATS` 等累计列按 Counter 导出，`DSS_TIME_STATS` 按 Gauge 导出；`SESSION_GLOBAL_STATUS`、`CR_FILE_STATS` 的部分行按 `counter_rows` 导出；`BUFFER_POOL_STATS` 使用 `ID` 区分同名缓冲池。
 
-`DRC_BUF_SUMMARY` 每 300 秒聚合一次 `DV_DRC_BUF_INFO`，单次超时 15 秒，只导出页面总数、最长队列、平均队列和排队页面数；空视图返回零值。逐页明细 `DRC_BUF_INFO` 默认关闭，对应明细面板默认无数据，不要为了消除 No data 直接开启百万页面的全量导出。
+`DRC_BUF_SUMMARY` 每 300 秒聚合一次 `DV_DRC_BUF_INFO`，单次超时 15 秒，只导出页面总数、最长队列、平均队列和排队页面数；空视图返回零值。逐页明细 `DRC_BUF_INFO` 默认关闭；启用前应在 SQL 中限制采集范围。
 
 | 查询名 | 间隔(s) | 源视图 | 主要指标 |
 | --- | ---: | --- | --- |
@@ -870,7 +723,6 @@ curl -fsS -X POST \
 | `SLOW_SQL` | 60 | `DV_SLOW_SQL` | 慢 SQL Top10 |
 | `LOG_FILE_STATS` | 60 | `DV_LOG_FILES` | 日志文件 |
 
-
 ### 12.2 常用 PromQL
 ```promql
 # 抓取是否成功
@@ -895,8 +747,6 @@ rate(CKPT_STATUS__FLUSH_PAGES_total{job="ograc"}[5m])
 rate(SYS_EVENTS__TOTAL_WAITS_total{job="ograc"}[5m])
 ```
 
-部署文件清单见第 4.1 节，文件修改后的生效方式见第 4.1.1 节。
-
 ### 12.3 上线检查表
 | 检查项 | 完成标准 |
 | --- | --- |
@@ -907,7 +757,6 @@ rate(SYS_EVENTS__TOTAL_WAITS_total{job="ograc"}[5m])
 | 查询健康 | 数据库探活为 1，各启用查询成功，最后成功时间按查询周期更新 |
 | Grafana | 数据源名为 `prometheus-ograc`，能选择 instance 并看到数据 |
 | Counter | `_total` / `_counter_total` 指标存在，看板已同步 |
-| 权限与安全 | 只读账号、配置文件权限 600、指标接口仅内网 |
-
+| 运行权限与访问 | 监控账号可执行采集 SQL；运行账号可读取配置和写入日志；指标接口访问来源已按部署要求限制 |
 
 ---
