@@ -75,7 +75,7 @@ oGRAC 的编译和运行依赖 Git、Python、网络工具及部分基础库，�
 
 ```bash
 yum install -y wget git python3 python3-devel iputils iproute \
-unixODBC-devel unixODBC lz4 lz4-devel patch xz flex --skip-broken
+unixODBC-devel unixODBC lz4 lz4-devel patch xz flex numactl numactl-devel --skip-broken
 ```
 
 > [!NOTE]说明
