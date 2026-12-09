@@ -111,7 +111,7 @@ tail -n 50 /opt/ograc-monitoring/node_exporter/node_exporter.log
 
 正常时返回 `node_memory_MemTotal_bytes` 数值，且日志没有启动失败信息。
 
-需要 LUN 指标时，再按 [Exporter 使用说明](ograc_prometheus_exporter_instructions.md#user-content-9-主机与-lun-指标) 配置脚本和定时任务，并确认 `.prom` 文件生成。node_exporter 的基本采集方式参见 [官方主机监控指南](https://prometheus.io/docs/guides/node-exporter/)。
+需要 LUN 指标时，再按 [Exporter 使用说明](ograc_prometheus_exporter_instructions.md#9-主机与-lun-指标) 配置脚本和定时任务，并确认 `.prom` 文件生成。node_exporter 的基本采集方式参见 [官方主机监控指南](https://prometheus.io/docs/guides/node-exporter/)。
 
 ## 4. 安装 Pushgateway（仅短期任务需要）
 
@@ -334,13 +334,20 @@ curl -fsS http://127.0.0.1:3000/api/health
 
 ### 6.6 步骤六：导入看板
 
-打开看板导入页面，上传用于编译 Exporter 的同一份源码中的 `config/grafana/detail.json`。需要独立主机看板时，再导入 `config/grafana/node.json`。先按 [Exporter 源码获取与编译步骤](ograc_prometheus_exporter_instructions.md#user-content-41-准备文件) 克隆仓库并进入 Exporter 目录。
+先按 [Exporter 源码获取与编译步骤](ograc_prometheus_exporter_instructions.md#41-准备文件) 获取源码。将同一份源码中的 `config/grafana/detail.json` 下载或复制到打开 Grafana 浏览器的电脑上。
+
+1. 登录第 6.4 节的 Grafana 地址，在左侧菜单进入 **Dashboards（仪表板）**。
+2. 点击 **New（新建）→ Import（导入）**。
+3. 点击 **Upload dashboard JSON file**，选择 `detail.json`。
+4. 确认看板名称和保存目录，点击 **Import** 完成导入。看板使用第 6.5 节创建的 `prometheus-ograc` 数据源。
+
+需要独立主机看板时，用同样的方法导入 `config/grafana/node.json`。操作入口也可直接访问 Grafana 地址下的 `/dashboard/import`，例如 `http://192.0.2.20:3000/dashboard/import`，部署时替换为实际地址。参见 [Grafana 官方导入看板说明](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/)。
 
 ### 6.7 步骤七：验证看板数据
 
 选择数据库实例和最近 5 分钟，确认数据库指标可见；部署 node_exporter 后，再核对 CPU、内存和网络面板。切换到另一个数据库实例，检查显示的主机数据是否与对应节点一致。
 
-看板的实例与数据源要求详见 [Exporter 使用说明的 Grafana 接入章节](ograc_prometheus_exporter_instructions.md#user-content-8-grafana-接入)。
+看板的实例与数据源要求详见 [Exporter 使用说明的 Grafana 接入章节](ograc_prometheus_exporter_instructions.md#8-grafana-接入)。
 
 ## 7. 配置生效、启停与日志
 
@@ -380,4 +387,4 @@ ps -eo pid,args | grep '[p]rometheus.*--config.file'
 1. 执行 `ps -eo pid,args`，核对待停止组件的可执行文件、启动参数和配置路径。
 2. 对确认的 PID 执行 `kill 实际PID`，确认该进程已退出。
 
-Exporter 的操作见 [停止进程](ograc_prometheus_exporter_instructions.md#user-content-104-停止进程)。
+Exporter 的操作见 [停止进程](ograc_prometheus_exporter_instructions.md#104-停止进程)。

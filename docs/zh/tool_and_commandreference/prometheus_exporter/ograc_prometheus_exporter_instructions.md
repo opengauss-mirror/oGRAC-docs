@@ -4,24 +4,24 @@
 
 | 监控需求 | 安装部署参考 |
 | --- | --- |
-| 数据库指标采集与存储 | [安装 Prometheus](prometheus_components_installation.md#user-content-5-安装与配置-prometheus) |
-| 监控指标可视化 | [安装 Grafana 并导入看板](prometheus_components_installation.md#user-content-6-安装-grafana-并导入看板) |
-| 主机资源与 LUN 状态监控 | [安装 node_exporter](prometheus_components_installation.md#user-content-3-安装-node_exporter)；LUN 脚本配置见本文第 9 章 |
-| 短期任务指标推送 | [安装 Pushgateway](prometheus_components_installation.md#user-content-4-安装-pushgateway仅短期任务需要)（可选） |
+| 数据库指标采集与存储 | [安装 Prometheus](prometheus_components_installation.md#5-安装与配置-prometheus) |
+| 监控指标可视化 | [安装 Grafana 并导入看板](prometheus_components_installation.md#6-安装-grafana-并导入看板) |
+| 主机资源与 LUN 状态监控 | [安装 node_exporter](prometheus_components_installation.md#3-安装-node_exporter)；LUN 脚本配置见本文第 9 章 |
+| 短期任务指标推送 | [安装 Pushgateway](prometheus_components_installation.md#4-安装-pushgateway仅短期任务需要)（可选） |
 
 ## 目录
-1. [快速开始](#user-content-1-快速开始)
-2. [组件与运行方式](#user-content-2-组件与运行方式)
-3. [环境准备](#user-content-3-环境准备)
-4. [安装与启动](#user-content-4-安装与启动)
-5. [配置说明](#user-content-5-配置说明)
-6. [接口与验证](#user-content-6-接口与验证)
-7. [Prometheus 接入](#user-content-7-prometheus-接入)
-8. [Grafana 接入](#user-content-8-grafana-接入)
-9. [主机与 LUN 指标](#user-content-9-主机与-lun-指标)
-10. [日常运维](#user-content-10-日常运维)
-11. [常见问题](#user-content-11-常见问题)
-12. [附录](#user-content-12-附录)
+1. [快速开始](#1-快速开始)
+2. [组件与运行方式](#2-组件与运行方式)
+3. [环境准备](#3-环境准备)
+4. [安装与启动](#4-安装与启动)
+5. [配置说明](#5-配置说明)
+6. [接口与验证](#6-接口与验证)
+7. [Prometheus 接入](#7-prometheus-接入)
+8. [Grafana 接入](#8-grafana-接入)
+9. [主机与 LUN 指标](#9-主机与-lun-指标)
+10. [日常运维](#10-日常运维)
+11. [常见问题](#11-常见问题)
+12. [附录](#12-附录)
 
 ---
 
@@ -345,7 +345,7 @@ nohup java -Dogracexporter.config=config/exporter/multi-target.json \
 对于已选作指标值的结果列，当前实现按以下规则转换：
 
 - SQL `NULL` 和空字符串（包括仅包含空白的字符串）转换为 `0`。查询应明确区分“没有数据”和业务上的零值。
-- 数值及可解析的数字字符串按浮点数导出；无法解析的值跳过，原样本可能继续保留。布尔值转换为 `1` 或 `0`。自动模式和标签列模式按结果列类型选取数值列。
+- 数值及可解析的数字字符串按浮点数导出；无法解析的值跳过。布尔值转换为 `1` 或 `0`。自动模式和标签列模式按结果列类型选取数值列。
 - 大整数和高精度小数转换为浮点数时可能损失精度，不适合依赖逐位精确数值的场景。
 - Counter 列返回 `NULL` 或空字符串时也会变为 `0`，可能在时序上表现为累计值归零。应在 SQL 中根据实际业务含义处理空值。
 
@@ -528,12 +528,14 @@ curl -fsS http://127.0.0.1:9853/metrics_now/cluster_a_db1 | head
 ### 6.2 查询健康
 | 指标 | 含义 | 异常判断 |
 | --- | --- | --- |
-| `ograc_query_success` | 最近一次采集是否成功；零行也算成功 | 0 表示失败/超时 |
+| `ograc_query_success` | 最近一次采集是否成功；零行也算成功 | 0 表示查询失败、超时或异常样本 |
 | `ograc_query_last_success_timestamp_seconds` | 最后一次成功的 Unix 时间戳；失败不覆盖 | 连续两个配置采集周期未更新时，可检查查询状态和日志 |
 | `ograc_query_duration_seconds` | 最近一次已完成采集尝试的耗时（秒） | 耗时较高时，结合日志检查各阶段耗时 |
 | `ograc_db_up` | 独立 JDBC 连接执行 `SELECT 1 FROM SYS.SYS_DUMMY`；每次探活结束后间隔 15 秒再探测 | 0 表示数据库连接/探活失败 |
 
-采集失败时，`ograc_query_success=0`，最后成功时间保持不变。业务指标可能包含旧值或本轮已更新的部分值，应结合查询状态和最后成功时间判断有效性。
+查询执行、超时或结果读取失败时，清除该查询的业务指标，保留健康指标；后续采集成功后恢复导出。个别值无法解析，或 Counter 值为负数、非有限值时，仅移除对应样本，其余合法样本正常导出。
+
+上述异常均使 `ograc_query_success=0`，最后成功时间保持不变。停止导出样本不影响 Prometheus 已存储的历史数据。
 
 首次采集完成前，查询状态和耗时均为 0，应在首次采集完成后检查查询状态。
 
@@ -547,11 +549,11 @@ Prometheus 的 `up` 只表示是否抓到了 Exporter。数据库不可达时，
 
 ### 7.1 组件安装
 
-安装和启动步骤见 [Prometheus 安装部署](prometheus_components_installation.md#user-content-5-安装与配置-prometheus)。
+安装和启动步骤见 [Prometheus 安装部署](prometheus_components_installation.md#5-安装与配置-prometheus)。
 
 ### 7.2 抓取配置
 
-使用 [抓取配置示例](prometheus_components_installation.md#user-content-53-步骤三配置抓取任务)，替换 Exporter 和数据库主机地址。配置要求：
+使用 [抓取配置示例](prometheus_components_installation.md#53-步骤三配置抓取任务)，替换 Exporter 和数据库主机地址。配置要求：
 
 - 每个数据库目标设置唯一的 `instance`；`exporter_target_id` 与 `multi-target.json` 的 `targets[].id` 一致。
 - `ograc` 任务通过 `exporter_target_id` 将抓取路径设置为 `/metrics/<id>`。
@@ -587,7 +589,7 @@ kill -HUP <Prometheus_PID>
 
 ## 8. Grafana 接入
 
-安装、数据源配置和看板导入步骤见 [Grafana 安装与看板导入](prometheus_components_installation.md#user-content-6-安装-grafana-并导入看板)。随附看板要求：
+安装、数据源配置和看板导入步骤见 [Grafana 安装与看板导入](prometheus_components_installation.md#6-安装-grafana-并导入看板)。随附看板要求：
 
 - 数据源名称为 `prometheus-ograc`。
 - 数据库抓取任务使用 `job_name: ograc`，每个数据库目标使用唯一的 `instance`。
@@ -603,13 +605,13 @@ kill -HUP <Prometheus_PID>
 
 ### 9.1 主机指标
 
-在需要监控的数据库主机安装 node_exporter，由 Prometheus 抓取其 `node_*` 指标。安装和抓取配置见 [node_exporter 安装步骤](prometheus_components_installation.md#user-content-3-安装-node_exporter)。`detail.json` 的 CPU、内存和网络面板通过 `host_id` 关联主机，配置见第 7.2 节；`node.json` 提供独立主机看板。
+在需要监控的数据库主机安装 node_exporter，由 Prometheus 抓取其 `node_*` 指标。安装和抓取配置见 [node_exporter 安装步骤](prometheus_components_installation.md#3-安装-node_exporter)。`detail.json` 的 CPU、内存和网络面板通过 `host_id` 关联主机，配置见第 7.2 节；`node.json` 提供独立主机看板。
 
 ### 9.2 LUN 路径存在性采集（可选）
 
 `scripts/ograc_lun_disk_textfile.sh` 检查指定 LUN 路径是否存在，将结果写入 `.prom` 文件，再由 node_exporter 暴露给 Prometheus。
 
-需要该项采集时，按 [组件部署第 3.4 节](prometheus_components_installation.md#user-content-34-步骤四启动服务) 启用 textfile collector。在需要检查 LUN 的主机上，使用 node_exporter 的运行账号执行以下命令，并替换示例 LUN 路径。该账号须能执行脚本、检查 LUN 路径，并在指标目录中创建和替换文件；脚本和指标目录的父目录须允许该账号访问。
+需要该项采集时，按 [组件部署第 3.4 节](prometheus_components_installation.md#34-步骤四启动服务) 启用 textfile collector。在需要检查 LUN 的主机上，使用 node_exporter 的运行账号执行以下命令，并替换示例 LUN 路径。该账号须能执行脚本、检查 LUN 路径，并在指标目录中创建和替换文件；脚本和指标目录的父目录须允许该账号访问。
 
 ```bash
 install -d /var/lib/node_exporter/textfile_collector
@@ -671,7 +673,7 @@ OGRAC_LUN_DISKS=/dev/mapper/mpatha,/dev/mapper/mpathb,/dev/mapper/mpathc,/dev/ma
 
 执行后确认原进程已退出。
 
-其他监控组件的操作见 [停止进程](prometheus_components_installation.md#user-content-9-停止进程)。
+其他监控组件的操作见 [停止进程](prometheus_components_installation.md#9-停止进程)。
 
 ---
 
