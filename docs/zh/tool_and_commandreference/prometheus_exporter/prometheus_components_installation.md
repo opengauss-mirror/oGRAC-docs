@@ -41,7 +41,7 @@
 
 Exporter 到数据库的 JDBC 网络要求见 Exporter 使用说明。表中均为默认端口；修改监听端口后，所有访问该服务的地址也要同步修改。按表中方向配置网络访问，并将指标接口的访问来源限制为需要采集这些指标的主机。
 
-本文使用以下文档专用示例 IP，部署时必须替换为实际可达的地址：
+本文将运行 Prometheus、Grafana 等监控组件的主机称为“监控服务器”。以下为文档专用示例 IP，部署时替换为实际可达的地址：
 
 | 主机 | 示例 IP | 部署组件 |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Exporter 到数据库的 JDBC 网络要求见 Exporter 使用说明。表中均�
 
 ### 3.1 步骤一：准备软件包
 
-以下操作在每台需要主机指标的数据库节点执行。选择对应架构的软件包：
+以下操作在每台需要主机指标的数据库节点执行。选定一个已有的运行账号，使用该账号执行本章命令并通过 `nohup` 启动 node_exporter；LUN 脚本和 crontab 也使用该账号。安装与指标目录由该账号持有，目录准备需要的管理权限见第 2.1 节。选择对应架构的软件包：
 
 ```bash
 NODE_EXPORTER_PACKAGE=/path/to/node_exporter-VERSION.linux-ARCH.tar.gz
@@ -74,17 +74,41 @@ cd /opt/ograc-monitoring/node_exporter
 
 版本信息应正常输出；出现 `Exec format error` 时，重新核对软件包架构。
 
-### 3.3 步骤三：准备 LUN 采集目录（可选）
+### 3.3 步骤三：配置 LUN 采集（可选）
 
-只监控 CPU、内存和网络时跳过本步骤。需要 LUN 指标时，创建允许采集脚本写入、node_exporter 运行账号访问的目录：
+需要监控 LUN 路径存在性时，在每台需要检查 LUN 的数据库节点完成本节。第 3.1 节选定的运行账号须能检查 LUN 路径，并在 textfile 目录中创建和替换文件。目录创建权限不足时，由管理员创建目录并将属主设为该运行账号；父目录须允许该账号访问。
+
+从 [oGRAC-common-tools 仓库](https://gitcode.com/opengauss/oGRAC-common-tools) 获取脚本。在有网络的机器执行以下克隆命令；已有仓库时使用现有源码。将其中的 `tools/oGRAC-prometheus-exporter/scripts/ograc_lun_disk_textfile.sh` 复制或上传到每台需检查 LUN 的节点的 `/opt/ograc-monitoring/node_exporter/` 目录。
 
 ```bash
-mkdir -p /var/lib/node_exporter/textfile_collector
+git clone https://gitcode.com/opengauss/oGRAC-common-tools.git
 ```
+
+以选定的运行账号执行以下命令。`OGRAC_LUN_DISKS` 填写本节点实际路径，以逗号分隔；须替换示例值，优先使用稳定设备别名，避免设备名变化后检查到其他设备。
+
+```bash
+cd /opt/ograc-monitoring/node_exporter
+chmod 755 ograc_lun_disk_textfile.sh
+install -d -m 755 /var/lib/node_exporter/textfile_collector
+NODE_EXPORTER_TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector \
+OGRAC_LUN_DISKS="/dev/sda,/dev/sdb,/dev/sdc,/dev/sdd" \
+./ograc_lun_disk_textfile.sh && chmod 644 /var/lib/node_exporter/textfile_collector/ograc_lun_disks.prom
+cat /var/lib/node_exporter/textfile_collector/ograc_lun_disks.prom
+```
+
+确认文件生成后，用同一账号执行 `crontab -e` 进入编辑器，将以下三行写入编辑器并保存。替换实际 LUN 路径；任务每分钟执行一次，须确保 cron 服务运行。
+
+```cron
+NODE_EXPORTER_TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
+OGRAC_LUN_DISKS=/dev/sda,/dev/sdb,/dev/sdc,/dev/sdd
+* * * * * /opt/ograc-monitoring/node_exporter/ograc_lun_disk_textfile.sh && chmod 644 /var/lib/node_exporter/textfile_collector/ograc_lun_disks.prom
+```
+
+脚本每次替换指标文件，故手工执行和定时任务都在采集成功后设置 `.prom` 权限为 `644`。指标目录须与启动参数 `--collector.textfile.directory` 一致。只创建目录不会生成 LUN 指标。
 
 ### 3.4 步骤四：启动服务
 
-以下两种方式只选择一种。已有进程先按第 7 节停止，不要同时启动两个占用 9100 端口的进程。
+按是否采集 LUN 指标选择以下启动命令。已有进程先按[第 9 节](#9-停止进程)停止。
 
 不采集 LUN 指标时：
 
@@ -102,7 +126,7 @@ nohup ./node_exporter --web.listen-address=:9100 \
   > node_exporter.log 2>&1 &
 ```
 
-### 3.5 步骤五：验证指标并配置 LUN 任务
+### 3.5 步骤五：验证指标
 
 ```bash
 curl -fsS http://127.0.0.1:9100/metrics | grep '^node_memory_MemTotal_bytes'
@@ -111,7 +135,17 @@ tail -n 50 /opt/ograc-monitoring/node_exporter/node_exporter.log
 
 正常时返回 `node_memory_MemTotal_bytes` 数值，且日志没有启动失败信息。
 
-需要 LUN 指标时，再按 [Exporter 使用说明](ograc_prometheus_exporter_instructions.md#9-主机与-lun-指标) 配置脚本和定时任务，并确认 `.prom` 文件生成。node_exporter 的基本采集方式参见 [官方主机监控指南](https://prometheus.io/docs/guides/node-exporter/)。
+已配置 LUN 采集时，再执行：
+
+```bash
+curl -fsS http://127.0.0.1:9100/metrics \
+  | grep -E '^ograc_lun_disk_|^node_scrape_collector_success\{collector="textfile"\}'
+stat /var/lib/node_exporter/textfile_collector/ograc_lun_disks.prom
+```
+
+应出现四类 LUN 指标，且 `node_scrape_collector_success{collector="textfile"}` 为 `1`。所配路径均存在时，`ograc_lun_disk_all_present` 为 `1`；路径缺失时为 `0`，此时采集仍可正常完成。等待一分钟后再次执行 `stat`，确认文件修改时间更新。没有 LUN 指标时，检查脚本执行结果、目录与文件的属主和权限、启动参数及日志；文件时间不更新时，检查该账号的 crontab 和 cron 服务。
+
+从 Prometheus 所在机器访问 `http://实际数据库节点IP:9100/metrics`，确认 9100 端口可达，再按第 5 章配置抓取任务。LUN 指标含义和可导入的面板示例见 [LUN 采集与自定义面板](ograc_prometheus_exporter_instructions.md#92-lun-采集与自定义面板可选)。node_exporter 的基本采集方式参见 [官方主机监控指南](https://prometheus.io/docs/guides/node-exporter/)。
 
 ## 4. 安装 Pushgateway（仅短期任务需要）
 

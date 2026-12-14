@@ -137,6 +137,8 @@ Exporter 运行需要前两个 JSON 文件；接入 Prometheus 和 Grafana 时�
 | [node.json](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/config/grafana/node.json) | 可选 | 独立主机看板 |
 | [ograc_lun_disk_textfile.sh](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/oGRAC-prometheus-exporter/scripts/ograc_lun_disk_textfile.sh) | 采集 LUN 存在性时 | 配合 node_exporter 的 textfile collector 生成 LUN 指标 |
 
+需要 LUN 采集时，还须将脚本复制到每台需检查 LUN 的数据库节点，放置在 `/opt/ograc-monitoring/node_exporter/`；配置与面板说明见[第 9.2 节](#92-lun-采集与自定义面板可选)。
+
 入口和查询配置位于 `config/exporter/`。Prometheus 配置放在其实际配置目录，看板文件上传到 Grafana。
 
 下文 Exporter 命令均在克隆后的 `oGRAC-common-tools/tools/oGRAC-prometheus-exporter` 目录执行。后台启动日志保存在该目录的 `exporter.log`。
@@ -607,43 +609,377 @@ kill -HUP <Prometheus_PID>
 
 在需要监控的数据库主机安装 node_exporter，由 Prometheus 抓取其 `node_*` 指标。安装和抓取配置见 [node_exporter 安装步骤](prometheus_components_installation.md#3-安装-node_exporter)。`detail.json` 的 CPU、内存和网络面板通过 `host_id` 关联主机，配置见第 7.2 节；`node.json` 提供独立主机看板。
 
-### 9.2 LUN 路径存在性采集（可选）
+### 9.2 LUN 采集与自定义面板（可选）
 
-`scripts/ograc_lun_disk_textfile.sh` 检查指定 LUN 路径是否存在，将结果写入 `.prom` 文件，再由 node_exporter 暴露给 Prometheus。
-
-需要该项采集时，按 [组件部署第 3.4 节](prometheus_components_installation.md#34-步骤四启动服务) 启用 textfile collector。在需要检查 LUN 的主机上，使用 node_exporter 的运行账号执行以下命令，并替换示例 LUN 路径。该账号须能执行脚本、检查 LUN 路径，并在指标目录中创建和替换文件；脚本和指标目录的父目录须允许该账号访问。
-
-```bash
-install -d /var/lib/node_exporter/textfile_collector
-chmod +x scripts/ograc_lun_disk_textfile.sh
-NODE_EXPORTER_TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector \
-OGRAC_LUN_DISKS="/dev/mapper/mpatha,/dev/mapper/mpathb,/dev/mapper/mpathc,/dev/mapper/mpathd" \
-./scripts/ograc_lun_disk_textfile.sh
-cat /var/lib/node_exporter/textfile_collector/ograc_lun_disks.prom
-```
-
-手工执行并确认指标文件生成后，配置定时任务。
-
-使用 node_exporter 的运行账号执行 `crontab -e`，添加以下配置，将脚本路径和 LUN 路径替换为实际值。指标目录须与 node_exporter 的 `--collector.textfile.directory` 一致。
-
-```cron
-NODE_EXPORTER_TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
-OGRAC_LUN_DISKS=/dev/mapper/mpatha,/dev/mapper/mpathb,/dev/mapper/mpathc,/dev/mapper/mpathd
-* * * * * /absolute/path/to/ograc_lun_disk_textfile.sh
-```
-
-任务每分钟执行一次。检查指标目录中 `ograc_lun_disks.prom` 的修改时间是否持续更新。
+`scripts/ograc_lun_disk_textfile.sh` 仅检查指定 lun 路径是否存在。脚本分发、权限、定时任务、node_exporter 启动及验证见[组件部署第 3.3–3.5 节](prometheus_components_installation.md#33-步骤三配置-lun-采集可选)。
 
 脚本生成 `$NODE_EXPORTER_TEXTFILE_DIR/ograc_lun_disks.prom`，指标包括：
 
-- `ograc_lun_disk_present{disk="...",path="..."}`：单个 LUN 是否存在，1/0；
-- `ograc_lun_disk_present_total`：当前存在的 LUN 数；
-- `ograc_lun_disk_expected_total`：预期 LUN 数；
-- `ograc_lun_disk_all_present`：是否全部存在，1/0。
+| 指标 | 含义 |
+| --- | --- |
+| `ograc_lun_disk_present{disk="...",path="..."}` | 路径存在为 1，否则为 0；`disk` 为配置项，`path` 为实际匹配路径，未找到时为空 |
+| `ograc_lun_disk_present_total` | 当前存在的配置项数量 |
+| `ograc_lun_disk_expected_total` | 配置的非空路径项数量 |
+| `ograc_lun_disk_all_present` | 配置项非空且全部存在时为 1，否则为 0 |
 
-当前 `node.json` 和 `detail.json` 未包含 LUN 路径存在性面板。完成采集配置后，可在 Prometheus 查询上述指标。如需在 Grafana 展示，可自行新增面板，选择 Prometheus 数据源，并按实际抓取标签 `instance` 或 `host_id` 过滤主机；使用 `ograc_lun_disk_present` 展示各路径状态，或使用 `ograc_lun_disk_all_present` 展示汇总状态。
+LUN 路径由用户选择，因此 `node.json` 和 `detail.json` 未内置 LUN 面板。导入看板前，在 Prometheus 查询 `ograc_lun_disk_present{job="node_exporter"}`，确认已采集到指标。
 
+将下面 JSON 保存为 `ograc-lun.json`，通过 **Dashboards → New → Import** 导入为独立看板。具体操作见[看板导入步骤](prometheus_components_installation.md#66-步骤六导入看板)。
 
+看板使用 `prometheus-ograc` 数据源，导入前确认其连接测试通过。查询使用 `job="node_exporter"`，实际任务名不同时修改查询条件。
+
+按本文示例，脚本每分钟检查一次，Prometheus 每 15 秒抓取一次，看板每分钟刷新，默认显示最近 24 小时。时间轴显示各路径的历史状态，无数据不等于路径缺失。
+
+历史来自 Prometheus 抓取结果，可能遗漏短暂变化。脚本停止后旧值仍可能保留，应结合“距最近文件更新”判断；达到 3 分钟时该卡片标红。
+
+```json
+{
+  "title": "oGRAC LUN 路径检查",
+  "schemaVersion": 38,
+  "version": 4,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "预期路径数",
+      "type": "stat",
+      "datasource": "prometheus-ograc",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ograc_lun_disk_expected_total{job=\"node_exporter\"}",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{instance}}",
+          "interval": "15s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "无数据",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 26
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "存在路径数",
+      "type": "stat",
+      "datasource": "prometheus-ograc",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ograc_lun_disk_present_total{job=\"node_exporter\"}",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{instance}}",
+          "interval": "15s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "无数据",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 26
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "缺失路径数",
+      "type": "stat",
+      "datasource": "prometheus-ograc",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ograc_lun_disk_expected_total{job=\"node_exporter\"} - ograc_lun_disk_present_total{job=\"node_exporter\"}",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{instance}}",
+          "interval": "15s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "无数据",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 26
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "距最近文件更新",
+      "type": "stat",
+      "datasource": "prometheus-ograc",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - node_textfile_mtime_seconds{job=\"node_exporter\",file=\"/var/lib/node_exporter/textfile_collector/ograc_lun_disks.prom\"}",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{instance}}",
+          "interval": "15s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "无数据",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 180
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 26
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "各路径检查历史",
+      "description": "按主机和配置路径逐行展示。绿色=路径存在，红色=路径缺失；无数据不代表缺失。仅表示路径存在性。",
+      "type": "state-timeline",
+      "datasource": "prometheus-ograc",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min without (path) (ograc_lun_disk_present{job=\"node_exporter\"})",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{instance}} {{disk}}",
+          "interval": "15s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "路径缺失",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "路径存在",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "noValue": "无数据",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.75,
+        "alignValue": "left",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    }
+  ]
+}
+```
 
 ---
 
@@ -674,6 +1010,37 @@ OGRAC_LUN_DISKS=/dev/mapper/mpatha,/dev/mapper/mpathb,/dev/mapper/mpathc,/dev/ma
 执行后确认原进程已退出。
 
 其他监控组件的操作见 [停止进程](prometheus_components_installation.md#9-停止进程)。
+
+### 10.5 卸载与清理
+
+#### 10.5.1 停止与备份
+
+先按[第 10.4 节](#104-停止进程)停止 Exporter，确认原进程已退出。重装前自行选择保留以下文件：
+
+- 实际使用的 `multi-target.json` 及其引用的全部公共、目标独立查询配置；
+- 当前运行的 JAR；
+- 自定义的 `detail.json`、`node.json` 及其他看板文件；在 Grafana 中修改过的看板应先导出 JSON；
+- 自行配置的启动脚本、环境变量文件，以及需要留存的日志。通过环境变量提供的连接信息须另行保存。
+
+需要保留的文件应备份到待删除目录之外；备份含数据库口令时，应限制访问权限。
+
+#### 10.5.2 删除部署文件
+
+确认进程已停止、所需文件已备份后，删除实际 Exporter 部署目录及其中的配置、JAR、日志和构建产物。按第 4.1 节部署时，该目录为 `oGRAC-common-tools/tools/oGRAC-prometheus-exporter`。
+
+从 Prometheus 抓取配置中移除该 Exporter 的目标，按[第 7.3 节](#73-配置校验重载与验证)校验并重载配置。Grafana 中不再使用的看板可按需删除。
+
+#### 10.5.3 可选清理与权限回收
+
+- **源码**：按第 4.1 节部署时，上一步已删除 Exporter 源码目录。单独保留的构建目录或仓库副本，确认不再使用后可删除；`oGRAC-common-tools` 仓库还包含其他工具，如确认不再使用可删除整个共享仓库。
+- **Maven 缓存**：保留缓存不影响卸载或重装。确需清理时，仅删除构建账号本地仓库中的 Exporter 构件目录；默认路径的示例如下。使用自定义本地仓库时替换为实际路径，不建议删除整个 `~/.m2` 或其他项目共用的依赖、驱动及 `settings.xml`。
+
+```bash
+rm -rf -- "$HOME/.m2/repository/org/opengauss/ograc/ograc-prometheus-exporter"
+```
+
+- **账号与权限**：仅对专为 Exporter 创建且无其他用途的操作系统账号、数据库监控账号，由管理员确认无进程和其他依赖后按现场规范回收；共享账号仅撤销 Exporter 专用且不再需要的授权。清理启动脚本或环境变量文件中的连接口令；当前终端中设置的目标级环境变量可用 `unset 变量名` 清除。
+- **其他监控组件**：若 node_exporter、LUN 定时任务、Prometheus 和 Grafana 仍服务于其他监控需求，应继续保留；自行选择是否同时移除这些组件。
 
 ---
 
