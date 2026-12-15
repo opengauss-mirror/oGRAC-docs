@@ -44,7 +44,7 @@ NODE_ID  NAME      STAT    PRE_STAT    TARGET_STAT   WORK_STAT   SESSION_ID   IN
 | PRE_STAT    | 节点上一次状态        | -                                                                                                    |
 | TARGET_STAT | 节点下一个目标状态      | -                                                                                                    |
 | WORK_STAT   | 节点工作状态         | RC_JOINING (0) ：正在加入集群<br />RC_JOINED (1) ：已加入集群<br />RC_LEAVING (2) ：正在离开集群<br />RC_LEFT (3) ：已离开集群 |
-| SESSION_ID  | 节点ID           | 只有一个资源时ID为0，当资源离线时为-1                                                                                |
+| SESSION_ID  | 资源在 CMS 侧的注册会话 ID       | 只有一个资源时ID为0，当资源离线时为-1                                                                                |
 | INSTANCE_ID | 节点的实例id        | -                                                                                                    |
 | ROLE        | 节点的角色          | 包括REFORMER和非REFORMER（显示为空），一类资源在一个集群中有且仅会存在1个reformer。                                               |
 | LAST_CHECK  | 上一次检查节点的时间     | 等于HB_TIME，当节点离线时时间为2000-01-01 00:00:00.000。                                                   |
@@ -88,36 +88,29 @@ NODE_ID   NODE_NAME                       ROLE
 
 ```
 cms stat -res
-NODE_ID  RESOURCE_NAME  STAT   PRE_STAT  TARGET_STAT  WORK_STAT                      
-0           db                ONLINE  OFFLINE  ONLINE        1
-1           db                OFFLINE UNKNOWN  UNKNOWN       0
-LAST_CHECK            STAT_CHANGE
-2025-10-28 17:02:05.154    2025-10-28 16:30:10.262 
-2000-01-01 00:00:00.000    2025-10-22 16:33:36.612 
+NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
+0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:15.408    2026-12-14 11:25:15.438
+1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:14.895    2026-12-14 11:25:26.502
+0         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:14.879    2026-12-14 11:03:53.831
+1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:15.218    2026-12-14 11:08:10.156
 ```
 
 查看指定db资源状态：
 
 ```
 cms stat -res db
-NODE_ID  RESOURCE_NAME  STAT   PRE_STAT  TARGET_STAT  WORK_STAT                      
-0           db                ONLINE  OFFLINE  ONLINE        1
-1           db                OFFLINE UNKNOWN  UNKNOWN       0
-LAST_CHECK            STAT_CHANGE
-2025-10-28 17:05:01.083    2025-10-28 16:30:10.262 
-2000-01-01 00:00:00.000    2025-10-22 16:33:36.612 
+NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
+0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:23.409    2026-12-14 11:25:15.438
+1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:24.900    2026-12-14 11:25:26.502
 ```
 
 查看指定dss资源状态：
 
 ```
 cms stat -res dss
-NODE_ID  RESOURCE_NAME  STAT   PRE_STAT  TARGET_STAT  WORK_STAT
-0        dss            ONLINE  OFFLINE  ONLINE       1
-1        dss            OFFLINE UNKNOWN  UNKNOWN      0
-LAST_CHECK                 STAT_CHANGE
-2025-10-22 20:58:08.909    2025-10-22 19:57:58.712
-2025-10-22 19:26:49.315    2025-10-22 19:26:50.395
+NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
+0         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:21.843    2026-12-14 11:03:53.831
+1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:22.077    2026-12-14 11:08:10.156
 ```
 
 结果说明：
