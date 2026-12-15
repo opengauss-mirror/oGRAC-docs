@@ -15,7 +15,6 @@ All CMS commands require the cluster user context. Switch to the cluster user us
 Usage:
 
 ```
-cms res -start
 cms res -start RESOURCE_NAME
 cms res -start RESOURCE_NAME -node NODE_ID
 cms res -start RESOURCE_NAME TIMEOUT

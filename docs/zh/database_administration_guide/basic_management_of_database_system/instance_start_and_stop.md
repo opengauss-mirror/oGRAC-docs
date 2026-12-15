@@ -13,7 +13,6 @@ cms的各个命令需要切换集群用户后才能执行，请执行以下命�
 使用方法：
 
 ```
-cms res -start
 cms res -start RESOURCE_NAME
 cms res -start RESOURCE_NAME -node NODE_ID
 cms res -start RESOURCE_NAME TIMEOUT
@@ -88,6 +87,10 @@ cms res -stop RESOURCE_NAME -node NODE_ID
     ```
 
 2. 停止集群或实例
+    **注意事项**
+
+    - 仅执行 cms server -stop 仍会被守护进程自动拉起。若只需停止 CMS，可先删除 $CMS_HOME/cfg/cms_enable，再执行 cms server -stop；
+    维护结束后请重新创建该文件以恢复自动拉起。
     停止cms资源：
 
     ```

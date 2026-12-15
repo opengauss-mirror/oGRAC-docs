@@ -5,6 +5,8 @@ sections:
     sections:
       - label: CMS磁盘阈值管理检测
         href: ./resource_pooling/cms_disk_usage_readonly_protection.md
+      - label: CMS SysSentry故障检测
+        href: ./resource_pooling/cms_syssentry_fault_detection.md
   - label: 基于内存语义的GBP
     sections:
       - label: 基于内存语义的全局缓冲池（GBP）
