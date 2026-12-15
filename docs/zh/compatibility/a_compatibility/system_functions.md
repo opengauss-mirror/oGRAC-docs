@@ -1,6 +1,6 @@
 # 系统函数
 
-本节介绍 oGRAC 在 A 兼容模式下提供的 Oracle 兼容系统函数。
+本节介绍 oGRAC 在 A 兼容模式下提供的系统函数。
 
 普通函数调用支持 Bison 和原生解析器。部分函数附带语法，如 `TO_BINARY_FLOAT`、`TO_BINARY_DOUBLE` 的 `DEFAULT ... ON CONVERSION ERROR` 语法仅支持 A 兼容模式下的 Bison 解析器，详见对应函数描述。
 
@@ -358,8 +358,8 @@ SELECT INITCAP('the soap') AS result FROM SYS.SYS_DUMMY;
 SELECT INITCAP('hello-world_sql') AS result FROM SYS.SYS_DUMMY;
 -- Hello-World_Sql
 
-SELECT INITCAP('oracle''s') AS result FROM SYS.SYS_DUMMY;
--- Oracle'S
+SELECT INITCAP('hello''s') AS result FROM SYS.SYS_DUMMY;
+-- Hello'S
 
 SELECT INITCAP('abc123DEF 99BOTTLES x9-y2') AS result FROM SYS.SYS_DUMMY;
 -- Abc123def 99bottles X9-Y2

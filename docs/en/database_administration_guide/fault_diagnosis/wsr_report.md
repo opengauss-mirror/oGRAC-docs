@@ -4,7 +4,7 @@
 
 ## What Is a WSR Report
 
-Workload Statistics Report (WSR) is a professional reporting tool dedicated to database performance analysis, and its functional positioning is similar to that of the AWR report in Oracle databases. The report contains performance statistics that help developers and maintenance personnel quickly locate performance issues.
+Workload Statistics Report (WSR) is a professional reporting tool dedicated to database performance analysis. The report contains performance statistics that help developers and maintenance personnel quickly locate performance issues.
 
 A WSR report periodically generates snapshots (the default snapshot interval is 30 minutes; you can modify the interval or manually create a snapshot), and generates report data based on the information collected between two snapshots.
 
