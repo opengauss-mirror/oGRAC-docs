@@ -1,7 +1,8 @@
 label: Fault Recovery Issues
 isManual: true
-href: ./overview.md
 sections:
+  - label: Overview
+    href: ./overview.md
   - label: Compilation Issues
     sections:
       - label: Overview
