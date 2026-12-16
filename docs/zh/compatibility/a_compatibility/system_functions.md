@@ -358,8 +358,8 @@ SELECT INITCAP('the soap') AS result FROM SYS.SYS_DUMMY;
 SELECT INITCAP('hello-world_sql') AS result FROM SYS.SYS_DUMMY;
 -- Hello-World_Sql
 
-SELECT INITCAP('ograc''s') AS result FROM SYS.SYS_DUMMY;
--- Ograc'S
+SELECT INITCAP('hello''s') AS result FROM SYS.SYS_DUMMY;
+-- Hello'S
 
 SELECT INITCAP('abc123DEF 99BOTTLES x9-y2') AS result FROM SYS.SYS_DUMMY;
 -- Abc123def 99bottles X9-Y2

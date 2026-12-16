@@ -2,7 +2,7 @@
 
 `dual_ctl` 是 oGRAC 双集群的本地运维工具。
 
-一次调用只操作本地实例，在主集群两个节点、备集群两个节点上的操作，需要分别登录对应节点执行 `dual_ctl`。
+参数设置、状态查询及切换 SQL 针对本地实例；需要逐节点配置和检查时，应分别登录对应节点执行 `dual_ctl`。`build` 是例外：本地 BUILD 成功并核对为只读备库后，工具会通过 CMS 尝试启动本集群 node1，执行前须确认该节点已准备好且允许启动。
 
 示例中的 `<P0_IP>`、`<P1_IP>`、`<S0_IP>`、`<S1_IP>`、`<DB_OS_USER>`、`<DUAL_CTL_DIR>`、`<OGDB_DATA_PATH>`、`<OGRAC_DATA_ROOT_PATH>` 为占位符，按现场实际值替换。
 
@@ -144,7 +144,7 @@ dual_ctl [-D DATA_DIR] 命令 ...
 
 | 退出码 | 含义 |
 |---|---|
-| `0` | 成功 |
+| `0` | 命令流程正常结束；Switchover/Failover 仍须人工核对最终角色及集群状态，见第 9、10 节 |
 | `1` | 执行失败或前置条件不满足 |
 | `2` | 命令行参数无效 |
 
@@ -375,6 +375,8 @@ ARCHIVE_DEST_2           service=<S0_IP>:19700  同左                 无需重
 
 说明：
 
+- 表中“立即”及“在线更新”指通过受支持的在线 SQL 修改；直接编辑配置文件不会更新运行值，停库后编辑的参数在下次启动时加载。`set-params` 不会自动重启数据库实例，重启 CMS 或 DSS 也不能代替数据库实例重启。
+- `REPL_ADDR`、`REPL_PORT` 在本工具中按重启参数处理，在线使用 `SCOPE=PFILE` 保存。搭建指南中的 `ALTER SYSTEM SET REPLICATION ON 'host:port'` 是专门在线更新复制监听的另一种操作，不能据此认为 `dual_ctl set-params REPL_ADDR=... REPL_PORT=...` 也会立即更新监听。
 - 双集群通常使用 `ARCHIVE_DEST_2` 和 `ARCHIVE_DEST_3`；
 - 工具支持 `ARCHIVE_DEST_1` 至 `ARCHIVE_DEST_10`；
 - `ARCHIVE_DEST_1` 常被本地归档使用，修改前先确认用途；
@@ -646,6 +648,8 @@ PRIMARY_REPL_ADDR 只能在备集群 node0 设置
 
    并轮询 `cms stat -res db`，等待 S1 的 db 资源 `ONLINE`。
 
+   CMS `ONLINE` 仅是资源状态，不等同于已验证 S1 的数据库角色、只读打开状态和复制监听。到 S1 查询 `SYS.DV_DATABASE`，确认 `OPEN / READ ONLY / PHYSICAL_STANDBY`，并确认复制端口可达后，才能将 P1 的日志路由切到 S1。若工具无法确认 CMS 中是否存在 node1，会跳过自动启动并打印提示，需要人工确认后处理。
+
 ### 8.5 日志
 
 BUILD 日志写入：
@@ -682,14 +686,17 @@ BUILD 日志写入：
 
 ### 9.1 运行位置
 
-在**本地物理备库**执行。
+在**备集群当前 reform master 的本地物理备库实例**执行。先以数据库 OS 用户通过 `cms stat` 确认 `db` 资源的 `REFORMER` 节点，再到该节点运行工具；reform master 不固定为 node0。提交前若 master 变化，应到新的 master 重新检查。
 
 ### 9.2 前置条件
 
-- 本地实例已启动，非 `NOMOUNT`；
+- 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
+- 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
+- 没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明、提升失败或仍在回放收尾时，先核对各节点角色和日志并完成恢复，不直接重试；
 - 本地角色是 `PHYSICAL_STANDBY`；
 - `SWITCHOVER_STATUS=TO PRIMARY`；
-- 主备复制已追平，现场确认可以切换。
+- 主备复制已追平，现场确认可以切换；
+- 备集群当前在线成员均已完成 BUILD，处于 `OPEN / PHYSICAL_STANDBY`。
 
 检查：
 
@@ -722,6 +729,8 @@ BUILD 日志写入：
 
 ### 9.4 注意
 
+- 工具只检查本地角色及 `SWITCHOVER_STATUS`，不会代替人工确认 reform master、成员稳定性及所有源的复制水位；这些条件仍须按操作说明核对。
+- 当前实现提交 SQL 后核对本地角色，默认等待 60 秒；未核对到 `PRIMARY` 时会打印提示，但命令仍可能返回 0。不能仅凭退出码判断整个集群切换完成，应逐节点核对角色和打开状态，复制恢复后再开放业务。
 - `switchover` 只负责提交切换和核对本地角色；
 - 不会自动配置反向复制；
 - 切换后需要按现场流程重新配置 `ARCHIVE_DEST_2`、`ARCHIVE_DEST_STATE_2` 和反向流；
@@ -733,14 +742,17 @@ BUILD 日志写入：
 
 ### 10.1 运行位置
 
-在**本地物理备库**执行。
+在**备集群当前 reform master 的本地物理备库实例**执行。先以数据库 OS 用户通过 `cms stat` 确认 `db` 资源的 `REFORMER` 节点，再到该节点运行工具；reform master 不固定为 node0。提交前若 master 变化，应到新的 master 重新检查。
 
 ### 10.2 前置条件
 
-- 本地实例已启动，非 `NOMOUNT`；
+- 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
+- 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
+- 没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明、提升失败或仍在回放收尾时，先核对各节点角色和日志并完成恢复，不直接重试；
 - 本地角色是 `PHYSICAL_STANDBY`；
 - **旧主集群已完成外部隔离**；
 - 确认不会出现双主写入；
+- 普通 Failover 要求 redo 接收流均已断开；已评估并接受可能的数据丢失；
 - 必须在交互式终端执行。
 
 ### 10.3 执行
@@ -768,6 +780,8 @@ BUILD 日志写入：
 
 ### 10.4 注意
 
+- 工具提交的是普通 `ALTER DATABASE FAILOVER`，没有 `--force` 选项。若需评估 `FAILOVER FORCE`，按《双集群操作说明》第 9.5 节手工执行，并遵守相同的 reform master、实例状态和外部隔离要求。
+- 工具不会代替人工确认 reform master、成员稳定性和旧主隔离是否完成。提交 SQL 后默认等待 60 秒核对本地角色；未核对到 `PRIMARY` 时会打印提示，但命令仍可能返回 0。必须逐节点核对实际角色和打开状态，不能仅凭退出码恢复业务。
 - `failover` 没有 `--yes`，必须在 TTY 中显式输入 `FAILOVER`；
 - 不会自动隔离旧主，也不会自动重建旧主；
 - 旧主恢复时必须按现场流程隔离后重新 BUILD；
@@ -803,7 +817,7 @@ P1：
   REPL_TRUST_HOST=<S0_IP>,<S1_IP>
 ```
 
-这些是重启生效参数，按现场流程重启实例。
+其中 `REPL_ADDR`、`REPL_PORT` 是重启生效参数，工具仅保存配置；`REPL_TRUST_HOST` 在本例的在线实例上立即生效并保存。按现场流程重启对应数据库实例后，分别执行 `dual_ctl show-params` 核对运行值，并检查实际监听端口，再进入下一步。
 
 ### 11.2 主集群配置临时目的端
 
@@ -815,13 +829,15 @@ P0、P1 都先指向 S0：
   ARCHIVE_DEST_2=service=<S0_IP>:19700
 ```
 
-如需同步落盘确认，给目的端值加引号并追加 `SYNC AFFIRM`：
+以同步落盘保护为目标时，推荐显式配置 `SYNC AFFIRM`，给完整目的端值加引号：
 
 ```bash
 ./dual_ctl set-params --role primary \
   ARCHIVE_DEST_STATE_2=DEFER \
   "ARCHIVE_DEST_2=service=<S0_IP>:19700 SYNC AFFIRM"
 ```
+
+提交是否等待远端确认，还须结合保护模式和各源实际状态判断；最大性能模式下，即使配置 `SYNC AFFIRM`，提交也不等待远端确认。在本指南一源一路、`QUORUM_ANY=0` 的拓扑下，当前接收端对 AFFIRM 和 NOAFFIRM 均在持久化处理后 ACK；其他条件相同且需要同步等待时，`SYNC NOAFFIRM` 与 `SYNC AFFIRM` 都等待唯一备端，没有提前 ACK 的性能收益。完整说明见[《双集群操作说明》第 5 节](../../characteristic_description/dual_cluster_description/dual_cluster_operations_guide.md#5-复制模式配置)。
 
 BUILD 基线完成后再启用：
 

@@ -160,22 +160,29 @@ ps -ef | grep "[o]gracd"
 
 ### 3.4 参数生效的判断
 
-手工比较 `SYS.DV_PARAMETERS` 中的 `VALUE` 和 `RUNTIME_VALUE`：
+在线修改按下表处理：
 
-- 两者一致，说明显式配置值已经加载到运行值；
-- 两者不一致，说明配置尚未重启加载，或运行值未更新；
-- 查询不到运行值，不能判定参数已生效。
+| 参数 | 在线修改方式与生效时机 |
+|---|---|
+| `ENABLE_DUAL_CLUSTER`、`PRIMARY_REPL_ADDR` | 保存配置后，重启对应数据库实例生效 |
+| `REPL_ADDR`、`REPL_PORT` | 普通参数设置需重启；`ALTER SYSTEM SET REPLICATION ON 'host:port'` 可在线更新监听 |
+| `RCY_NODE_READ_BUF_SIZE`、`DTC_RCY_PARAL_BUF_LIST_SIZE` | 保存配置后，重启对应数据库实例生效 |
+| `_RCY_PAGE_PARALLEL`、`LOG_REPLAY_PROCESSES` | 保存配置后，重启对应数据库实例生效 |
+| `REPL_TRUST_HOST`、`REPL_WAIT_TIMEOUT`、`ARCHIVE_DEST_n`、`ARCHIVE_DEST_STATE_n` | 使用 `SCOPE=BOTH` 更新运行值并保存；目的端变更须满足角色、路由和保护模式限制 |
+| `_RCY_PP_PARSERS` | 在线设置可更新参数值，但新的解析线程数在下次启动页级并行回放时采用，建议重启 |
 
-`ENABLE_DUAL_CLUSTER` 的配置值和运行值都为 `FALSE` 时，虽然两者一致，但双集群功能没有开启。
+重启参数在线保存使用 `SCOPE=PFILE`。直接编辑 `<data>/cfg/ogracd.ini` 应先停库，下次启动时加载；重启 CMS 或 DSS 不能代替数据库实例重启。各实例须分别配置和核验。
+
+BUILD 前完成备端配置，再启动 node0 到 `NOMOUNT`；若需更改重启参数，先停库修改，再重新启动。
 
 检查要求：
 
-- 主备每个实例的 `ENABLE_DUAL_CLUSTER` 运行值必须为 `TRUE`；修改后需重启对应实例加载。
+- 主备每个实例的 `ENABLE_DUAL_CLUSTER` 运行值必须为 `TRUE`。
 - `REPL_ADDR`、`REPL_PORT`、`REPL_TRUST_HOST` 必须符合本机监听与主备互信要求；备侧 node0 的 `PRIMARY_REPL_ADDR` 必须指向当前主集群 reform master。
 - 目的端地址、状态和复制属性必须符合当前角色、拓扑与保护模式。
-- “运行值不可用”或“使用默认值”不能作为参数验收通过的依据，须补查运行值与实际复制状态。
+- 运行值不可用时须补查；显示“使用默认值”时，仍须确认默认值符合目标。
 
-参数一致不证明取值正确、端口已监听或复制正常，仍需结合 SQL 复制视图、系统监听和错误日志确认。
+最后核对复制视图、实际监听和错误日志，确认复制正常。
 
 ---
 
@@ -264,32 +271,36 @@ SELECT * FROM SYS.DV_REPL_STATUS;
 
 ## 5. 复制模式配置
 
+本指南的复制模式说明及操作示例以默认值 `QUORUM_ANY=0`（未启用 quorum 确认）为前提。该参数按各源实例的复制目的端统计确认，不是 CMS 仲裁；P0、P1 的两条不同源流不能合并计数。若启用 `QUORUM_ANY`，提交会按 quorum 路径统计备端确认，不能直接套用下文按 `SYNC/ASYNC`、`AFFIRM/NOAFFIRM` 区分等待对象的规则；最大保护下还须保留足够数量的已启用目的端。
+
 ### 5.1 三个维度
 
 | 维度 | 取值 | 含义 |
 |---|---|---|
-| 网络等待 | `SYNC` / `ASYNC` | `SYNC` 等备库 ACK；`ASYNC` 不等待 |
-| 确认层级 | `AFFIRM` / `NOAFFIRM` | `AFFIRM` 备库落盘后 ACK；`NOAFFIRM` 可提前 ACK |
+| 传输方式 | `SYNC` / `ASYNC` | `SYNC` 目的端可参与提交确认等待；`ASYNC` 的发送与主库提交解耦 |
+| 确认属性 | `AFFIRM` / `NOAFFIRM` | 参与主端确认等待对象及数量的选择；当前双集群接收端没有 NOAFFIRM 专用的落盘前 ACK 路径 |
 | 保护模式 | `MAXIMIZE PROTECTION` / `AVAILABILITY` / `PERFORMANCE` | 库级提交等待策略 |
 
 注意：
 
-- `AFFIRM` 只对 `SYNC` 有意义；`ASYNC` 下写 `AFFIRM` 不会等待落盘。
+- `AFFIRM/NOAFFIRM` 在同步提交等待中参与目的端筛选；`ASYNC` 下写 `AFFIRM` 不会使主库提交等待该目的端落盘。ASYNC 的 LSND 线程执行网络写时仍可能等待或超时。
 - 目的端未写 `SYNC/ASYNC` 时，普通 SERVICE 目的端默认 `SYNC + NOAFFIRM`。
 - 主库提交是否等待远端确认，由保护模式与目的端属性共同决定；`MAXIMIZE PERFORMANCE` 下即使目的端配置 `SYNC AFFIRM`，提交也不等待该远端确认。
 
 #### 5.1.1 复制属性与保护模式
 
-复制属性规定“日志怎么传、备端什么时候确认”，保护模式规定“主库提交是否等待远端确认，以及等不到时怎么办”。两者需要一起判断，不能只看 `SYNC AFFIRM` 就认定提交具有远端落盘保护。
+复制属性规定日志传输方式及主端确认等待对象，保护模式规定“主库提交是否等待远端确认，以及等不到时怎么办”。两者需要一起判断，不能只看 `SYNC AFFIRM` 就认定提交具有远端落盘保护。
 
 - `SYNC/ASYNC`、`AFFIRM/NOAFFIRM` 配置在各节点的 `ARCHIVE_DEST_n` 上，是目的端属性。
 - `SYNC` 表示同步传输，该目的端可参与提交确认等待；`ASYNC` 表示主库提交不等待这一路备端确认。
-- `AFFIRM` 表示备端持久化 redo 后确认；`NOAFFIRM` 的确认可以早于持久化，不能作为远端落盘保证。
+- 需要等待远端确认时，最大保护按已配置的 SYNC AFFIRM 目的端集合等待，最大可用按当前已建立的 SYNC AFFIRM 目的端集合等待；存在相应 AFFIRM 集合时，NOAFFIRM 目的端不参与该次确认计数。没有相应 AFFIRM 目的端且仍需同步等待时，须至少一个符合条件的 SYNC 目的端返回 ACK；最大可用在没有已建立的同步目的端或满足降级放行条件时，可以继续提交。`SYNC NOAFFIRM` 不等于 `ASYNC`。
+- 当前双集群接收端先完成日志写入和持久化处理，再发送 ACK，没有按 `AFFIRM/NOAFFIRM` 分成两条确认路径。
+- 本指南采用每个主节点仅一个活动复制目的端的拓扑。在保护模式、连接状态及其他条件相同且需要同步等待时，`SYNC AFFIRM` 和 `SYNC NOAFFIRM` 都等待唯一备端的持久化确认：等待对象、确认数量和 ACK 时机相同，当前没有提前 ACK 或减少备端磁盘等待的收益。上述确认集合规则是通用实现逻辑，在当前一源一路的拓扑下不构成两者的实际行为差异。`SYNC` 与 `ASYNC` 的差异仍然存在。
 - 保护模式是数据库级设置。两节点主集群仍需逐节点核对目的端属性和实际保护状态，不能只检查其中一个源。
 
 #### 5.1.2 三种保护模式的提交与故障行为
 
-下表以主节点已配置可用的同步目的端为前提；远端持久化保证还要求目的端为 `AFFIRM`。
+下表以主节点已配置可用的同步目的端为前提；生产环境需要同步落盘保护时，建议显式配置 `SYNC AFFIRM`，并逐源验证确认状态。
 
 | 保护模式 | 正常提交时 | 同步备端不可用或不能及时确认时 |
 |---|---|---|
@@ -315,7 +326,7 @@ SELECT * FROM SYS.DV_REPL_STATUS;
 主库提交返回成功
 ```
 
-这是确认依赖的示意，实际本地持久化与发送过程可以流水执行。若改为最大性能模式，提交不再等待上述远端确认；若改为 `NOAFFIRM`，远端确认也不再代表 redo 已持久化。
+这是确认依赖的示意，实际本地持久化与发送过程可以流水执行。若改为最大性能模式，提交不再等待上述远端确认；若改为 `NOAFFIRM`，当前双集群接收端仍按持久化后的路径返回 ACK，变化主要在主端等待对象和确认数量，不能将其理解为落盘前提前确认。
 
 备端“收到日志”“日志持久化”“日志回放完成”是三个不同阶段。`AFFIRM` 确认的是 redo 持久化，不是数据页面已经回放完成。因此即使同步提交已成功，备端仍可能存在 `REPLAY_LAG`；允许读服务的备库查询也可能暂时落后。
 
@@ -348,7 +359,7 @@ P1 指向 S1 时，把 `service=<S0_IP>:19700` 替换为 `service=<S1_IP>:19700`
 
 ### 5.4 修改保护模式
 
-在任一主库节点执行，保护模式是库级设置：
+保护模式是库级设置。执行下列变更后，必须分别连接 P0、P1 查询 `SYS.DV_DATABASE.PROTECTION_MODE`，确认两个正在运行的实例均达到目标模式；不能仅凭一个节点 SQL 成功就认定另一个节点的运行状态已同步。若查询结果不一致，停止后续路由变更并排查，不在状态不明时继续降级或恢复业务。
 
 ```sql
 -- 最大保护
@@ -368,8 +379,8 @@ ALTER DATABASE SET STANDBY DATABASE TO MAXIMIZE PERFORMANCE;
 - 要求至少一个已启用 SYNC 目的端；
 - 不能把最后一个已启用 SYNC 目的端置为 `DEFER`；
 - 需要改目的端时，先把保护模式降到 `PERFORMANCE` 或 `AVAILABILITY`，改完再升回；
-- 只有 `SYNC + AFFIRM` 才能达到“提交等待备库落盘”的目标；
-- `SYNC + NOAFFIRM` 虽然可能被接受，但 ACK 可能早于落盘，不能按 RPO=0 使用。
+- 以“提交等待备库落盘”为保护目标时，生产建议显式配置 `SYNC + AFFIRM`，并验证每个源的保护状态；
+- `SYNC + NOAFFIRM` 可以满足同步目的端的配置检查，且当前接收端仍在持久化处理后 ACK；它不提供提前 ACK 的性能效果，也不能仅凭配置字符串判定 RPO=0。
 
 临时降级时应记录原保护模式和开始时间。降为最大性能期间，新提交不再享有原来的远端确认等待保证，即使目的端字符串仍是 `SYNC AFFIRM`。恢复原保护模式前，先逐源确认目的端地址、`ENABLE` 状态、同步及确认属性，等待复制连接恢复、日志追赶完成；恢复后再次查询 `PROTECTION_MODE` 并核对复制状态，记录降级结束时间。
 
@@ -516,6 +527,7 @@ WHERE PROCESS = 'RFS';
 ### 7.2 前置条件
 
 - 在备集群 **node0** 执行；
+- 集群模式仅支持全量 BUILD，不支持 `INCREMENT`、`REPAIR`；
 - 实例处于 `NOMOUNT`；
 - `INSTANCE_ID=0`；
 - `ENABLE_DUAL_CLUSTER=TRUE`；
@@ -680,7 +692,15 @@ BUILD 过程日志至少保留：
 
 ### 8.2 前置条件
 
+通过 `SELECT STATUS FROM SYS.DV_INSTANCE;` 核对实例状态，通过 `cms stat` 和最近一次 reform 日志确认成员及 reform 状态。
+
+- 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
+- 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
+- 没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明、提升失败或仍在回放收尾时，先核对各节点角色和日志并完成恢复，不直接重试；
+- 备集群当前在线成员均已完成 BUILD，处于 `OPEN / PHYSICAL_STANDBY`；
+
 - 主备复制已追平；
+- 已通过 `cms stat` 确认备集群 `db` 资源当前的 `REFORMER` 节点，且连接的是该节点的数据库实例；
 - 备库 `SWITCHOVER_STATUS=TO PRIMARY`；
 - 业务已停止写入或已摘流；
 - 没有 BUILD、Failover 在执行；
@@ -688,7 +708,7 @@ BUILD 过程日志至少保留：
 
 ### 8.3 执行
 
-在备集群的一个物理备库节点执行一次。执行前确认：
+Switchover 必须在备集群当前的 reform master 执行。先以数据库用户通过 `cms stat` 查看 `db` 资源的 `REFORMER` 节点，再连接该节点的数据库实例。执行前确认：
 
 ```sql
 SELECT DATABASE_ROLE, DATABASE_CONDITION, SWITCHOVER_STATUS
@@ -697,7 +717,7 @@ FROM SYS.DV_REPL_STATUS;
 
 要求 `DATABASE_ROLE=PHYSICAL_STANDBY`，`SWITCHOVER_STATUS=TO PRIMARY`。
 
-执行：
+在 reform master 节点执行：
 
 ```sql
 ALTER DATABASE SWITCHOVER;
@@ -760,6 +780,14 @@ ALTER DATABASE SWITCHOVER;
 
 ### 9.2 前置条件
 
+通过 `SELECT STATUS FROM SYS.DV_INSTANCE;` 核对实例状态，通过 `cms stat` 和最近一次 reform 日志确认成员及 reform 状态。`FORCE` 只放宽 redo 流仍连接的限制，不放宽下列实例状态、执行节点及集群稳定性要求。
+
+- 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
+- 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
+- 没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明、提升失败或仍在回放收尾时，先核对各节点角色和日志并完成恢复，不直接重试；
+- 已通过 `cms stat` 确认备集群 `db` 资源当前的 `REFORMER` 节点，普通 Failover 和 `FAILOVER FORCE` 均须连接该节点的数据库实例执行；
+- 普通 Failover 要求 redo 接收流均已断开；已评估并接受可能的数据丢失；
+
 - 旧主集群确认不可达；
 - **旧主集群已完成外部隔离**；
 - 确认不会出现双主写入；
@@ -781,16 +809,16 @@ ALTER DATABASE SWITCHOVER;
 
 ### 9.4 普通 Failover
 
-在备集群一个物理备库节点执行一次。执行前先确认本地角色：
+先以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点，再连接该节点的数据库实例执行一次。普通 Failover 和 `FAILOVER FORCE` 均要求在备集群当前 reform master 执行。执行前先确认本地状态和角色：
 
 ```sql
 SELECT DATABASE_ROLE, DATABASE_CONDITION
 FROM SYS.DV_REPL_STATUS;
 ```
 
-要求 `DATABASE_ROLE=PHYSICAL_STANDBY`，并确认旧主已完成外部隔离。
+要求实例处于 `OPEN`、`DATABASE_ROLE=PHYSICAL_STANDBY`，并确认旧主已完成外部隔离。
 
-执行：
+在 reform master 节点执行：
 
 ```sql
 ALTER DATABASE FAILOVER;
@@ -813,7 +841,7 @@ ALTER DATABASE FAILOVER;
 
 1. 再次确认旧主外部隔离：业务入口、主机、存储、CMS/quorum 均已隔离，旧主没有写入路径。
 
-2. 在备集群一个物理备库节点查询：
+2. 以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点，连接该节点的数据库实例查询；`FORCE` 同样要求在当前 reform master 执行：
 
    ```sql
    SELECT DATABASE_ROLE, DATABASE_CONDITION
@@ -823,9 +851,9 @@ ALTER DATABASE FAILOVER;
    FROM SYS.DV_DATABASE;
    ```
 
-   要求本地为 `PHYSICAL_STANDBY`，并保存查询结果作为变更记录。
+   要求本地实例处于 `OPEN`、角色为 `PHYSICAL_STANDBY`，并保存查询结果作为变更记录。
 
-3. 确认外部隔离和现场决策后，在同一节点以数据库 OS 用户通过 `ogsql / as sysdba` 执行一次：
+3. 确认外部隔离和现场决策，确认该节点仍是备集群当前 reform master 后，以数据库 OS 用户通过 `ogsql / as sysdba` 连接该实例，执行一次：
 
    ```sql
    ALTER DATABASE FAILOVER FORCE;
@@ -863,8 +891,8 @@ SQL 超时、连接中断或角色核对失败时，保持旧主隔离和业务�
 ### 9.7 RPO
 
 - `SYNC + AFFIRM` 且切换前已确认的日志，丢失窗口最小；
-- `ASYNC` 或 `NOAFFIRM` 可能有未确认日志丢失；
-- Failover 不能承诺 RPO=0，除非切换前已确认所有日志落盘。
+- `ASYNC` 或最大可用降级期间，存在已提交日志尚未获得远端持久化确认的丢失窗口；当前 `SYNC NOAFFIRM` 接收端仍走持久化后 ACK 路径，不能因其名称就推断已确认日志尚未落盘；
+- 普通 Failover 和 `FAILOVER FORCE` 均不能仅凭日志已接收或落盘就承诺 RPO=0。存在未回放日志或日志缺口时，普通 Failover 也可能丢失数据。
 
 ---
 
@@ -958,7 +986,7 @@ Failover 后旧主可能仍然认为自己是主库。如果网络恢复后直�
 - 禁止在旧主未隔离时执行 Failover 并恢复写业务
 - 禁止 BUILD、Switchover、Failover 并发
 - 禁止直接修改正在 `ENABLE` 的 `ARCHIVE_DEST_n`
-- 禁止把 `SYNC + NOAFFIRM` 当作 RPO=0
+- 禁止仅凭 `SYNC + NOAFFIRM` 配置判定 RPO=0，应核对各源保护模式、实际确认状态及切换时的日志完整性
 - 禁止跳过 `NEED_REPAIR` 缺口
 - 禁止旧主 Failover 后直接回切，必须先重建
 

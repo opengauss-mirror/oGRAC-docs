@@ -36,6 +36,8 @@
 
 其他前置条件：
 
+- 未启用 RAFT（默认未启用）；本文的双集群 BUILD、Switchover、Failover 不支持 RAFT 模式。
+
 - 每个集群有独立的 `vg1`（数据）、`vg2`（redo）、`vg3`（归档）和 `gcc_home`；
 - 主备集群使用不同的底层 LUN，避免 DSS/SCSI-PR 冲突；
 - 主备网络可达，复制端口已在防火墙/安全组放通；
@@ -96,10 +98,12 @@
 + 每台物理机使用本机实际的 `ograc_home` 和 `data_root`。独立主机可以使用相同的路径字符串、复制端口号和 `_SHM_KEY`。同一主机运行多套实例时，要区分目录，并避免监听端点和共享内存键冲突。
 
 ### 2. 配置 P0、P1 的复制监听
+
+参数生效规则见[《双集群操作说明》第 3.4 节](dual_cluster_operations_guide.md#34-参数生效的判断)。`ENABLE_DUAL_CLUSTER`、`PRIMARY_REPL_ADDR`、`RCY_NODE_READ_BUF_SIZE`、`DTC_RCY_PARAL_BUF_LIST_SIZE` 均需重启对应数据库实例生效。普通参数设置修改 `REPL_ADDR`、`REPL_PORT` 也需重启；下文的 `REPLICATION ON` 是专门在线更新监听的操作。直接编辑 `ogracd.ini` 不会更新运行值，即使参数本身支持在线修改，也应在下一次启动后核验，或改用受支持的在线 SQL。
 下列两种监听配置方法任选其一。无论采用哪种方法，先在 P0、P1 的 `cfg/ogracd.ini` 中设置文本 `ENABLE_DUAL_CLUSTER = TRUE`，按部署流程重启对应实例，并查询 `SYS.DV_PARAMETERS` 确认该参数的 `RUNTIME_VALUE=TRUE`。确认主集群当前 reform master 是 P0 还是 P1，后续 S0 的 `PRIMARY_REPL_ADDR` 要指向该节点。
 
 #### 方法一：修改配置文件
-在 P0、P1 的 `ogracd.ini` 中分别设置各自的监听 IP。直接修改 `REPL_ADDR` 或 `REPL_PORT` 后，已运行的实例需重启才能加载新值。
+在 P0、P1 的 `ogracd.ini` 中分别设置各自的监听 IP。完成本节所有文件参数修改后，按部署流程重启对应数据库实例，再核对运行值和监听端口。若前面已为 `ENABLE_DUAL_CLUSTER` 重启过，但随后又修改了文件，仍需重新启动以加载后续修改。
 
 P0（`<P0_IP>`）：
 
@@ -147,6 +151,10 @@ ALTER SYSTEM SET REPLICATION ON '<P1_IP>:19600';
 复制属性（`SYNC/ASYNC`、`AFFIRM/NOAFFIRM`）与数据库保护模式需要组合判断；备端确认落盘也不等于已经回放完成。提交等待、故障降级和配置组合的解释见 [《双集群操作说明》第 5 节](dual_cluster_operations_guide.md#5-复制模式配置)。
 
 ### 3. 在两个主节点准备临时路由
+
+本文复制模式说明及示例以 `QUORUM_ANY=0` 为前提。仅写 `service=host:port` 的目的端示例使用默认复制属性（`SYNC + NOAFFIRM`）；当前双集群接收端没有 NOAFFIRM 专用的落盘前 ACK 路径，同步提交仍可能等待备端持久化后的确认。是否具备所需保护还取决于保护模式和实际确认状态，不能仅凭默认属性判定。新建环境应按保护目标显式选择属性；调整已有路由、配置反向复制或重建旧主时，应记录并保留原目的端完整属性（例如 `SYNC AFFIRM`）。保护模式还须逐主节点核对运行值。
+在本文每个主节点仅一个活动目的端的拓扑下，保护模式、连接状态及其他条件相同时，`SYNC AFFIRM` 与 `SYNC NOAFFIRM` 在需要同步等待时都等待唯一备端的持久化确认，当前没有提前 ACK 的性能差异；这不改变 `SYNC` 与 `ASYNC` 的区别。生产建议显式使用 `SYNC AFFIRM` 表达同步落盘的保护意图。
+
 先查询 `SYS.DV_DATABASE.PROTECTION_MODE`。若处于 `MAXIMIZE PROTECTION` 且即将停用最后一个 SYNC 目的端，先按变更方案降为 `MAXIMIZE PERFORMANCE`，记录保护降级；BUILD 完成、复制恢复并验证后再恢复原保护模式。
 BUILD 期间 S1 的数据库还没有启动，两路 redo 都先配置为发往 S0。确认 `DEST_2` 和 `DEST_3` 专用于此次双集群部署，再在 **P0 和 P1 各执行一次**：
 
@@ -177,14 +185,15 @@ ENABLE_DUAL_CLUSTER = TRUE
 REPL_ADDR = <S0_IP>
 REPL_PORT = 19700
 REPL_TRUST_HOST = <P0_IP>,<P1_IP>
-PRIMARY_ENABLE_DUAL_CLUSTER = TRUE
-REPL_ADDR = <P0_IP>:19600
+PRIMARY_REPL_ADDR = <P0_IP>:19600
 RCY_NODE_READ_BUF_SIZE = 10
 DTC_RCY_PARAL_BUF_LIST_SIZE = 256
 REPL_WAIT_TIMEOUT = 15
 ```
 
 上例假定 P0 是主集群当前 reform master。如果当前 master 是 P1，把 `PRIMARY_REPL_ADDR` 改为 `<P1_IP>:19600`。该参数随实例启动加载。
+
+S0、S1 的文件参数均须在各自数据库进程停止时配置；下次启动时加载。若 S0 已处于 `NOMOUNT`，不能仅修改文件后继续 BUILD，应先停库、修正配置，再重新启动到 `NOMOUNT` 并核对运行值。S1 保持停库，直到第 6 节启动后核验其配置。
 
 S1（`<S1_IP>`）：
 
@@ -318,7 +327,9 @@ SELECT * FROM SYS.DV_HA_SYNC_INFO;
 
 **1. 切换前检查**
 
-在备集群的一个物理备库节点执行：
+先以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点。Switchover 必须连接该节点的数据库实例执行；reform master 不固定为 node0，不能按节点编号推断。
+
+在备集群 reform master 上执行：
 
 ```sql
 SELECT DATABASE_ROLE, DATABASE_CONDITION, SWITCHOVER_STATUS
@@ -331,11 +342,14 @@ FROM SYS.DV_REPL_STATUS;
 - `SWITCHOVER_STATUS=TO PRIMARY`；
 - 主备复制已追平，`FLUSH_LAG`、`REPLAY_LAG` 可接受；
 - 业务已停止写入或已摘流；
-- 没有 BUILD、Failover 在执行。
+- 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
+- 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
+- 没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明、提升失败或仍在回放收尾时，先核对各节点角色和日志并完成恢复，不直接重试；
+- 备集群当前在线成员均已完成 BUILD，处于 `OPEN / PHYSICAL_STANDBY`。
 
 **2. 执行切换**
 
-在同一个备库节点以数据库 OS 用户通过 `ogsql / as sysdba` 执行一次：
+提交切换前确认该节点是备集群当前的 reform master。以数据库 OS 用户通过 `ogsql / as sysdba` 连接数据库实例，执行一次：
 
 ```sql
 ALTER DATABASE SWITCHOVER;
@@ -400,14 +414,16 @@ SELECT * FROM SYS.DV_HA_SYNC_INFO;
 - 确认不会出现双主写入；
 - 备集群至少一个节点可用。
 
-在备集群的一个物理备库节点确认角色：
+先以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点。普通 Failover 和 `FAILOVER FORCE` 均必须连接该节点的数据库实例执行，不能默认 node0。在该实例确认状态和角色：
 
 ```sql
 SELECT DATABASE_ROLE, DATABASE_CONDITION
 FROM SYS.DV_REPL_STATUS;
 ```
 
-要求 `DATABASE_ROLE=PHYSICAL_STANDBY`。确认旧主已隔离后，在同一节点以数据库 OS 用户通过 `ogsql / as sysdba` 执行一次：
+要求实例处于 `OPEN`、`DATABASE_ROLE=PHYSICAL_STANDBY`，且备集群当前 reform 已完成、成员视图稳定。没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明或提升失败时，应先核对各节点角色和日志并完成恢复，不能直接重试。
+
+普通 Failover 要求 redo 接收流均已断开。确认旧主已隔离后，以数据库 OS 用户通过 `ogsql / as sysdba` 连接该实例，执行一次：
 
 ```sql
 ALTER DATABASE FAILOVER;
@@ -444,8 +460,7 @@ ENABLE_DUAL_CLUSTER = TRUE
 REPL_ADDR = <P0_IP>
 REPL_PORT = 19600
 REPL_TRUST_HOST = <S0_IP>,<S1_IP>
-PRIMARY_ENABLE_DUAL_CLUSTER = TRUE
-REPL_ADDR = <S0_IP>:19700
+PRIMARY_REPL_ADDR = <S0_IP>:19700
 ```
 
 P1（新备 node1）：

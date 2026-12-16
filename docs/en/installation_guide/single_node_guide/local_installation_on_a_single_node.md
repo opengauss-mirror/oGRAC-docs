@@ -75,7 +75,7 @@ The compilation and running of oGRAC depend on Python, network tools, and some b
 
 ```bash
 yum install -y wget python3 python3-devel iputils iproute \
-unixODBC-devel unixODBC lz4 lz4-devel patch xz flex --skip-broken
+unixODBC-devel unixODBC lz4 lz4-devel patch xz flex numactl numactl-devel --skip-broken
 ```
 
 > [!NOTE]
