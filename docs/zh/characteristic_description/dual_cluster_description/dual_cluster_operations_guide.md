@@ -24,7 +24,7 @@
 3. 任何 BUILD、Switchover、Failover 都不要并发执行。
 4. Failover 前必须先完成旧主集群外部隔离，避免双主写入。
 
-本文中的 `<P0_IP>`、`<P1_IP>`、`<S0_IP>`、`<S1_IP>`、`<data>`、`<LOG_HOME>` 均为占位符，执行前按现场实际值替换。
+本文中的 `<P0_IP>`、`<P1_IP>`、`<S0_IP>`、`<S1_IP>`、`<data>`、`<LOG_HOME>` 均为占位符，执行前按现场实际值替换。`<data>` 为数据目录，按 `config_params_lun.json` 的 `data_root` 拼接为 `{data_root}/local/ograc/tmp/data`；
 
 ### 术语约定
 
@@ -126,13 +126,13 @@ ps -ef | grep "[o]gracd"
 
 ### 3.2 期望状态
 
-以下为已建立复制的主备各两个节点、日志一一对应的拓扑标准。多个主节点汇聚时按实际源流检查；首次 BUILD、Failover 故障现场和旧主重建分别按第 7、9、10 节检查，不要求尚不存在的复制流为 `STREAMING`。空闲时水位可能不推进，应结合业务写入、两次采样和错误日志判断。
+以下为主备各两个节点、日志一一对应的拓扑。多源汇聚时按实际路由逐源检查。首次 BUILD、Failover 和旧主重建分别参见第 7、9、10 节。空闲时水位可能保持不变。
 
 主库 P0/P1：
 
 - `DATABASE_ROLE=PRIMARY`
 - `OPEN_STATUS=READ WRITE`
-- 发送流 `STATUS=STREAMING`
+- 各活动目的端在 `DV_HA_SYNC_INFO` 中显示 `STATUS=SHIFTING`
 - `FLUSH_LAG`、`REPLAY_LAG` 已收敛
 - `DEST_2`、`DEST_3` 符合当前拓扑
 
@@ -141,8 +141,8 @@ ps -ef | grep "[o]gracd"
 - `DATABASE_ROLE=PHYSICAL_STANDBY`
 - `OPEN_STATUS=READ ONLY`
 - 对应 RFS `STREAMING`
-- MRP `OPEN`
-- `PRIMARY_CURR_POINT`、`FLUSH_POINT` 推进
+- 当前 reform master 上的 MRP 为 `OPEN`
+- 有日志写入时，对应源的 `PRIMARY_CURR_POINT`、`FLUSH_POINT` 推进
 
 ### 3.3 操作前确认清单
 
@@ -150,7 +150,7 @@ ps -ef | grep "[o]gracd"
 |---|---|
 | 变更窗口 | 已获得窗口和操作授权 |
 | 当前角色 | SQL 查询的 `DATABASE_ROLE` 与预期一致 |
-| 复制状态 | 两路 `STREAMING`，无 `NEED_REPAIR` |
+| 复制状态 | 两路主端发送流均为 `SHIFTING`，对应的备端 RFS 均为 `STREAMING`，无 `NEED_REPAIR` |
 | 延迟 | `FLUSH_LAG`、`REPLAY_LAG` 可接受 |
 | 参数 | 主备所有实例的 `ENABLE_DUAL_CLUSTER` 运行值为 `TRUE`；其余参数取值、运行值和路由符合现场拓扑 |
 | 归档空间 | 主库归档目录有足够空间 |
@@ -206,22 +206,27 @@ WHERE DEST_NAME IN ('ARCHIVE_DEST_2', 'ARCHIVE_DEST_3');
 
 重点：
 
-- 发送流是否 `STREAMING`
+- 活动发送流是否为 `SHIFTING`
 - `NET_MODE` 是否符合预期（`SYNC`/`ASYNC`）
 - `PEER_FLUSH_POINT` 是否推进
 - `FLUSH_LAG`、`REPLAY_LAG` 是否持续增大
 - `DEST_2` 是否指向正确的备节点
-- `DEST_3` 是否保持 `DEFER`/`ALTERNATE`
+- 通过第 4.3.3 节的参数查询确认 `DEST_3` 处于 `DEFER` 或 `ALTERNATE`
 
 ### 4.2 备库
 
-S0、S1 分别执行：
+在 S0、S1 分别检查本机接收流。
 
 ```sql
 SELECT NODE_ID, STATUS, PRIMARY_CURR_POINT, FLUSH_POINT
 FROM SYS.DV_STANDBYS
 WHERE PROCESS = 'RFS';
 
+```
+
+通过 `cms stat` 查看 `db` 资源的 `REFORMER`，在该节点检查回放进度。
+
+```sql
 SELECT STATUS, REPLAY_POINT, REPLAY_LSN
 FROM SYS.DV_STANDBYS
 WHERE PROCESS = 'MRP';
@@ -231,31 +236,120 @@ WHERE PROCESS = 'MRP';
 
 - 每个源是否有对应 RFS
 - RFS 是否 `STREAMING`
-- MRP 是否 `OPEN`
+- 当前 reform master 上的 MRP 是否为 `OPEN`
 - `REPLAY_POINT`、`REPLAY_LSN` 是否推进
 - 是否存在 `NEED_REPAIR`
 
 #### 回放水位的解释
 
-- RFS 的 `NODE_ID` 表示主集群 redo 源节点。正常分路复制时，S0 和 S1 各自只显示本机正在接收的源流；不要要求每个备节点都具备全部源的 RFS。
-- 集群回放由当前 reform master 承担（可通过 cms stat 查看 db reformer 节点），应在该节点检查回放进度。其他备节点的 MRP 行不能单独代表整个备集群的回放状态。
-- MRP 的 `REPLAY_POINT`、`REPLAY_LSN` 取各源中较小的回放 LSN。某一路正在追赶较早日志、另一路受跨源排序限制时，聚合值可能暂时不变，即使其他源仍在推进。
-- `SWITCHOVER_STATUS=TO PRIMARY` 不能单独证明复制已追平，仍需核对各源水位和延迟。
+- RFS 的 `NODE_ID` 表示主集群 redo 源节点。正常分路复制时，S0、S1 分别显示本机接收的源流。
+- `REPLAY_LSN` 为各源回放游标中最小的 LSN，`REPLAY_POINT` 为对应的日志位置。其他源推进时，这两个值可能暂时不变。
+- `SWITCHOVER_STATUS=TO PRIMARY` 表示当前数据库为物理备库。切换前还需核对各源水位、延迟和集群状态。
 
-### 4.3 数据库视图
+### 4.3 双集群相关视图
+
+本节介绍双集群各源复制链路的检查方法，以及 `DV_STANDBYS` 的多源接收和回放字段。
+
+#### 4.3.1 视图用途与查询位置
+
+| 视图 | 用途及关键字段 | 双集群查询位置 |
+|---|---|---|
+| `SYS.DV_HA_SYNC_INFO` | 主端发送链路及同步进度；查看 `STATUS`、`NET_MODE`、`PEER_HOST`、`PEER_PORT`、`LOCAL_SEND_POINT`、`PEER_FLUSH_POINT`、`FLUSH_LAG`、`REPLAY_LAG` | P0、P1 分别查询，核对各自的发送目标和进度 |
+| `SYS.DV_ARCHIVE_DEST_STATUS` | 归档及复制目的端状态；查看 `DEST_NAME`、`STATUS`、`DESTINATION` | P0、P1 分别查询，核对活动目的端与备用目的端 |
+| `SYS.DV_STANDBYS` | 备端接收与回放进度；查看 `PROCESS`、`STATUS`、`NODE_ID` 及接收、回放水位 | S0、S1 分别检查本机 RFS；在备集群当前 reform master 上检查 MRP |
+
+各主节点独立发送本源日志，需逐源检查复制链路。切换后应按当前主备角色选择查询节点，P0/P1、S0/S1 仅表示本文初始拓扑。
+
+#### 4.3.2 `DV_STANDBYS` 的双集群扩展
+
+`DV_STANDBYS` 本身是通用主备视图。为支持双集群多源复制，新增了 `NODE_ID`、`REPLAY_LSN` 列，并扩展了 RFS 行和集群 MRP 水位的展示逻辑。
+
+视图按进程展示以下行：
+
+- **RFS**：每条已绑定的主端源流对应一行，展示接收状态和水位。正常分路复制时，各备节点显示本机承接的源流。
+- **MRP**：展示回放线程状态和备集群聚合回放游标，在当前 reform master 上检查。
+- **ARCH**：展示本地第一个归档上下文的线程状态和最近归档文件信息。
+- **FAL**：保留占位行，固定显示 `UNUSED`，巡检时可忽略。
+
+字段说明：
+
+| 字段 | 含义与判读规则 |
+|---|---|
+| `PROCESS` | 进程类型：RFS、MRP、ARCH、FAL |
+| `STATUS` | 对应进程的状态，取值见下表 |
+| `NODE_ID` | RFS 行为主端 redo 源节点 ID；MRP、ARCH、FAL 行为 `-1` |
+| `FLUSH_POINT` | 当前 RFS 源流的接收处理水位，与同一行的 `PRIMARY_CURR_POINT` 对照。异步写入时可能领先于实际落盘进度 |
+| `PRIMARY_CURR_POINT` | 当前 RFS 源流所记录的主端当前日志水位 |
+| `REPLAY_POINT`、`REPLAY_LSN` | MRP 行选择各源回放点中 LSN 最小的一个，展示其日志位置和 LSN，表示备集群的聚合回放游标；RFS 行分别为空字符串和 `0` |
+| `THREAD#` | 当前行对应线程 ID 的十六进制字符串，线程关闭时为 `0` |
+| `RESETLOG_ID`、`SEQUENCE#` | RFS 行取该源接收水位的 resetlogs ID 和日志文件序号；MRP 行取本地 redo 信息，可能与聚合 `REPLAY_POINT` 中的值不同。检查回放进度使用 `REPLAY_POINT`、`REPLAY_LSN` |
+
+MRP、ARCH、FAL 行的 `FLUSH_POINT`、`PRIMARY_CURR_POINT` 为空；ARCH、FAL 行的回放点为空、回放 LSN 为 `0`。线程关闭时，`RESETLOG_ID`、`SEQUENCE#` 为无效值。以上值表示字段不适用或线程未运行。
+
+`STATUS` 按进程类型判读：
+
+| 进程 | 状态 | 含义 |
+|---|---|---|
+| RFS | `OPEN` | 接收线程存在，连接尚未准备好；包括断连状态 |
+| RFS | `CONNECTED` | 已进入连接准备阶段 |
+| RFS | `CATCHING_UP` | 接收端的 resetlogs ID 较小，或两端 resetlogs ID 相同且接收端文件序号较小 |
+| RFS | `STREAMING` | 已进入接收就绪状态，按 resetlogs ID 和文件序号判断未落后；同一文件内的积压需结合水位检查 |
+| RFS | `NEED_REPAIR` | 源流需要修复，按故障排查章节检查日志缺口 |
+| RFS | `DETACHED` | 源流已移除或停用 |
+| RFS | `UNUSED` | 接收线程已关闭，保留水位可能是历史值 |
+| MRP、ARCH | `OPEN` / `UNUSED` | 线程未关闭 / 已关闭。连续采样回放水位，确认 MRP 是否推进 |
+
+日志点字符串按 `resetlogs_id-asn/block_id/lfn` 展示。同一源内按 LFN 检查进度，跨源聚合使用 LSN。MRP 状态和聚合水位在备集群当前 reform master 上检查；各源进度不一致时，聚合值可能暂时不变。
+
+#### 4.3.3 主端发送与目的端状态
+
+**`DV_HA_SYNC_INFO`**
+
+在 P0、P1 分别核对 `PEER_HOST` 和 `PEER_PORT`，再到目标备节点按 `DV_STANDBYS.NODE_ID` 查找对应源流。`DV_HA_SYNC_INFO.THREAD#` 是查询结果的行号。
+
+| `STATUS` | 含义 |
+|---|---|
+| `NOT RUNNING` | 发送线程未运行或已停用 |
+| `DISCONNECTED` | 连接已断开 |
+| `CONNECTED` | 已连接，正在查询对端状态 |
+| `SHIFTING` | 已进入日志传输阶段 |
+
+在 `SHIFTING` 状态下，对照 `LOCAL_SEND_POINT`（本端发送位置）与 `PEER_FLUSH_POINT`（对端反馈的落盘位置），连续观察 `FLUSH_LAG` 和 `REPLAY_LAG`（毫秒）。`FLUSH_LAG=-1` 表示尚无有效的对端落盘信息。其他状态下，水位可能为空，延迟可能显示默认值 `0`，无法据此判断是否追平。
+
+**`DV_ARCHIVE_DEST_STATUS`**
+
+远端目的端已启用，且 `ROLE_VALID` 为主库上的 `PRIMARY_ROLE` 或物理备库上的 `STANDBY_ROLE` 时，`STATUS` 显示 `VALID`。配置为 `ALL_ROLES` 时，即使链路正在传输，该列也显示 `INACTIVE`。请结合 `DV_HA_SYNC_INFO` 的目标地址和发送状态判断实际路由。
+
+`DEFER` 和 `ALTERNATE` 均显示为 `INACTIVE`。在各主节点查询 `ARCHIVE_DEST_STATE_n` 的运行值，区分两种配置。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE
+FROM SYS.DV_PARAMETERS
+WHERE NAME IN ('ARCHIVE_DEST_STATE_2', 'ARCHIVE_DEST_STATE_3');
+```
+
+#### 4.3.4 常用查询
 
 主库：
 
 ```sql
+-- 检查当前保护模式
 SELECT PROTECTION_MODE FROM SYS.DV_DATABASE;
+
+-- 检查复制目的端地址和启用状态
 SELECT * FROM SYS.DV_ARCHIVE_DEST_STATUS;
+
+-- 检查发送链路、对端水位和复制延迟
 SELECT * FROM SYS.DV_HA_SYNC_INFO;
 ```
 
 备库：
 
 ```sql
+-- 检查各源日志接收状态和回放进度
 SELECT * FROM SYS.DV_STANDBYS;
+
+-- 检查数据库角色、运行条件和切换状态
 SELECT * FROM SYS.DV_REPL_STATUS;
 ```
 
@@ -271,7 +365,7 @@ SELECT * FROM SYS.DV_REPL_STATUS;
 
 ## 5. 复制模式配置
 
-本指南的复制模式说明及操作示例以默认值 `QUORUM_ANY=0`（未启用 quorum 确认）为前提。该参数按各源实例的复制目的端统计确认，不是 CMS 仲裁；P0、P1 的两条不同源流不能合并计数。若启用 `QUORUM_ANY`，提交会按 quorum 路径统计备端确认，不能直接套用下文按 `SYNC/ASYNC`、`AFFIRM/NOAFFIRM` 区分等待对象的规则；最大保护下还须保留足够数量的已启用目的端。
+以下说明和示例采用默认配置 `QUORUM_ANY=0`（未启用 quorum 确认）。启用 quorum 确认后，各主实例分别统计其复制目的端的确认数量，提交等待规则随之变化；最大保护模式下须保留足够数量的已启用目的端。
 
 ### 5.1 三个维度
 
@@ -293,9 +387,9 @@ SELECT * FROM SYS.DV_REPL_STATUS;
 
 - `SYNC/ASYNC`、`AFFIRM/NOAFFIRM` 配置在各节点的 `ARCHIVE_DEST_n` 上，是目的端属性。
 - `SYNC` 表示同步传输，该目的端可参与提交确认等待；`ASYNC` 表示主库提交不等待这一路备端确认。
-- 需要等待远端确认时，最大保护按已配置的 SYNC AFFIRM 目的端集合等待，最大可用按当前已建立的 SYNC AFFIRM 目的端集合等待；存在相应 AFFIRM 集合时，NOAFFIRM 目的端不参与该次确认计数。没有相应 AFFIRM 目的端且仍需同步等待时，须至少一个符合条件的 SYNC 目的端返回 ACK；最大可用在没有已建立的同步目的端或满足降级放行条件时，可以继续提交。`SYNC NOAFFIRM` 不等于 `ASYNC`。
+- 需要等待远端确认时，最大保护按已配置的 SYNC AFFIRM 目的端集合等待，最大可用按当前已建立的 SYNC AFFIRM 目的端集合等待；存在相应 AFFIRM 集合时，NOAFFIRM 目的端不参与该次确认计数。没有相应 AFFIRM 目的端且仍需同步等待时，须至少一个符合条件的 SYNC 目的端返回 ACK；最大可用在没有已建立的同步目的端或满足降级放行条件时，可以继续提交。`SYNC NOAFFIRM` 仍参与同步提交等待。
 - 当前双集群接收端先完成日志写入和持久化处理，再发送 ACK，没有按 `AFFIRM/NOAFFIRM` 分成两条确认路径。
-- 本指南采用每个主节点仅一个活动复制目的端的拓扑。在保护模式、连接状态及其他条件相同且需要同步等待时，`SYNC AFFIRM` 和 `SYNC NOAFFIRM` 都等待唯一备端的持久化确认：等待对象、确认数量和 ACK 时机相同，当前没有提前 ACK 或减少备端磁盘等待的收益。上述确认集合规则是通用实现逻辑，在当前一源一路的拓扑下不构成两者的实际行为差异。`SYNC` 与 `ASYNC` 的差异仍然存在。
+- 每个主节点配置一个活动目的端时，在保护模式、连接状态等条件相同且需要同步等待的情况下，`SYNC AFFIRM` 和 `SYNC NOAFFIRM` 均等待该备端的持久化确认。
 - 保护模式是数据库级设置。两节点主集群仍需逐节点核对目的端属性和实际保护状态，不能只检查其中一个源。
 
 #### 5.1.2 三种保护模式的提交与故障行为
@@ -326,9 +420,9 @@ SELECT * FROM SYS.DV_REPL_STATUS;
 主库提交返回成功
 ```
 
-这是确认依赖的示意，实际本地持久化与发送过程可以流水执行。若改为最大性能模式，提交不再等待上述远端确认；若改为 `NOAFFIRM`，当前双集群接收端仍按持久化后的路径返回 ACK，变化主要在主端等待对象和确认数量，不能将其理解为落盘前提前确认。
+本地持久化与日志发送可流水执行。最大性能模式下，提交不等待远端确认；`NOAFFIRM` 的确认规则见第 5.1.1 节。
 
-备端“收到日志”“日志持久化”“日志回放完成”是三个不同阶段。`AFFIRM` 确认的是 redo 持久化，不是数据页面已经回放完成。因此即使同步提交已成功，备端仍可能存在 `REPLAY_LAG`；允许读服务的备库查询也可能暂时落后。
+备端持久化 redo 后返回确认，随后继续回放日志。因此，同步提交成功时，备库仍可能存在回放延迟，查询结果以实际回放进度为准。
 
 ### 5.2 推荐配置
 
@@ -339,7 +433,7 @@ SELECT * FROM SYS.DV_REPL_STATUS;
 | 跨地域/高时延，性能优先 | `ASYNC` | `MAXIMIZE PERFORMANCE` |
 | 不推荐 | `SYNC NOAFFIRM` | `MAXIMIZE PROTECTION` |
 
-生产建议 P0、P1 的目的端使用相同的复制属性，避免两个源流语义不一致。RPO=0 的目标要求每个产生日志的主节点均具备满足要求的同步落盘保护，并按实际故障边界评估；只有一条流 `STREAMING`，或只有一个主节点配置 `SYNC AFFIRM`，不能据此证明整个双集群满足该目标。
+P0、P1 建议使用相同的复制属性。以 RPO=0 为目标时，须逐源验证同步落盘保护，并结合故障范围评估数据完整性。
 
 ### 5.3 修改目的端模式
 
@@ -359,7 +453,9 @@ P1 指向 S1 时，把 `service=<S0_IP>:19700` 替换为 `service=<S1_IP>:19700`
 
 ### 5.4 修改保护模式
 
-保护模式是库级设置。执行下列变更后，必须分别连接 P0、P1 查询 `SYS.DV_DATABASE.PROTECTION_MODE`，确认两个正在运行的实例均达到目标模式；不能仅凭一个节点 SQL 成功就认定另一个节点的运行状态已同步。若查询结果不一致，停止后续路由变更并排查，不在状态不明时继续降级或恢复业务。
+保护模式是库级设置。变更后分别连接 P0、P1 查询 `SYS.DV_DATABASE.PROTECTION_MODE`，确认运行值均为目标模式。结果不一致时，暂停后续路由变更并排查。
+
+`ALTER DATABASE` 使用 `MAXIMIZE PROTECTION`、`MAXIMIZE AVAILABILITY`、`MAXIMIZE PERFORMANCE`，`DV_DATABASE.PROTECTION_MODE` 依次返回 `MAXIMUM_PROTECTION`、`MAXIMUM_AVAILABILITY`、`MAXIMUM_PERFORMANCE`。
 
 ```sql
 -- 最大保护
@@ -380,7 +476,7 @@ ALTER DATABASE SET STANDBY DATABASE TO MAXIMIZE PERFORMANCE;
 - 不能把最后一个已启用 SYNC 目的端置为 `DEFER`；
 - 需要改目的端时，先把保护模式降到 `PERFORMANCE` 或 `AVAILABILITY`，改完再升回；
 - 以“提交等待备库落盘”为保护目标时，生产建议显式配置 `SYNC + AFFIRM`，并验证每个源的保护状态；
-- `SYNC + NOAFFIRM` 可以满足同步目的端的配置检查，且当前接收端仍在持久化处理后 ACK；它不提供提前 ACK 的性能效果，也不能仅凭配置字符串判定 RPO=0。
+- `SYNC + NOAFFIRM` 可通过同步目的端配置检查，接收端在持久化后返回 ACK。RPO=0 还需逐源验证保护模式和实际确认状态。
 
 临时降级时应记录原保护模式和开始时间。降为最大性能期间，新提交不再享有原来的远端确认等待保证，即使目的端字符串仍是 `SYNC AFFIRM`。恢复原保护模式前，先逐源确认目的端地址、`ENABLE` 状态、同步及确认属性，等待复制连接恢复、日志追赶完成；恢复后再次查询 `PROTECTION_MODE` 并核对复制状态，记录降级结束时间。
 
@@ -399,8 +495,8 @@ FROM SYS.DV_HA_SYNC_INFO;
 
 确认：
 
-- 目的端 `ENABLE`
-- RFS `STREAMING`
+- 按第 4.3.3 节核对活动目的端的运行值为 `ENABLE`，发送状态为 `SHIFTING`
+- 按第 4.2 节在目标备节点确认对应 RFS 为 `STREAMING`
 - `FLUSH_LAG`、`REPLAY_LAG` 收敛
 - 没有重复目的端
 
@@ -470,7 +566,7 @@ ALTER SYSTEM SET ARCHIVE_DEST_STATE_3='ALTERNATE';
 
 1. 停旧目的端；
 2. 启用备用目的端；
-3. 等新流 `STREAMING`；
+3. 确认新目标的发送状态为 `SHIFTING`，对应备端 RFS 为 `STREAMING`。
 4. 确认同一源节点没有同时向两个备节点发送 redo。
 
 禁止 `DEST_2` 和 `DEST_3` 同时对同一源 `ENABLE`。
@@ -535,6 +631,7 @@ WHERE PROCESS = 'RFS';
 - `PRIMARY_REPL_ADDR` 指向当前主集群 reform master；
 - 备集群有两个节点时，S1 的 `ogracd` 保持停止；
 - 已确认目标存储，BUILD 会覆盖备集群数据；
+- 已有数据库文件的目标，先按第 7.5 节清理，再启动到 `NOMOUNT`；
 - 主集群正常；另一备节点的安装、配置、存储和 CMS 已准备好，但其 `ogracd` 在 BUILD 完成前保持停止。
 
 如果当前保护模式是 `MAXIMIZE PROTECTION`，先把保护模式降到 `MAXIMIZE PERFORMANCE`，否则可能无法 `DEFER` 最后一个 SYNC 目的端。BUILD 完成并恢复复制后，再按 5.4 节升回。
@@ -671,11 +768,113 @@ WHERE PROCESS = 'RFS';
 - 本地未核对到只读备库：不要启动 S1；
 - S1 未 ONLINE：查 CMS 和 S1 日志。
 
+BUILD 失败后，先定位原因并确认原任务已经结束。SQL 超时或连接中断时，核对数据库状态和本次运行日志，确认实际结果。决定重新全量构建后，按第 7.5 节清理目标，再从第 7.3 节开始执行。
+
 BUILD 过程日志至少保留：
 
 - BUILD SQL 终端输出；
 - `<LOG_HOME>/run/ogracd.rlog`；
 - CMS 启动 `db` 资源的输出。
+
+### 7.5 重新 BUILD 前清理
+
+以下场景按放弃原 BUILD、重新全量构建处理：
+
+- BUILD 成功后，需要再次重建备集群。
+- BUILD 失败或中断后，决定重新发起构建。
+- Failover 后，原主集群作为新备集群加入。
+
+1. 保存目标集群的配置、数据库文件清单和排障日志，确认旧数据允许删除。Failover 后的原主保持业务入口隔离。
+2. 在当前主集群暂停发往重建目标的各源日志传输。最大保护模式下需要停用最后一个同步目的端时，先按第 5.5 节调整保护模式。
+3. 停止重建目标两个节点的数据库实例，确认原 BUILD 已结束，CMS 不会自动拉起数据库。保持 DSS 服务可用。
+4. 以数据库 OS 用户，在目标集群一个节点核对 DSS 存储和文件清单。同一套共享存储清理一次。以下卷组名称按实际配置替换，有子目录时逐层查看：
+
+   ```bash
+   # 核对控制文件路径
+   grep 'CONTROL_FILES' <data>/cfg/ogracd.ini
+
+   # 查看数据、redo 和归档文件
+   dsscmd ls -p +vg1
+   dsscmd ls -p +vg2
+   dsscmd ls -p +vg3
+   ```
+
+5. 按清单删除目标旧控制文件、数据文件和 redo 文件，包括上次失败 BUILD 的残留文件。默认控制文件通常为 `+vg1/ctrl1`、`ctrl2`、`ctrl3`，以 `CONTROL_FILES` 为准。旧归档按留存要求备份后清理。每条删除命令填写已核对的完整文件路径：
+
+   ```bash
+   dsscmd rm -p '+vg1/<旧控制文件或数据文件名>'
+   dsscmd rm -p '+vg2/<旧redo文件名>'
+   dsscmd rm -p '+vg3/<旧归档目录>/<旧归档文件名>'
+   ```
+
+   也可使用以下脚本批量清理。**脚本会删除 `dirs` 中所有直属普通文件，各目录须由本次重建目标独占。** 按实际配置调整路径。
+
+   在 Bash 终端复制整段脚本执行。目录和 `.recycle` 保留，需清理的子目录加入 `dirs`。列目录、解析或删除失败时，脚本立即停止。
+
+   ```bash
+   (
+   set -euo pipefail
+   dirs=(+vg1 +vg2 +vg3/archive)
+   files=()
+
+   # 全部目录读取成功后再开始删除
+   for dir in "${dirs[@]}"; do
+       listing=$(LC_ALL=C dsscmd ls -p "$dir")
+       names=$(printf '%s\n' "$listing" | awk '
+           $1 == "-" {
+               if (NF != 8) {
+                   print "无法解析 DSS 文件行，请核对 ls 输出格式" > "/dev/stderr"
+                   exit 1
+               }
+               print $6
+           }')
+       while IFS= read -r name; do
+           [ -z "$name" ] && continue
+           files+=("${dir%/}/$name")
+       done <<< "$names"
+   done
+
+   for path in "${files[@]}"; do
+       printf '删除 %s\n' "$path"
+       dsscmd rm -p "$path"
+   done
+   printf '已删除 %s 个文件\n' "${#files[@]}"
+   )
+   ```
+
+   保留 DSS 卷组、系统目录和 CMS/GCC 文件。清理范围以重建目标的数据库文件为准，无需格式化 LUN 或重新创建卷组。
+
+6. 登录重建目标 node0，将 `data_dir` 替换为该节点实际数据目录，删除旧 BUILD 进度文件：
+
+   ```bash
+   (
+       set -euo pipefail
+       data_dir='<data>'
+       if [ ! -f "$data_dir/cfg/ogracd.ini" ]; then
+           printf '数据目录无效，请检查 data_dir\n' >&2
+           exit 1
+       fi
+       rm -f -- "$data_dir/bak_process_file"
+       test ! -e "$data_dir/bak_process_file"
+       printf '旧 BUILD 进度文件已清理\n'
+   )
+   ```
+
+7. 查询清理过的 DSS 目录。以下命令按实际路径调整，有子目录时逐层检查：
+
+   ```bash
+   dsscmd ls -p +vg1
+   dsscmd ls -p +vg2
+   dsscmd ls -p +vg3/archive
+   ```
+
+   各查询应成功返回，按清理方式验收：
+
+   - 批量清理后，`dirs` 中各目录应无以 `-` 开头的普通文件行，`.recycle` 和子目录保留。
+   - 按指定文件清理后，确认目标旧文件均已消失，其他保留文件与清理前清单一致。
+   - 归档需查询 `+vg3/archive` 内部，确认旧归档已清空。
+
+8. 验证通过后，从第 7.3 节第 1 步开始执行，按该流程配置并启动目标 node0。node1 保持停库，待 node0 构建成功并作为只读物理备库打开后再启动。
 
 ---
 
@@ -711,11 +910,11 @@ BUILD 过程日志至少保留：
 Switchover 必须在备集群当前的 reform master 执行。先以数据库用户通过 `cms stat` 查看 `db` 资源的 `REFORMER` 节点，再连接该节点的数据库实例。执行前确认：
 
 ```sql
-SELECT DATABASE_ROLE, DATABASE_CONDITION, SWITCHOVER_STATUS
-FROM SYS.DV_REPL_STATUS;
+SELECT STATUS, DATABASE_ROLE, DATABASE_CONDITION, SWITCHOVER_STATUS
+FROM SYS.DV_DATABASE;
 ```
 
-要求 `DATABASE_ROLE=PHYSICAL_STANDBY`，`SWITCHOVER_STATUS=TO PRIMARY`。
+确认 `STATUS=OPEN`、`DATABASE_ROLE=PHYSICAL_STANDBY`、`SWITCHOVER_STATUS=TO PRIMARY`。复制进度和集群状态按第 8.2 节单独核对。
 
 在 reform master 节点执行：
 
@@ -730,7 +929,7 @@ ALTER DATABASE SWITCHOVER;
 1. 确认新主集群两个节点：
 
    ```sql
-   SELECT DATABASE_ROLE, DATABASE_CONDITION, OPEN_STATUS
+   SELECT DATABASE_ROLE, STATUS, OPEN_STATUS, DATABASE_CONDITION
    FROM SYS.DV_DATABASE;
    ```
 
@@ -746,7 +945,7 @@ ALTER DATABASE SWITCHOVER;
    - 在新主节点上配置 `ARCHIVE_DEST_2` 指向新备节点；
    - 每个源只能有一个活动目的端；
    - 先 `DEFER`，改目的端，再 `ENABLE`；
-   - 等新流 `STREAMING` 后，再按需要升回保护模式。
+   - 确认新主发送流为 `SHIFTING`、新备对应 RFS 为 `STREAMING`，日志追平后按需恢复保护模式。
 
 4. 切换应用入口：
 
@@ -757,14 +956,14 @@ ALTER DATABASE SWITCHOVER;
 
 5. 验证：
 
-   - 新主两路发送流 `STREAMING`
+   - 新主两路发送流 `SHIFTING`
    - 新备两路 RFS `STREAMING`
    - 延迟收敛
    - 业务读写正常
 
 ### 8.5 注意
 
-- 手工 Switchover 只提交 `ALTER DATABASE SWITCHOVER`，不会自动配置反向复制；
+- 手工 Switchover 完成后，按第 8.4 节配置反向复制；
 - 如果 `SWITCHOVER_STATUS` 不是 `TO PRIMARY`，不要执行；
 - Switchover 失败时不要直接 Failover，先查状态和日志；
 - SQL 超时、连接中断或本地角色核对失败时，操作结果可能未知。保持业务停写，在两集群各可访问节点查询角色并检查数据库/CMS 日志，确认实际角色和切换进度；未查明前不重复提交切换，不自动转为 Failover；
@@ -780,7 +979,7 @@ ALTER DATABASE SWITCHOVER;
 
 ### 9.2 前置条件
 
-通过 `SELECT STATUS FROM SYS.DV_INSTANCE;` 核对实例状态，通过 `cms stat` 和最近一次 reform 日志确认成员及 reform 状态。`FORCE` 只放宽 redo 流仍连接的限制，不放宽下列实例状态、执行节点及集群稳定性要求。
+通过 `SELECT STATUS FROM SYS.DV_INSTANCE;` 核对实例状态，通过 `cms stat` 和最近一次 reform 日志确认成员及 reform 状态。`FORCE` 允许 redo 流仍连接时提升备库，执行前仍须满足以下条件。
 
 - 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
 - 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
@@ -812,8 +1011,8 @@ ALTER DATABASE SWITCHOVER;
 先以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点，再连接该节点的数据库实例执行一次。普通 Failover 和 `FAILOVER FORCE` 均要求在备集群当前 reform master 执行。执行前先确认本地状态和角色：
 
 ```sql
-SELECT DATABASE_ROLE, DATABASE_CONDITION
-FROM SYS.DV_REPL_STATUS;
+SELECT STATUS, DATABASE_ROLE, DATABASE_CONDITION
+FROM SYS.DV_DATABASE;
 ```
 
 要求实例处于 `OPEN`、`DATABASE_ROLE=PHYSICAL_STANDBY`，并确认旧主已完成外部隔离。
@@ -844,14 +1043,11 @@ ALTER DATABASE FAILOVER;
 2. 以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点，连接该节点的数据库实例查询；`FORCE` 同样要求在当前 reform master 执行：
 
    ```sql
-   SELECT DATABASE_ROLE, DATABASE_CONDITION
-   FROM SYS.DV_REPL_STATUS;
-
-   SELECT DATABASE_ROLE, DATABASE_CONDITION, FAILOVER_STATUS
+   SELECT STATUS, DATABASE_ROLE, DATABASE_CONDITION, FAILOVER_STATUS
    FROM SYS.DV_DATABASE;
    ```
 
-   要求本地实例处于 `OPEN`、角色为 `PHYSICAL_STANDBY`，并保存查询结果作为变更记录。
+   要求本地实例处于 `OPEN`、角色为 `PHYSICAL_STANDBY`，并保存查询结果作为变更记录。 `FAILOVER_STATUS=TO PRIMARY` 表示当前角色为非主库，旧主隔离和集群稳定性需单独核实。
 
 3. 确认外部隔离和现场决策，确认该节点仍是备集群当前 reform master 后，以数据库 OS 用户通过 `ogsql / as sysdba` 连接该实例，执行一次：
 
@@ -864,7 +1060,7 @@ ALTER DATABASE FAILOVER;
 4. 执行后核对本地角色：
 
    ```sql
-   SELECT DATABASE_ROLE, DATABASE_CONDITION, OPEN_STATUS
+   SELECT DATABASE_ROLE, STATUS, OPEN_STATUS, DATABASE_CONDITION
    FROM SYS.DV_DATABASE;
    ```
 
@@ -872,7 +1068,7 @@ ALTER DATABASE FAILOVER;
 
 **风险与约束**
 
-- `FORCE` 允许仍有日志接收连接时继续提升。它不会隔离旧主，执行前必须确认旧主已无法接受业务写入。
+- 执行 `FORCE` 前，先完成旧主隔离（确保原主集群不能再接受业务写入，避免两个集群同时被写，可能造成数据分叉），确认旧主已无法接受业务写入。
 - 强制提升可能在部分已接收日志尚未完成回放时继续执行，因此可能丢失数据。执行前应明确可接受的数据丢失范围，不能承诺零丢失。
 - 执行超时或连接中断时，结果可能未知；保持旧主隔离和业务停写，在两集群查询角色及日志，确认前不要重复执行。
 - 旧主不得直接回切；必须保持隔离，按第 10 节全量 BUILD 重建为新备。
@@ -882,7 +1078,7 @@ ALTER DATABASE FAILOVER;
 
 1. 确认提升节点为 `PRIMARY / OPEN / READ WRITE`；
 2. 启动或确认新主集群另一个节点，逐节点核对角色、状态及 CMS 资源；
-3. 检查新主保护模式和目的端配置。旧主尚未重建时没有可用的异地备库，不能要求两路发送流 `STREAMING`；若最大保护模式阻碍恢复业务，按现场故障恢复方案明确选择临时保护模式，并记录保护降级；
+3. 检查新主保护模式和目的端配置。旧主重建前，记录当前无异地备库保护。若最大保护模式阻碍业务恢复，按故障恢复方案选择临时保护模式并记录降级情况。
 4. 确认旧主仍被隔离、业务入口唯一指向新主，并接受当前无异地副本保护的状态后，再恢复业务；
 5. 旧主按第 10 节全量 BUILD 重建为新备后，才验收两路复制流并恢复目标保护模式。
 
@@ -913,6 +1109,8 @@ Failover 后旧主可能仍然认为自己是主库。如果网络恢复后直�
 
 下列“新主”是 Failover 后承载业务的集群，“重建目标”是原主集群。按第 7.3 节完整 BUILD 时序执行，节点和端口替换为切换后的实际值。
 
+原主已有数据库文件，启动 `NOMOUNT` 前须完成第 7.5 节的清理，包括旧数据库文件和本地 BUILD 进度文件。清理目标为原主自己的存储，业务入口保持隔离。
+
 1. 保留原主业务入口隔离，停止原主两个节点数据库，确认 CMS 不会将其按旧主状态自动拉起；重建目标 node1 在 BUILD 完成前保持停止。
 2. 确认重建目标使用原主自己的存储，与新主底层 LUN 分离；确认允许覆盖原主数据，保存配置及排障所需日志。
 3. 在业务入口仍隔离、旧主数据库已停止的条件下，受控恢复重建所需的主机、CMS/DSS、目标存储访问和复制网络；只允许重建所需访问，不恢复旧业务写入口，不让旧主以原 PRIMARY 状态重新 OPEN。
@@ -942,7 +1140,7 @@ Failover 后旧主可能仍然认为自己是主库。如果网络恢复后直�
 | `FLUSH_LAG` 持续增大 | 网络抖动、备库 IO 慢、主库写入过高 | 查网络、备库磁盘、RFS 日志；必要时降级保护模式 |
 | `MAXIMIZE PROTECTION` 无法 `DEFER` | 最后一个 SYNC 目的端 | 先降为 `PERFORMANCE`/`AVAILABILITY`，改完再升回 |
 | `ARCHIVE_DEST` in use | 目的端仍 `ENABLE` | 先 `DEFER`，再改 `ARCHIVE_DEST_n` |
-| `SWITCHOVER_STATUS` 不是 `TO PRIMARY` | 复制未追平、状态异常 | 查 `DV_REPL_STATUS` 和延迟，等追平 |
+| `SWITCHOVER_STATUS` 不是 `TO PRIMARY` | 当前数据库角色不是物理备库 | 核对连接的实例和 `DATABASE_ROLE`，确认已连接备集群当前 reform master |
 | BUILD 未出现基线标记 | 日志路径不对、BUILD 早期失败 | 查 `ogracd.rlog` 和 BUILD SQL 输出 |
 | S1 未 ONLINE | CMS 资源、S1 启动失败 | `cms stat -res db`、查 S1 日志、手工 `cms res -start db -node 1` |
 | 旧主仍可写 | 外部隔离未完成 | 立即隔离；不要在新主恢复写业务 |
@@ -957,7 +1155,7 @@ Failover 后旧主可能仍然认为自己是主库。如果网络恢复后直�
 ### 12.1 变更前
 
 - [ ] 确认当前主备角色
-- [ ] 确认两路复制 `STREAMING`
+- [ ] 核对备端 RFS 均为 `STREAMING`
 - [ ] 确认延迟可接受
 - [ ] 记录当前 `ARCHIVE_DEST_n`、`STATE_n`、保护模式
 - [ ] 确认没有 BUILD/Switchover/Failover 在执行
@@ -966,9 +1164,9 @@ Failover 后旧主可能仍然认为自己是主库。如果网络恢复后直�
 
 ### 12.2 变更中
 
-- [ ] 一次只做一个操作
+- [ ] BUILD、Switchover、Failover 一次只做一个操作
 - [ ] 先 `DEFER`，再改目的端，再 `ENABLE`
-- [ ] 改完等 `STREAMING` 再继续
+- [ ] 变更后确认主端发送流为 `SHIFTING`，对应备端 RFS 为 `STREAMING`
 - [ ] 记录每一步输出
 
 ### 12.3 变更后

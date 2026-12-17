@@ -21,7 +21,7 @@
 
 - `P0`、`P1` 表示主集群两个节点，`S0`、`S1` 表示备集群两个节点；
 - `<P0_IP>`、`<P1_IP>`、`<S0_IP>`、`<S1_IP>` 为 IP 占位符，执行前按现场替换；
-- 数据目录不是固定值，按 `config_params_lun.json` 的 `data_root` 拼接为 `{data_root}/local/ograc/tmp/data`；
+- 数据目录按 `config_params_lun.json` 的 `data_root` 拼接为 `{data_root}/local/ograc/tmp/data`；
 - 命令默认以数据库操作系统用户执行，路径按现场实际安装目录调整；
 - `19600`、`19700` 是示例复制端口，可按现场规划调整。
 
@@ -81,10 +81,10 @@
 
 - 使用 `1024–65535` 范围内未被占用的 TCP 端口；
 - 同一集群的两个节点可以使用相同的 `REPL_PORT`，因为节点 IP 不同；本文 P0/P1 都用 `19600`，S0/S1 都用 `19700`；
-- 主备集群也可以使用相同端口；本文用 `19600`/`19700` 只是为了便于区分和排障，不是强制要求；
-- `ARCHIVE_DEST_n` 的 `service=host:port` 中，`host:port` 是**目标备节点**的 `REPL_ADDR:REPL_PORT`，不是本机端口；
+- 主备集群可以使用相同端口；示例分别使用 `19600` 和 `19700`，区分排障，不是强制要求；
+- `ARCHIVE_DEST_n` 的 `service=host:port` 中，`host:port` 填写**目标备节点**的 `REPL_ADDR:REPL_PORT`；
 - `PRIMARY_REPL_ADDR` 是主集群当前 reform master 的 `REPL_ADDR:REPL_PORT`；
-- `REPL_TRUST_HOST` 填对端复制源地址，不是端口；
+- `REPL_TRUST_HOST` 填写对端复制源 IP 地址；
 - 修改 `REPL_PORT` 前先确认端口空闲，例如 `ss -lntp | grep 19600`；修改后需要重启实例，并同步更新所有对端的 `ARCHIVE_DEST_n` 或 `PRIMARY_REPL_ADDR`；
 - 主备之间的防火墙/安全组需要放通对应 TCP 端口；
 - 同一台物理机运行多套实例时，必须为每套实例分配不同端口，并避免 `_SHM_KEY` 冲突。
@@ -127,7 +127,7 @@ RCY_NODE_READ_BUF_SIZE = 10
 REPL_WAIT_TIMEOUT = 15
 ```
 
-`RCY_NODE_READ_BUF_SIZE`、`REPL_WAIT_TIMEOUT` 不是必配参数，不参与 BUILD 前置检查，也不是复制启动的必配项；未配置时分别使用默认值 4、10。示例中的 10、15 只是现场调优值，可按负载保留或删除；`RCY_NODE_READ_BUF_SIZE` 重启生效；`REPL_WAIT_TIMEOUT` 在线通过 SQL 修改可立即生效，直接编辑配置文件仍需加载才能改变运行值。
+`RCY_NODE_READ_BUF_SIZE`、`REPL_WAIT_TIMEOUT` 为可选调优参数，默认值分别为 4、10。示例值 10、15 可按负载调整；`RCY_NODE_READ_BUF_SIZE` 重启生效；`REPL_WAIT_TIMEOUT` 在线通过 SQL 修改可立即生效，直接编辑配置文件仍需加载才能改变运行值。
 
 #### 方法二：动态执行 SQL
 P0（`<P0_IP>`）：
@@ -148,14 +148,14 @@ ALTER SYSTEM SET REPLICATION ON '<P1_IP>:19600';
 
 `RCY_NODE_READ_BUF_SIZE`、`DTC_RCY_PARAL_BUF_LIST_SIZE` 和 `REPL_WAIT_TIMEOUT` 为可选调优参数，示例值不适用于所有负载，应按实际资源与性能测试结果设置。
 
-复制属性（`SYNC/ASYNC`、`AFFIRM/NOAFFIRM`）与数据库保护模式需要组合判断；备端确认落盘也不等于已经回放完成。提交等待、故障降级和配置组合的解释见 [《双集群操作说明》第 5 节](dual_cluster_operations_guide.md#5-复制模式配置)。
+复制属性（`SYNC/ASYNC`、`AFFIRM/NOAFFIRM`）与数据库保护模式共同决定提交等待行为，备端回放进度需另行检查。提交等待、故障降级和配置组合的解释见 [《双集群操作说明》第 5 节](dual_cluster_operations_guide.md#5-复制模式配置)。
 
 ### 3. 在两个主节点准备临时路由
 
-本文复制模式说明及示例以 `QUORUM_ANY=0` 为前提。仅写 `service=host:port` 的目的端示例使用默认复制属性（`SYNC + NOAFFIRM`）；当前双集群接收端没有 NOAFFIRM 专用的落盘前 ACK 路径，同步提交仍可能等待备端持久化后的确认。是否具备所需保护还取决于保护模式和实际确认状态，不能仅凭默认属性判定。新建环境应按保护目标显式选择属性；调整已有路由、配置反向复制或重建旧主时，应记录并保留原目的端完整属性（例如 `SYNC AFFIRM`）。保护模式还须逐主节点核对运行值。
-在本文每个主节点仅一个活动目的端的拓扑下，保护模式、连接状态及其他条件相同时，`SYNC AFFIRM` 与 `SYNC NOAFFIRM` 在需要同步等待时都等待唯一备端的持久化确认，当前没有提前 ACK 的性能差异；这不改变 `SYNC` 与 `ASYNC` 的区别。生产建议显式使用 `SYNC AFFIRM` 表达同步落盘的保护意图。
+以下示例采用 `QUORUM_ANY=0`。目的端仅配置 `service=host:port` 时，默认属性为 `SYNC + NOAFFIRM`，接收端在持久化后返回确认。新建环境应按保护目标显式配置复制属性，并逐主节点核对保护模式；调整路由、配置反向复制或重建旧主时，保留原目的端的完整属性（如 `SYNC AFFIRM`）。
+在本文每个主节点仅一个活动目的端的拓扑下，保护模式、连接状态及其他条件相同时，`SYNC AFFIRM` 与 `SYNC NOAFFIRM` 在需要同步等待时都等待唯一备端的持久化确认，生产环境建议显式配置 `SYNC AFFIRM`。
 
-先查询 `SYS.DV_DATABASE.PROTECTION_MODE`。若处于 `MAXIMIZE PROTECTION` 且即将停用最后一个 SYNC 目的端，先按变更方案降为 `MAXIMIZE PERFORMANCE`，记录保护降级；BUILD 完成、复制恢复并验证后再恢复原保护模式。
+先查询 `SYS.DV_DATABASE.PROTECTION_MODE`。若返回 `MAXIMUM_PROTECTION` 且即将停用最后一个 SYNC 目的端，先按变更方案降为 `MAXIMIZE PERFORMANCE`，记录保护降级；BUILD 完成、复制恢复并验证后再恢复原保护模式。
 BUILD 期间 S1 的数据库还没有启动，两路 redo 都先配置为发往 S0。确认 `DEST_2` 和 `DEST_3` 专用于此次双集群部署，再在 **P0 和 P1 各执行一次**：
 
 ```sql
@@ -164,7 +164,7 @@ ALTER SYSTEM SET ARCHIVE_DEST_2='service=<S0_IP>:19700';
 ALTER SYSTEM SET ARCHIVE_DEST_STATE_3='DEFER';
 ```
 
-`DEFER` 保留地址并暂停发送，`ENABLE` 启用该目标的日志传输。`DEST_3` 在本流程中保持 `DEFER`，即使预先填有备用地址也不会自动接管。
+`DEFER` 保留地址并暂停发送，`ENABLE` 启用该目标的日志传输。`DEST_3` 保持 `DEFER`，需要接管时手工启用。
 
 分别在两个主节点核对运行值，并确认实际端口在监听：
 
@@ -176,6 +176,8 @@ WHERE NAME IN ('REPL_ADDR', 'REPL_PORT', 'REPL_TRUST_HOST',
 ```
 
 ### 4. 配置备集群并以 NOMOUNT 启动 S0
+
+已有数据库文件的目标，先按[重新 BUILD 前清理](dual_cluster_operations_guide.md#75-重新-build-前清理)清理，再执行本节。BUILD 成功后再次重建，以及失败或中断后重新构建，均按放弃原 BUILD、重新全量构建处理。
 在备端数据库进程启动前，分别修改本机的 `ogracd.ini`。
 
 S0（`<S0_IP>`）：
@@ -266,7 +268,7 @@ P0 继续发往 `<S0_IP>:19700`。如果 S1 无法打开或监听不可用，保
 
 #### 6.1 候选路由配置（BUILD 完成后）
 
-不要提前配置 `ALTERNATE`。只有在以下条件都满足后再配置：
+满足以下条件后配置 `ALTERNATE`：
 
 - BUILD SQL 已成功返回；
 - S0 已作为物理备库 `OPEN READ ONLY`；
@@ -291,9 +293,12 @@ ALTER SYSTEM SET ARCHIVE_DEST_3='service=<S0_IP>:19700';
 ALTER SYSTEM SET ARCHIVE_DEST_STATE_3='ALTERNATE';
 ```
 
-配置后确认 `DEST_3` 为 `ALTERNATE`，但不要和 `DEST_2` 同时 `ENABLE` 同一源。
+配置后确认 `DEST_3` 为 `ALTERNATE`，每个源保持一个活动目的端。
 
 ### 7. 验证复制状态
+
+字段含义和状态判读见[双集群相关视图](dual_cluster_operations_guide.md#43-双集群相关视图)。
+
 在 P0 和 P1 分别检查发送目标：
 
 ```sql
@@ -321,26 +326,28 @@ SELECT PROCESS, STATUS, FLUSH_POINT, PRIMARY_CURR_POINT, REPLAY_POINT, REPLAY_LS
 SELECT * FROM SYS.DV_HA_SYNC_INFO;
 ```
 
+核对 P0 的发送目标为 `<S0_IP>:19700`、P1 的发送目标为 `<S1_IP>:19700`。两路活动发送流应为 `SHIFTING`，`NET_MODE` 与配置一致。有写入时连续观察 `PEER_FLUSH_POINT` 和延迟变化。`FLUSH_LAG=-1` 表示尚无有效落盘信息。其他发送状态下的零延迟可能是默认值。回放进度在备集群当前 reform master 上查看 MRP。
+
 ### 9. 后续操作
 
 #### 9.1 switchover
 
 **1. 切换前检查**
 
-先以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点。Switchover 必须连接该节点的数据库实例执行；reform master 不固定为 node0，不能按节点编号推断。
+先以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点。连接查询到的 reform master 实例执行 Switchover。
 
 在备集群 reform master 上执行：
 
 ```sql
-SELECT DATABASE_ROLE, DATABASE_CONDITION, SWITCHOVER_STATUS
-FROM SYS.DV_REPL_STATUS;
+SELECT STATUS, DATABASE_ROLE, DATABASE_CONDITION, SWITCHOVER_STATUS
+FROM SYS.DV_DATABASE;
 ```
 
 要求：
 
 - `DATABASE_ROLE=PHYSICAL_STANDBY`；
-- `SWITCHOVER_STATUS=TO PRIMARY`；
-- 主备复制已追平，`FLUSH_LAG`、`REPLAY_LAG` 可接受；
+- `SWITCHOVER_STATUS=TO PRIMARY` 表示当前角色为物理备库。
+- 按第 7、8 节逐源核对接收水位、延迟和备集群回放进度，确认复制已追平。
 - 业务已停止写入或已摘流；
 - 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
 - 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
@@ -355,13 +362,13 @@ FROM SYS.DV_REPL_STATUS;
 ALTER DATABASE SWITCHOVER;
 ```
 
-不要在两个备节点重复执行。执行后核对：
+在 reform master 上执行一次，完成后核对：
 
 - 原备集群节点变为 `PRIMARY / OPEN / READ WRITE`；
 - 原主集群节点变为 `PHYSICAL_STANDBY / OPEN / READ ONLY`。
 
 ```sql
-SELECT DATABASE_ROLE, DATABASE_CONDITION, OPEN_STATUS
+SELECT DATABASE_ROLE, STATUS, OPEN_STATUS, DATABASE_CONDITION
 FROM SYS.DV_DATABASE;
 ```
 
@@ -414,11 +421,11 @@ SELECT * FROM SYS.DV_HA_SYNC_INFO;
 - 确认不会出现双主写入；
 - 备集群至少一个节点可用。
 
-先以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点。普通 Failover 和 `FAILOVER FORCE` 均必须连接该节点的数据库实例执行，不能默认 node0。在该实例确认状态和角色：
+先以数据库 OS 用户执行 `cms stat`，确认备集群 `db` 资源当前的 `REFORMER` 节点。连接查询到的 reform master 实例执行普通 Failover 或 `FAILOVER FORCE`。在该实例确认状态和角色：
 
 ```sql
-SELECT DATABASE_ROLE, DATABASE_CONDITION
-FROM SYS.DV_REPL_STATUS;
+SELECT STATUS, DATABASE_ROLE, DATABASE_CONDITION
+FROM SYS.DV_DATABASE;
 ```
 
 要求实例处于 `OPEN`、`DATABASE_ROLE=PHYSICAL_STANDBY`，且备集群当前 reform 已完成、成员视图稳定。没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明或提升失败时，应先核对各节点角色和日志并完成恢复，不能直接重试。
@@ -439,7 +446,7 @@ ALTER DATABASE FAILOVER;
 - 旧主恢复时必须重新 BUILD 成为新备。
 
 ```sql
-SELECT DATABASE_ROLE, DATABASE_CONDITION, OPEN_STATUS
+SELECT DATABASE_ROLE, STATUS, OPEN_STATUS, DATABASE_CONDITION
 FROM SYS.DV_DATABASE;
 
 SELECT * FROM SYS.DV_ARCHIVE_DEST_STATUS;
@@ -449,6 +456,8 @@ SELECT * FROM SYS.DV_HA_SYNC_INFO;
 **3. 旧主重建为新备**
 
 以下以 S0、S1 作为提升后的新主集群、P0、P1 作为重建目标为例；实际节点角色以现场为准。全量 BUILD 会覆盖 P0/P1 的旧数据库数据，执行前确认目标存储归属及旧数据的保留需求。集群模式在新备 node0 做全量 BUILD，`INCREMENT` 和 `REPAIR` 在集群模式下不支持。
+
+P0、P1 保持业务入口隔离并停止数据库实例，按[重新 BUILD 前清理](dual_cluster_operations_guide.md#75-重新-build-前清理)处理原主的旧控制文件、数据文件、redo、旧归档和本地 BUILD 进度文件，再开始以下配置与构建步骤。DSS 卷组及 CMS/GCC 基础设施保留。
 
 **3.1 在 P0、P1 设置新备的复制参数。** 在数据库启动前修改各自数据目录下的 `cfg/ogracd.ini`。P0 是 BUILD 目标，其配置文件为 `{data_root}/local/ograc/tmp/data/cfg/ogracd.ini`。
 `data_root` 取自 `config_params_lun.json`。

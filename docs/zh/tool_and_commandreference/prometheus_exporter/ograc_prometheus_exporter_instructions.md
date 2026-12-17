@@ -1063,7 +1063,7 @@ rm -rf -- "$HOME/.m2/repository/org/opengauss/ograc/ograc-prometheus-exporter"
 
 ## 12. 附录
 ### 12.1 默认查询
-源码中的 `config/exporter/config.json` 共 22 条查询，默认启用 21 条（`DRC_BUF_INFO` 关闭）。`CKPT_STATUS`、`SYS_EVENTS`、`LATCH_STATS`、`WAIT_STATS` 等累计列按 Counter 导出，`DSS_TIME_STATS` 按 Gauge 导出；`SESSION_GLOBAL_STATUS`、`CR_FILE_STATS` 的部分行按 `counter_rows` 导出；`BUFFER_POOL_STATS` 使用 `ID` 区分同名缓冲池。
+源码中的 `config/exporter/config.json` 共 22 条查询，默认启用 21 条（`DRC_BUF_INFO` 关闭）。`CKPT_STATUS`、`SYS_EVENTS`、`LATCH_STATS`、`WAIT_STATS` 等累计列按 Counter 导出，`DSS_TIME_STATS` 按 Gauge 导出读取后清零的统计增量；`SESSION_GLOBAL_STATUS`、`CR_FILE_STATS` 的部分行按 `counter_rows` 导出；`BUFFER_POOL_STATS` 使用 `ID` 区分同名缓冲池。
 
 `DRC_BUF_SUMMARY` 每 300 秒聚合一次 `DV_DRC_BUF_INFO`，单次超时 15 秒，只导出页面总数、最长队列、平均队列和排队页面数；空视图返回零值。逐页明细 `DRC_BUF_INFO` 默认关闭；启用前应在 SQL 中限制采集范围。
 
