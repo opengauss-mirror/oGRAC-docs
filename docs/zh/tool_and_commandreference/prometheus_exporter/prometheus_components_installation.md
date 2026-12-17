@@ -84,7 +84,15 @@ cd /opt/ograc-monitoring/node_exporter
 git clone https://gitcode.com/opengauss/oGRAC-common-tools.git
 ```
 
-以选定的运行账号执行以下命令。`OGRAC_LUN_DISKS` 填写本节点实际路径，以逗号分隔；须替换示例值，优先使用稳定设备别名，避免设备名变化后检查到其他设备。
+先在各数据库节点确认要监控的 LUN，可用以下命令查看设备名称、大小和 WWN：
+
+```bash
+lsblk -p -o NAME,TYPE,SIZE,WWN
+```
+
+根据 LUN 分配信息，从上述输出中选择本节点要监控的设备路径，填入 `OGRAC_LUN_DISKS`，多个路径用英文逗号分隔、不加空格。例如要检查 `/dev/sda`、`/dev/sdb`、`/dev/sdc`、`/dev/sdd`，填写 `OGRAC_LUN_DISKS="/dev/sda,/dev/sdb,/dev/sdc,/dev/sdd"`。手动执行命令和下方 crontab 中的该变量均须替换为实际路径。
+
+以选定的运行账号执行：
 
 ```bash
 cd /opt/ograc-monitoring/node_exporter
@@ -149,11 +157,15 @@ stat /var/lib/node_exporter/textfile_collector/ograc_lun_disks.prom
 
 ## 4. 安装 Pushgateway（仅短期任务需要）
 
-批处理任务需要主动推送指标时安装 Pushgateway。
+仅在短期批处理任务需要主动推送指标时安装 Pushgateway。不安装 Pushgateway 不影响 Prometheus 抓取 oGRAC Exporter 或 node_exporter 的指标，LUN 采集使用 textfile collector。
+
+- **逐节点部署**：数据库节点上的短期任务需要向本机推送指标时，可与 node_exporter 同机部署；Prometheus 抓取各节点的 9091 端口。
+- **集中部署**：可部署在监控服务器，前提是各推送任务能访问该服务，且 Prometheus 能抓取其 9091 端口。第 2 节拓扑采用此方式作为示例。
+
 
 ### 4.1 步骤一：准备软件包
 
-在监控服务器上准备对应架构的软件包，在同一终端依次执行下列步骤：
+在选定的 Pushgateway 主机上准备对应架构的软件包，在同一终端依次执行下列步骤；逐节点部署时，每台主机均需完成：
 
 ```bash
 PUSHGATEWAY_PACKAGE=/path/to/pushgateway-VERSION.linux-ARCH.tar.gz
@@ -266,14 +278,16 @@ scrape_configs:
 
 node_exporter 抓取路径为 `/metrics`。
 
-若第 4 节已安装 Pushgateway，再向同一个 `scrape_configs` 列表追加以下任务：
+若第 4 节采用逐节点部署，编辑`prometheus.yml`，在已有的 `scrape_configs:` 下添加以下抓取任务，与前面的 `ograc`、`node_exporter` 任务同级，并替换为实际 Pushgateway 地址：
 
 ```yaml
   - job_name: pushgateway
     honor_labels: true
     static_configs:
-      - targets: ["192.0.2.20:9091"]
+      - targets: ["192.0.2.10:9091", "192.0.2.11:9091"]
 ```
+
+集中部署时，将上述 `targets` 改为监控服务器地址，例如 `["192.0.2.20:9091"]`。`honor_labels: true` 保留推送指标自带的标签。配置校验并启动或重载 Prometheus 后，查询 `up{job="pushgateway"}`，每个网关应为 `1`；该值仅表示网关可抓取，不代表批处理任务执行成功。
 
 不要将 `scrape_configs` 重复添加为两个 YAML 顶层键。合入已有配置时，只往现有列表追加任务；同名任务应合并。
 
