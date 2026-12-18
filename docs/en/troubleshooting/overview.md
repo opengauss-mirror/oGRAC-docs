@@ -1,4 +1,4 @@
-# Common Fault Recovery Issues
+# Troubleshooting
 
 <!-- md-trans-meta sourceCommit=unknown translatedAt=2026-08-05T07:48:07.227Z pushedAt=2026-08-17T00:46:29.669Z -->
 
