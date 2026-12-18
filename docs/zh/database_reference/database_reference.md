@@ -16,6 +16,30 @@
 **默认值**  
 `8M` （8,388,608 字节）
 
+## **INDEX_DEFER_RECYCLE_TIME**
+
+**参数描述**
+
+索引页面延迟回收的时间，**单位为秒**；`0` 表示不启用延迟回收。
+
+该值在索引页回收判定中作为时间间隔参与比较（`btree_get_recycle_min_scn` 路径把该值赋给 `time.tv_sec`）。
+
+**取值范围**
+
+非负整数，单位秒。视图 `RANGE` 为 `[0, -)`，表示视图未给出上限。
+
+**默认值**
+
+`0`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+延迟回收可减少索引页反复分配与释放带来的争用，代价是空间回收滞后；按业务写压力设置秒数，`0` 为不延迟。
+
 ## **_OPT_CBO_STAT_SAMPLING_LEVEL**
 
 **参数描述**
@@ -114,6 +138,32 @@ ALTER SYSTEM SET DTC_CKPT_NOTIFY_TASK_RATIO = 0.032 SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
 
+## **INT_SYSINDEX_TRANS**
+
+**参数描述**
+
+系统表索引的最大事务数（MAXTRANS）上限。
+
+加载系统表索引时，该值会作为系统索引 `maxtrans` 的上限（`pkg/src/kernel/catalog/knl_ctlg.c` 中取 `maxtrans` 与 `init_sysindex_trans` 的较小值），范围 `[2,128]`，重启生效。
+
+**取值范围**
+
+整数，`[2, 128]`。
+
+**默认值**
+
+`2`。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+保持默认 2；需要放宽系统索引并发事务上限时再调大，并安排重启窗口。说明：越界报错中的参数名写作 `INI_SYSINDEX_TRANS`——设置 129 会报 `OG-00211, The value of parameter "INI_SYSINDEX_TRANS" should be in [2, 128]`。
+
 ## **OGRAC_TASK_NUM**
 
 **参数说明**：设置 oGRAC 的 MES 任务线程总数。该值是 MES 任务线程分配比例的基数：检查点通知消息组分配到的线程数为 `OGRAC_TASK_NUM × DTC_CKPT_NOTIFY_TASK_RATIO`（向下取整，见 `DTC_CKPT_NOTIFY_TASK_RATIO` 小节）。
@@ -181,6 +231,104 @@ ALTER SYSTEM SET PAGE_CLEAN_MODE = ALL SCOPE=MEMORY;
 **结论**：该参数在 7.0.0-LTS 安装包中不存在，本节不提供参数定义；待升级到包含提交 `34f2b0f` 的版本后，在对应版本文档中补充定义。
 
 **版本说明**：该参数已在 oGRAC master 源码中引入——`srv_param.c:1228` 注册为 `BOOLEAN` 类型、默认 `FALSE`、重启生效，由 2026-06-21 提交 `34f2b0f feat(gbp): integrate kernel GBP paths` 带入。7.0.0-LTS 安装包版本早于该提交，经实机核查（`SHOW PARAMETER` 无返回、`DV_PARAMETERS` 视图 442 个参数中无该项、引擎二进制 grep 计数为 0），本安装包不含该参数。
+
+## **ENABLE_HASH_JOIN**
+
+**参数描述**
+
+控制优化器是否**倾向于**选择哈希连接（Hash Join）。
+
+关闭时并不是禁止该连接方式：CBO 在代价估算中给 Hash Join 路径增加固定惩罚代价 `CBO_DEFAULT_DISABLE_COST`（`1.0e10`，见 `pkg/src/ogsql/plan/ogsql_cbo_cost.c`），使其优先级下降；当其它连接路径代价更高或不可用时，仍可能选中 Hash Join。
+
+**取值范围**
+
+布尔值，`FALSE,TRUE`。
+
+说明：本实例视图 `DEFAULT_VALUE` 为 `FALSE`；开源 v7.0.0 源码 `pkg/src/server/params/srv_param.c` 中该参数的内核缺省值为 `TRUE`，两者不一致，本文数值以实例视图为准。
+
+**默认值**
+
+`FALSE`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+关闭只降低选择倾向，不是强制禁用。依赖 Hash Join 的分析型负载应保持开启；关闭后请用执行计划确认目标 SQL 是否仍出现 Hash Join。开启后哈希表按需占用内存，大表连接场景需同时关注内存水位。
+
+## **ENABLE_MERGE_JOIN**
+
+**参数描述**
+
+是否允许优化器选择排序合并连接（Merge Join）。
+
+关闭后**不会生成** Merge Join 路径：`og_check_can_merge_join`（`pkg/src/ogsql/plan/plan_join_merge.c`）在开关关闭时直接返回 `false`，该连接方式不进入枚举；这与 `ENABLE_HASH_JOIN`/`ENABLE_NESTLOOP_JOIN` 的“加惩罚代价”处理不同。
+
+**取值范围**
+
+布尔值，`FALSE,TRUE`。
+
+**默认值**
+
+`TRUE`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+《oGRAC 性能调优指南》的极限性能测试脚本会将该参数设为 `FALSE`，用于减少排序开销；生产环境一般保持开启。关闭后执行计划中不会再出现 Merge Join。
+
+## **ENABLE_NESTLOOP_JOIN**
+
+**参数描述**
+
+控制优化器是否**倾向于**选择嵌套循环连接（NestLoop Join）。
+
+关闭时在代价估算中增加固定惩罚代价 `CBO_DEFAULT_DISABLE_COST`（`1.0e10`），降低该连接方式被选中的概率；不保证最终计划绝不包含 NestLoop。
+
+**取值范围**
+
+布尔值，`FALSE,TRUE`。
+
+**默认值**
+
+`TRUE`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+保持默认开启；确需排查计划问题时才临时关闭，并用执行计划确认效果。
+
+## **ENABLE_OGRAC_STATS**
+
+**参数描述**
+
+是否开启 oGRAC 的性能统计采集（IO 统计与 CPU 频率等）。
+
+开启时会重置 IO 统计并读取 CPU 频率，运行日志会打印 `[IO RECORD] Performance Statistic recording is OPEN. It will SEVERELY degrade performance.`——该采集对性能影响明显，不适合长期开启。
+
+**取值范围**
+
+字符串，`OFF,ON`。
+
+**默认值**
+
+`OFF`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+仅在需要采集性能统计时临时开启，采集完成后立即关闭；不要在生产环境长期开启。
 
 ## **CHECKPOINT_PAGES**
 
@@ -327,6 +475,30 @@ OG-00209, The value of parameter "MAX_WORKER_THREADS" is too small, at least 200
 ```
 
 即该版本存在动态下限（实测不低于当时的 `OPTIMIZED_WORKER_THREADS` 值），该动态下限的来源在 master 源码中未见对应实现（master 仅做静态范围校验），**来源待确认**。另设置 `10001` 报 `OG-00202, The parameter value "MAX_WORKER_THREADS" was invalid`，与取值范围上限 `10000` 一致。
+
+## **PARALLEL_MAX_THREADS**
+
+**参数描述**
+
+SQL 并行执行框架可用的最大线程数。该值同时参与会话数核算：普通用户可用会话数 = `SESSIONS − 32 − PARALLEL_MAX_THREADS − SUPER_USER_RESERVED_SESSIONS`（见 `SESSIONS` 小节）。
+
+**取值范围**
+
+整数，`[0,4096]`。
+
+**默认值**
+
+`16`。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
+
+重启生效：`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。
+
+**配置建议**
+
+并行查询较多的分析型负载可适当调大，但每个并行线程都占用会话与内存资源，需与 `SESSIONS` 一并评估。重启生效，调整需安排在维护窗口。
 
 ## **WORKER_THREADS**
 
@@ -649,6 +821,52 @@ OG-00601, [1:24]Sql syntax error: OFF or ON expected
 **生效方式**：立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
 
 **配置建议**：仅在需要让优化器更倾向走索引时调整；取值是成本模型的假设，不代表真实缓存大小。
+
+## **CBO_PATH_CACHING**
+
+**参数描述**
+
+优化器执行路径缓存（path cache）的条目上限，用于缓存 SQL 的执行路径，减少重复的路径枚举与代价计算。
+
+**取值范围**
+
+整数，`[1,16]`（对应内核常量 `CBO_MIN_PATH_CACHING` / `CBO_MAX_PATH_CACHING`）。
+
+说明：当前版本的越界报错把上限写成了下限——设置 17 会报 `OG-00210, The value of parameter "CBO_PATH_CACHING" is too large, at most 1`；实际 2~16 均可正常设置。
+
+**默认值**
+
+`3`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+默认值 3 可满足多数负载；同一实例上大量结构相似的 SQL 反复硬解析时，可适当调大以减少重复优化开销。上限为 16，调大后优化器内存占用增加，不宜当作通用性能开关。
+
+## **CREATE_INDEX_PARALLELISM**
+
+**参数描述**
+
+创建索引时的并行度。0 表示不启用并行建索引；非 0 时按该值并行扫描、排序并构建索引。
+
+**取值范围**
+
+整数，`[0, 10]`。
+
+**默认值**
+
+`0`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+大表建索引可临时设为 2~4 缩短构建时间；小表或 I/O 已饱和时保持 0，避免并行放大 I/O 压力。立即生效，只影响之后发起的建索引语句，不改写已有索引。
 
 ## **CBO_INDEX_COST_ADJ**
 
@@ -3457,6 +3675,30 @@ RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所�
 - 一般保持默认值。
 - 会话并发量较高、游标池频繁触发扩展时，可适当调大该值，但不应超过上限 `1000`。
 - 该参数与 `_SQL_CURSORS_EACH_SESSION`、`SESSIONS` 共同决定共享内存中游标池的占用，调整时应一并评估内存开销。
+
+## **OG_GDV_SQL_SESS_TMOUT**
+
+**参数描述**
+
+全局数据视图（GDV）相关 SQL 的会话级超时时间，**单位为秒**。
+
+超时判断用该值乘 `MICROSECS_PER_SECOND` 换算；`0` 表示空闲会话在下一次检查时即满足超时条件。
+
+**取值范围**
+
+整数。视图 `RANGE` 为 `[0,1000]`；在线 `ALTER SYSTEM SET` 只做整数转换（`sql_notify_als_gdv_sess_tmout`），**不按该上界校验**——设置 1001 会成功。超范围取值请自行避免。
+
+**默认值**
+
+`10`。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
+
+**配置建议**
+
+按 GDV 查询的空闲会话回收需求设置秒数；`0` 会让空闲会话在下一次检查即被判超时，除测试场景外不要设为 0。
 
 ## **_RESTORE_CHECK_VERSION**
 
