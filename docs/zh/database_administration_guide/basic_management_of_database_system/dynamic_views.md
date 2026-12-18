@@ -31,7 +31,7 @@ DSS设备信息视图。支持数据库中的DSS设备操作统计信息收集�
 | 20  | LATCH_CONTEXT_WAIT_COUNT     | BINARY_BIGINT | 闩锁上下文等待次数        |
 | 21  | LATCH_CONTEXT_WAIT_TIME      | BIGINT        | 闩锁上下文等待时间        |
 
-## DV_SQL_EXECUTION
+## DV_SQL_EXECUTION_PLAN
 
 数据库SQL语句历史执行计划视图。可查询数据库中历史执行的每条sql执行计划及其状态信息，用于 SQL 性能分析和优化，可通过历史数据对比不同执行计划的性能差异。
 
