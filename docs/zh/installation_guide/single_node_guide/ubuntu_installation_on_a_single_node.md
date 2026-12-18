@@ -57,17 +57,19 @@ oGRAC 在 Ubuntu 24.04 上编译和运行需要以下系统依赖：
 ```bash
 sudo apt update
 sudo apt install -y build-essential gcc g++ make cmake \
-    libssl-dev libncurses-dev libreadline-dev zlib1g-dev \
+    autoconf automake libtool m4 \
+    libssl-dev openssl libncurses-dev libreadline-dev zlib1g-dev \
     libaio-dev flex bison patch perl \
+    libnuma-dev unixodbc unixodbc-dev \
     python3 python3-dev libxml2-dev libxslt1-dev \
     libldap2-dev libpam0g-dev libicu-dev libkrb5-dev \
     libcurl4-openssl-dev tcl-dev libperl-dev uuid-dev \
     liblz4-dev libzstd-dev protobuf-compiler libprotobuf-dev \
-    git wget tar bzip2 net-tools \
+    git wget tar bzip2 unzip xz-utils net-tools \
     vim pkg-config
 ```
 
-其中 lz4 版本要求不低于 1.8.3。完成基础系统依赖安装后，再通过 `local_install.sh prepare` 准备其余编译环境依赖。
+其中 lz4 版本要求不低于 1.8.3。
 
 创建源码工作目录并获取代码：
 
@@ -218,7 +220,8 @@ rpm -qip ../output/rpm/RPMS/x86_64/ograc_all_in_one-1.0.0-00.release.x86_64.rpm
 
 ```bash
 apt-get update
-apt-get install -y bash python3 rpm openssl libaio1t64
+apt-get install -y bash python3 rpm openssl \
+    libaio1t64 libnuma1 liblz4-1
 ```
 
 安装过程会调用 `openssl`，数据库启动时会加载 `libaio.so.1`。如果目标机只提供 Ubuntu 24.04 的 `libaio.so.1t64`，需以 root 用户创建兼容软链：

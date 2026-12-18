@@ -109,15 +109,19 @@ sudo apt update
 sudo apt install -y build-essential gcc g++ make cmake \
     libssl-dev libncurses-dev libreadline-dev zlib1g-dev \
     libaio-dev flex bison patch perl \
+    autoconf automake libtool m4 \
+    numactl libnuma-dev unixodbc unixodbc-dev \
     python3 python3-dev libxml2-dev libxslt1-dev \
     libldap2-dev libpam0g-dev libicu-dev libkrb5-dev \
     libcurl4-openssl-dev tcl-dev libperl-dev uuid-dev \
     liblz4-dev libzstd-dev protobuf-compiler libprotobuf-dev \
-    git wget tar bzip2 net-tools \
+    git wget tar bzip2 unzip xz-utils file net-tools \
     vim pkg-config
 ```
 
-其中 lz4 版本要求不低于 1.8.3。完成基础系统依赖安装后，再通过 `local_install.sh prepare` 准备其余编译环境依赖。
+其中 lz4 版本要求不低于 1.8.3。`autoconf`、`automake` 和 `libtool` 是 PCRE2、protobuf-c 源码构建过程中执行 `autoreconf` 的必需依赖，分别提供 `autoconf`/`autoreconf`、`aclocal` 和 `libtoolize`。CMake 要求 Bison 版本不低于 3.6.4，可使用 `bison --version` 检查。如果系统版本不足，在源码根目录执行 `sudo bash build/prepare_bison.sh`。
+
+构建 DSS 符号包时还需要 `file` 识别 ELF 可执行文件和动态库；缺少它可能导致符号包内容不完整。可在编译机上执行 `command -v file` 和 `file /bin/bash` 验证。目标节点仅运行安装包时无需单独安装 `file`。
 
 在 `/home/` 下创建编译目录，获取源码并准备依赖：
 
@@ -199,11 +203,14 @@ openGauss-oGRAC-*-linux-debug-x86_64.tgz
 
 以下步骤在两个节点上分别执行。
 
+目标节点的依赖安装、共享盘配置以及 `pre_install`、`install`、`start`、`stop`、`uninstall` 操作均使用 root 用户执行。
+
 ### 3.1 安装运行依赖
 
 ```bash
 apt-get update
-apt-get install -y wget git python3 python3-dev iputils-ping iproute2 patchelf lz4 liblz4-dev openssl libaio1t64
+apt-get install -y wget git python3 python3-dev iputils-ping iproute2 \
+    patchelf lz4 liblz4-dev openssl libaio1t64 libnuma1
 ```
 
 安装过程需要使用 `openssl`，数据库启动时会加载 `libaio.so.1`。如果节点只提供 Ubuntu 24.04 的 `libaio.so.1t64`，需以 root 用户创建兼容软链：
@@ -311,7 +318,7 @@ vi config_params_lun.json
 5. `redo_num × redo_size × 2` 小于 Redo 盘可用容量。
 6. 端口未被其他服务占用；同机部署其他实例时，`_SHM_KEY` 不得冲突。
 7. Node VIP / SCAN 为可选项，默认示例不含相关字段；如需启用见 [VIP / SCAN 搭建指南](../../characteristic_description/vip_scan_description/vip_scan_setup_guide.md)。
-7. 小规格环境可设置 `auto_tune` 为 `"1"`，由安装流程进行自适应参数配置。
+8. 小规格环境可设置 `auto_tune` 为 `"1"`，由安装流程进行自适应参数配置。
 
 如需指定数据库兼容性，可在两个节点的 `action/ograc/install_config.json` 中配置相同的 `DBCOMPATIBILITY`：
 
@@ -387,7 +394,7 @@ DROP TABLE ubuntu_cluster_check;
 
 ## 7. 停止与卸载
 
-卸载会停止集群并清理安装目录、数据目录和共享存储中的数据库数据。
+卸载前必须先停止集群。卸载会清理安装和共享存储中的数据库数据。
 
 如需重新部署，先在两个节点分别停止服务：
 
