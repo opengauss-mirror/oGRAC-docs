@@ -14,15 +14,11 @@ Modifies the attributes of an existing tablespace.
 
     - Adding a data file
 
-    - Deleting a data file
-
     - Modifying the `AUTOEXTEND` attribute of a file
 
     - Renaming a tablespace
 
-- The following operation can only be performed when the database is in the `OPEN RESTRICTED` state:
-
-    - Modifying the name of a data file
+- The current version of `ALTER TABLESPACE` does not support `DROP DATAFILE`, `RENAME DATAFILE`, or `OFFLINE DATAFILE` for individual data files.
 
 - The `AUTOOFFLINE` attribute can only be set for user tablespaces.
 
@@ -31,14 +27,14 @@ Modifies the attributes of an existing tablespace.
 Rename a tablespace.
 
 ```sql
- ALTER TABLESPACE 'tablespace_name'
-    RENAME TO 'new_tablespace_name'
+ ALTER TABLESPACE tablespace_name
+    RENAME TO new_tablespace_name
 ```
 
 Shrink or punch the tablespace size.
 
 ```
- ALTER TABLESPACE 'tablespace_name'
+ ALTER TABLESPACE tablespace_name
     { SHRINK SPACE KEEP integer [ K | M | G | T ]
     | PUNCH { SIZE integer [ K | M | G ] } }
 ```
@@ -46,7 +42,7 @@ Shrink or punch the tablespace size.
 Modify the `AUTOOFFLINE` or `AUTOEXTEND` attribute of a tablespace.
 
 ```
- ALTER TABLESPACE 'tablespace_name'
+ ALTER TABLESPACE tablespace_name
     { AUTOOFFLINE { ON | OFF }
      | AUTOEXTEND 
           { OFF 
@@ -55,26 +51,15 @@ Modify the `AUTOOFFLINE` or `AUTOEXTEND` attribute of a tablespace.
     }
 ```
 
-Add a data file to a tablespace or delete a data file from a tablespace.
+Add data files to a tablespace.
 
 ```
- ALTER TABLESPACE 'tablespace_name'
-   { ADD DATAFILE 
-      { 'file_name' SIZE integer [ K | M | G ] [COMPRESS] 
-        [AUTOEXTEND 
-          { OFF 
-          | ON [ NEXT integer [ K | M | G ] ] [ MAXSIZE { integer [ K | M | G ] | UNLIMITED }] 
-          } 
-        ] [ segments integer ]
-      }
-     | DROP DATAFILE 'file_name' }
-```
+ALTER TABLESPACE tablespace_name
+    ADD DATAFILE datafile_clause [, ...] [SEGMENTS integer]
 
-Rename a data file in a tablespace.
-
-```
- ALTER TABLESPACE 'tablespace_name'
-   RENAME DATAFILE 'old_file_name' TO 'new_file_name'
+datafile_clause ::= 'file_name' SIZE integer [ K | M | G ] [COMPRESS]
+    [AUTOEXTEND { OFF | ON [NEXT integer [ K | M | G ]]
+                          [MAXSIZE { integer [ K | M | G ] | UNLIMITED }] }]
 ```
 
 ## Parameter Description
@@ -94,9 +79,13 @@ Rename a data file in a tablespace.
 
     Value range: a string that conforms to the identifier naming convention.
 
-- `RENAME TO 'new_tablespace_name'`: Renames a tablespace.
+- `RENAME TO new_tablespace_name`: Renames a tablespace.
 
 - `SHRINK SPACE KEEP integer [ K | M | G | T ]`: Shrinks the tablespace size.
+
+    - The instance parameter `ENABLE_HWN_CHANGE` must be `TRUE` at runtime. It defaults to `FALSE`. Changes take effect after an instance restart.
+
+    - The `KEEP` size must be at least the sum of the minimum sizes of all data files in the tablespace.
 
     - In the `RESTRICTED` mode with no residual transactions, this command can be used to rebuild the UNDO tablespace.
 
@@ -140,7 +129,7 @@ Rename a data file in a tablespace.
 
 - `ADD DATAFILE { 'file_name' SIZE integer [ K | M | G ] [COMPRESS] [AUTOEXTEND ...] [ segments integer ] }`: Adds a data file to the tablespace.
 
-    - `file_name` indicates the data file name. If a relative path is specified, the file is stored in the `data` directory under the data directory by default.
+    - `file_name` indicates the data file name. If a relative path is specified, the file is stored in the `data` directory under the data directory by default. In non-DBStor mode, the data file path cannot start with `-` or `*`.
 
     - `COMPRESS` specifies the new data file as a compressed file. A compressed file is used to store tables with compression attributes. When the table compression feature is used, a compressed file needs to be created in the corresponding tablespace.
 
@@ -150,32 +139,17 @@ Rename a data file in a tablespace.
 
     - The mechanism of UNDO SEGMENTS extension is incompatible with that of UNDO SPACE switching. Therefore, if UNDO SEGMENTS extension is performed before UNDO SPACE switching, an error is reported.
 
-- `RENAME DATAFILE 'old_file_name' TO 'new_file_name'`: Renames a data file in the tablespace.
-
 ## Examples
 
 - **Add data files to the tablespace `tbs_student`.**
 
 ```
--- Create the tablespace tbs_student.
- CREATE TABLESPACE tbs_student DATAFILE '-dfile_tbs_01' SIZE 32M AUTOEXTEND ON NEXT 10M;
+-- Create the tablespace tbs_student on a single node using a local file system.
+ CREATE TABLESPACE tbs_student DATAFILE 'dfile_tbs_01.dbf' SIZE 32M AUTOEXTEND ON NEXT 10M;
 
--- Add the data files my_datafile (size: 32M), manager_dfile (size: 32M), and section_dfile (size: 32M) to the tablespace tbs_student.
- ALTER TABLESPACE tbs_student ADD DATAFILE '-my_datafile' SIZE 32M, 'manager_dfile' SIZE 32M, 'section_dfile' SIZE 32M;
+-- Add the data files my_datafile.dbf (size: 32M), manager_dfile.dbf (size: 32M), and section_dfile.dbf (size: 32M) to the tablespace tbs_student.
+ ALTER TABLESPACE tbs_student ADD DATAFILE 'my_datafile.dbf' SIZE 32M, 'manager_dfile.dbf' SIZE 32M, 'section_dfile.dbf' SIZE 32M;
 
-```
-
-- **Delete the data file `manager_dfile` from the tablespace `tbs_student`.**
-
-```
-ALTER TABLESPACE tbs_student DROP DATAFILE 'manager_dfile';
-```
-
-- **Rename the data file `my_datafile` in the tablespace `tbs_student` to `new_my_datafile` in the `OPEN RESTRICTED` state.**
-
-```
--- Rename the data file my_datafile in the tablespace tbs_student to new_my_datafile in the OPEN RESTRICTED state.
-ALTER TABLESPACE tbs_student RENAME DATAFILE 'my_datafile' TO 'new_my_datafile';
 ```
 
 - **Enable automatic extension for the tablespace `tbs_student` so that the tablespace can be automatically expanded when it is full. You can manually specify the extension size.**

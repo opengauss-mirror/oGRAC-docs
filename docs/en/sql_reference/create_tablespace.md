@@ -23,9 +23,8 @@ Creates a tablespace.
 ```sql
 CREATE [UNDO] TABLESPACE name
     DATAFILE {datafile_clause [, ...]} 
-    [NOLOGGING]
     [autooffline_clause]
-    [EXTENT AUTOALLOCATE]
+    [NOLOGGING | EXTENT AUTOALLOCATE]
 ```
 
 **datafile_clause:**
@@ -66,11 +65,11 @@ CREATE [UNDO] TABLESPACE name
 
 - **UNDO**: Creates an UNDO tablespace.
 
-- **file_name**: Path to the tablespace data file. An absolute path or a relative path can be specified. A relative path is saved in the data directory. The owner and group of the directory or parent directory where the data file resides must be the same as the database installation user, with permissions set to 700.
+- **file_name**: Path to the tablespace data file. An absolute path or a relative path can be specified. A relative path is saved in the data directory. The owner and group of the directory or parent directory where the data file resides must be the same as the database installation user, with permissions set to 700. In non-DBStor mode, the data file path cannot start with `-` or `*`.
 
-- **NOLOGGING**: The tablespace is of the NOLOGGING type.
+- **NOLOGGING**: The tablespace is of the NOLOGGING type. This option cannot be combined with `EXTENT AUTOALLOCATE`.
 
-- **EXTENT AUTOALLOCATE**: Enables automatic extent size allocation for the tablespace.
+- **EXTENT AUTOALLOCATE**: Enables automatic extent size allocation for the tablespace. This option is unavailable for `NOLOGGING` tablespaces.
 
 - **COMPRESS**: Table compression feature. Not applicable in cluster mode.
 
@@ -132,13 +131,10 @@ CREATE TABLESPACE tbs_autooffline
 
 -- 9. Create a tablespace combining multiple features.
 CREATE TABLESPACE tbs_complex
-    DATAFILE 
-        '/home/ogracdba/data/tbs_complex1.dbf' SIZE 300M COMPRESS,
-        '/home/ogracdba/data/tbs_complex2.dbf' SIZE 300M
-    NOLOGGING
+    DATAFILE 'tbs_complex1.dbf' SIZE 8M AUTOEXTEND ON NEXT 4M MAXSIZE 32M,
+             'tbs_complex2.dbf' SIZE 8M
     AUTOOFFLINE ON
-    EXTENT AUTOALLOCATE
-    AUTOEXTEND ON NEXT 100M MAXSIZE 2G;
+    EXTENT AUTOALLOCATE;
 
 -- 10. Create a tablespace using a relative path (relative to the database data directory).
 CREATE TABLESPACE tbs_relative

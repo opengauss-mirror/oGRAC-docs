@@ -18,9 +18,8 @@
 ```sql
 CREATE [UNDO] TABLESPACE name
     DATAFILE {datafile_clause [, ...]} 
-    [NOLOGGING]
     [autooffline_clause]
-    [EXTENT AUTOALLOCATE]
+    [NOLOGGING | EXTENT AUTOALLOCATE]
 ```
 
 **datafile_clause:**
@@ -58,9 +57,9 @@ CREATE [UNDO] TABLESPACE name
 ## 参数说明
 
 - **UNDO**: 创建UNDO表空间
-- **file_name**: 表空间数据文件路径，可以指定绝对路径，也可以指定为相对路径，相对路径保存在数据目录。数据文件所在目录/父目录的属主和属组与数据库安装用户一致，权限700
-- **NOLOGGING**: 表空间为NOLOGGING类型
-- **EXTENT AUTOALLOCATE**: 表空间extent size自动扩展
+- **file_name**: 表空间数据文件路径，可以指定绝对路径，也可以指定为相对路径，相对路径保存在数据目录。数据文件所在目录/父目录的属主和属组与数据库安装用户一致，权限700。非 DBStor 模式下，数据文件路径不能以 `-` 或 `*` 开头。
+- **NOLOGGING**: 表空间为NOLOGGING类型，不能同时指定 `EXTENT AUTOALLOCATE`。
+- **EXTENT AUTOALLOCATE**: 自动分配表空间的 extent 大小，不能用于 `NOLOGGING` 表空间。
 - **COMPRESS**: 表压缩特性，集群模式不适用
 - **AUTOEXTEND OFF**: 关闭表空间大小自动扩展。默认关闭
 - **AUTOEXTEND ON**: 开启自动扩展
@@ -115,13 +114,10 @@ CREATE TABLESPACE tbs_autooffline
 
 -- 9. 组合多种特性的表空间
 CREATE TABLESPACE tbs_complex
-    DATAFILE 
-        '/home/ogracdba/data/tbs_complex1.dbf' SIZE 300M COMPRESS,
-        '/home/ogracdba/data/tbs_complex2.dbf' SIZE 300M
-    NOLOGGING
+    DATAFILE 'tbs_complex1.dbf' SIZE 8M AUTOEXTEND ON NEXT 4M MAXSIZE 32M,
+             'tbs_complex2.dbf' SIZE 8M
     AUTOOFFLINE ON
-    EXTENT AUTOALLOCATE
-    AUTOEXTEND ON NEXT 100M MAXSIZE 2G;
+    EXTENT AUTOALLOCATE;
 
 -- 10. 使用相对路径的表空间（相对于数据库数据目录）
 CREATE TABLESPACE tbs_relative
