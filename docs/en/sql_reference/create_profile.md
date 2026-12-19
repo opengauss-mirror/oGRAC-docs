@@ -43,11 +43,11 @@ CREATE PROFILE profile_name [REPLACE] LIMIT
 | Name | Type | Default Value | Unit | Description |
 | ------ | ---- | ------ | ---- | ---- |
 | FAILED_LOGIN_ATTEMPTS | Integer | 10 | Count | Specifies the maximum number of failed login attempts for a user. The account will be locked after this number is exceeded. |
-| PASSWORD_LIFE_TIME | Integer | 15552000 | Seconds | Specifies the validity period of a password. The password will expire after this period, and the user must change the password to log in. |
-| PASSWORD_REUSE_TIME | Integer | UNLIMITED | Seconds | Specifies the number of days that must elapse before a password can be reused. If this parameter is set to an integer, `PASSWORD_REUSE_MAX` must be set to `UNLIMITED`. |
+| PASSWORD_LIFE_TIME | Numeric (fractional days supported) | 180 | Days | Specifies the validity period of a password. The password will expire after this period, and the user must change the password to log in. |
+| PASSWORD_REUSE_TIME | Numeric (fractional days supported) | UNLIMITED | Days | Specifies the number of days that must elapse before a password can be reused. If this parameter is set to an integer, `PASSWORD_REUSE_MAX` must be set to `UNLIMITED`. |
 | PASSWORD_REUSE_MAX | Integer | UNLIMITED | Count | Specifies the number of password changes required before a password can be reused. If this parameter is set to an integer, `PASSWORD_REUSE_TIME` must be set to `UNLIMITED`. |
-| PASSWORD_LOCK_TIME | Integer | 86400 | Seconds | Specifies the duration for which an account is locked. |
-| PASSWORD_GRACE_TIME | Integer | 604800 | Seconds | Specifies the grace period after a password expires. During this period, a warning is displayed upon login, but the user can still log in. |
+| PASSWORD_LOCK_TIME | Numeric (fractional days supported) | 1 | Days | Specifies the duration for which an account is locked. |
+| PASSWORD_GRACE_TIME | Numeric (fractional days supported) | 7 | Days | Specifies the grace period after a password expires. During this period, a warning is displayed upon login, but the user can still log in. |
 | SESSIONS_PER_USER | Integer | UNLIMITED | Count | Specifies the maximum number of concurrent sessions allowed per user. |
 | PASSWORD_MIN_LEN | Integer | 8 | Characters | Specifies the minimum length of a password. |
 
