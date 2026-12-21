@@ -2860,6 +2860,276 @@ OG-00202, The parameter value "LOG_FILE_NAME_CONVERT" was invalid
 
 **配置建议**：备机并行回放能力与 CPU 核数相关，通常不超过可用核数；安装值 64 与内核默认值 1 相差较大，调整前应评估 CPU 余量。
 
+## **MAX_LINK_TABLES**
+
+**参数描述**
+
+指定每个会话为数据库链接（DBLink）的远程表字典项预留的槽位数。创建会话时，数据库按该值为字典项分配指针数组。该参数不控制数据库链接的数量。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`，取值为 `[0,1024]` 范围内的整数。`0` 表示不预留槽位。
+
+**默认值**
+
+`32`。
+
+**生效方式**
+
+重启生效。需要持久调整时，使用 `SCOPE=PFILE` 保存配置，在维护窗口重启实例并核对运行值。
+
+**配置建议与示例**
+
+建议保留默认值。调大该值会增加每个新建会话所需的内存，应结合并发会话数和 `SESSIONS` 评估总开销。oGRAC 7.0.0 的查询校验会拒绝形如 `表名@链接名` 的远程表引用，调大此参数不能启用该查询方式。
+
+以下示例仅展示 oGRAC 7.0.0-LTS 单节点文件系统实例的设置与读回结果。该实例接受了 `SCOPE=MEMORY` 试设，`VALUE` 从 `32` 变为 `33`，`RUNTIME_VALUE` 仍为 `32`。先查询并记录修改前的值。若原 `VALUE` 不为 `32`，请将恢复语句中的 `32` 替换为记录的原 `VALUE`。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABLES';
+ALTER SYSTEM SET MAX_LINK_TABLES = 33 SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABLES';
+-- 恢复本例修改前的值并核对
+ALTER SYSTEM SET MAX_LINK_TABLES = 32 SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABLES';
+```
+
+## **MAX_PBL_FILE_SIZE**
+
+**参数描述**
+
+限制数据库加载弱口令配置文件 `cfg/pbl.conf` 时允许的最大文件大小。加载时，数据库按该上限申请临时读取缓冲区。文件大小超过上限时，加载失败。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`，取值范围为 `[10M,100M]`，其中 `1M` 为 1048576 字节。
+
+**默认值**
+
+`10M`。
+
+**生效方式**
+
+立即生效。修改上限不会自动重新加载文件。下次加载 `pbl.conf` 时，数据库按新的上限检查文件大小。在线加载方式见 [ALTER SYSTEM](../sql_reference/alter_system.md) 中的 `RELOAD PBL CONFIG`。
+
+**配置建议**
+
+若默认值可以容纳现有文件，建议保留默认值。调小前先核对文件大小，避免下次加载失败。调大时应预留加载文件所需的临时内存。
+
+## **MAX_REMOTE_PARAMS**
+
+**参数描述**
+
+该参数在实例级保存远程参数数量的配置值。oGRAC 7.0.0 的常规 SQL 绑定参数数量检查使用固定上限 `32768`，调整本参数不会改变该检查的上限。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`，取值为 `[0,32768]` 范围内的整数。
+
+**默认值**
+
+`300`。
+
+**生效方式**
+
+立即生效。在线修改时更新实例内存中的配置值，可通过 `DV_PARAMETERS` 查询修改后的 `VALUE` 和 `RUNTIME_VALUE`。
+
+**配置建议**
+
+建议保留默认值。若要判断远程 SQL 能否接受特定数量的参数，需在目标部署中验证相应语句。仅凭本参数的读回值无法确定远程 SQL 的实际限制。
+
+## **MAX_TEMP_TABLES**
+
+**参数描述**
+
+设置每个会话的临时表缓存条目上限。会话打开临时表时，如果需要新增缓存条目但没有可用槽位，数据库会报错。创建本地临时表时，会话可用的本地临时表字典槽位数也受该参数限制。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`，取值为 `[64,8192]` 范围内的整数。
+
+**默认值**
+
+`256`。
+
+**生效方式**
+
+重启生效。数据库在创建会话时按生效值为临时表缓存、字典项指针和临时段管理结构分配内存。
+
+**配置建议**
+
+根据单个会话需要同时使用的临时表数量确定取值。调大该参数会增加每个会话的内存开销，应结合并发会话数和 `SESSIONS` 评估内存需求。
+
+创建[本地临时表](../sql_reference/create_table.md)还需启用 `LOCAL_TEMPORARY_TABLE_ENABLED`，表名须以 `#` 开头。仅调大 `MAX_TEMP_TABLES` 无法开启本地临时表功能。
+
+## **MERGE_SORT_BATCH_SIZE**
+
+**参数描述**
+
+指定归并连接（Merge Join）对输入数据进行排序时每批最多读取的行数。生成归并连接计划时，若当前查询块含有聚合项或排序项，优化器将批次上限设为 `4294967295`，忽略本参数的配置值。
+
+**类型与取值范围**
+
+`OG_TYPE_UINT32`，取值为 `[100000,4294967295]` 范围内的整数，单位为行。
+
+**默认值**
+
+`100000`。
+
+**生效方式**
+
+立即生效。新生成的归并连接计划按上述条件读取该参数。已生成的计划使用生成时记录的批次大小。
+
+**配置建议与示例**
+
+调整前先检查 `ENABLE_MERGE_JOIN` 和目标 SQL 的执行计划，确认查询使用归并连接且满足批次限制的适用条件。调整时可比较相同负载下的执行时间和临时空间占用。
+
+以下示例仅验证内存设置和读回。先记录原值，若原 `VALUE` 不为 `100000`，请将恢复语句中的 `100000` 替换为实际原值。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MERGE_SORT_BATCH_SIZE';
+ALTER SYSTEM SET MERGE_SORT_BATCH_SIZE = 100001 SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MERGE_SORT_BATCH_SIZE';
+-- 恢复本例修改前的值并核对
+ALTER SYSTEM SET MERGE_SORT_BATCH_SIZE = 100000 SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MERGE_SORT_BATCH_SIZE';
+```
+
+## **NODE_LOCK_STATUS**
+
+**参数描述**
+
+用于在 `DV_PARAMETERS` 中查看实例配置的节点锁状态标记。要核对 CMS 是否就绪和数据库资源是否在线，请分别使用 `cms stat -server` 和 `cms stat -res db`，详见[集群状态查询](../database_administration_guide/basic_management_of_database_system/cluster_status_query.md)。
+
+**类型与取值范围**
+
+`OG_TYPE_VARCHAR`，可选标记为 `NOLOCK`（无锁）、`SHARE`（共享）和 `EXCLUSIVE`（排他）。
+
+**默认值**
+
+`NOLOCK`。
+
+**生效方式**
+
+`DV_PARAMETERS` 中的 `EFFECTIVE` 为 `immediately`，`MODIFIABLE` 为 `FALSE`。该参数为只读项，正式版不支持通过 `ALTER SYSTEM SET` 修改。
+
+**配置建议**
+
+保留默认配置。不要通过修改此参数请求共享锁或排他锁，也不要根据该标记推断会话持有的表锁或行锁。
+
+## **PAGE_CHECKSUM**
+
+**参数描述**
+
+设置数据页的校验级别，用于发现页内容与校验值不一致的情况。别名为 `DB_BLOCK_CHECKSUM`。
+
+**类型与取值范围**
+
+`OG_TYPE_VARCHAR`，可选以下三个级别。
+
+- `OFF`：关闭页校验。检查点写页时将页校验值标记为无效。
+- `TYPICAL`：在数据页读入内存和写入磁盘时进行校验处理。
+- `FULL`：在 `TYPICAL` 的基础上，还会在修改内存中符合校验条件的页之前进行校验。
+
+**默认值**
+
+内核默认值为 `TYPICAL`。单节点安装模板也可显式写入 `TYPICAL`，此时即使参数值与默认值相同，`ISDEFAULT` 也会显示为 `FALSE`。
+
+**生效方式**
+
+重启生效。持久变更后，应在实例重启后查询 `DV_PARAMETERS.RUNTIME_VALUE` 确认实际校验级别。
+
+**配置建议**
+
+建议保留 `TYPICAL`。需要加强内存页校验时，先评估 `FULL` 对 CPU 负载和业务延迟的影响。关闭校验会降低发现页损坏的能力。各级别的说明可参见[参数配置说明](../database_administration_guide/data_object_management/parameter_description.md#page_checksum)。
+
+## **PLAN_DISPLAY_FORMAT**
+
+**参数描述**
+
+控制 `EXPLAIN` 输出的执行计划列和附加信息。
+
+**类型与取值范围**
+
+`CT_TYPE_VARCHAR`。可选以下四种基本格式。
+
+| 格式 | 显示内容 |
+| --- | --- |
+| `SIMPLE` | 仅选择操作编号、操作名称和表名。使用前请参见下方的版本限制。 |
+| `BASIC` | 在 `SIMPLE` 的基础上增加所有者、估算行数、代价、字节数和备注等列。 |
+| `TYPICAL` | 在 `BASIC` 的基础上显示可用的谓词信息。 |
+| `ALL` | 包含 `TYPICAL` 的显示选项，并启用 `QUERY_BLOCK` 和 `OUTLINE` 选项。 |
+
+同一设置中不能指定两种不同的基本格式。可在基本格式后用逗号分隔附加选项 `PREDICATE`、`QUERY_BLOCK`、`OUTLINE`。只指定附加选项时，基本格式为 `SIMPLE`。设置为 `'BASIC,PREDICATE'` 时会忽略 `PREDICATE`。实际输出取决于查询及可用的计划信息。
+
+**默认值**
+
+`TYPICAL`。
+
+**生效方式**
+
+立即生效。执行 `EXPLAIN` 时优先使用当前会话通过 `ALTER SESSION` 指定的格式。未单独设置会话格式时，使用实例的 `PLAN_DISPLAY_FORMAT` 值。
+
+**配置建议**
+
+建议保留 `TYPICAL`，以便查看执行步骤和过滤条件。仅排查当前会话时，建议在会话级别调整，避免影响其他使用实例默认格式的会话。
+
+**版本限制**
+
+在 oGRAC 7.0.0-LTS 单节点文件系统实例中，使用 `TYPICAL` 时能正常显示计划。切换到 `SIMPLE` 后可以读回该值，但在同一会话中对同一查询执行 `EXPLAIN` 时未观察到计划输出。建议避免使用 `SIMPLE`，也避免省略基本格式而只指定附加选项。
+
+## **QUORUM_ANY**
+
+**参数描述**
+
+设置主库等待远端日志确认时的目标备端数。每个源实例在自己的复制目的端中，统计日志刷盘位置已达到本次提交位置的备端数。该参数不参与 CMS 节点仲裁。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`，取值为 `[0,9]` 范围内的整数。通过 `ALTER SYSTEM SET` 设置时，取值还不能超过本实例日志发送模块记录的备端数量。
+
+- `0`：关闭按数量确认的方式。提交是否需要等待备端仍取决于保护模式和复制目的端配置。
+- 正整数：按达到目标刷盘位置的备端数量判断是否满足确认要求。
+
+**默认值**
+
+`0`。
+
+**生效方式**
+
+`DV_PARAMETERS.EFFECTIVE` 标记为 `reboot`。需要持久调整时，使用 `SCOPE=PFILE` 保存配置，重启后核对运行值。若在内存中修改，参数通知函数会更新内核中的确认数量，日志发送模块在等待确认时会读取该值。即使视图中的 `RUNTIME_VALUE` 尚未变化，也应考虑对当前事务提交的影响。
+
+**配置建议**
+
+没有备端时保留 `0`。配置前核对保护模式、归档模式和已启用的复制目的端。主库配置备端时需开启归档模式。
+
+- 最大保护模式下，必须保留足够的备端。确认数不足时，事务提交可能持续等待。
+- 最大可用模式下，实际等待的确认数还受已建立连接的备端数量及临时异步状态影响。
+- 最大性能模式下，提交不等待远端确认。
+
+详细配置见[双集群操作说明](../characteristic_description/dual_cluster_description/dual_cluster_operations_guide.md)。
+
+## **RCY_NODE_READ_BUF_SIZE**
+
+**参数描述**
+
+设置集群恢复时为每个待恢复节点分配的重做日志读取缓冲区个数。读写位置在这些缓冲区之间循环切换。集群备份的日志读取过程也使用该参数分配缓冲区。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`，取值为 `[2,10]` 范围内的整数，单位为个。
+
+**默认值**
+
+`4`。
+
+**生效方式**
+
+重启生效。持久修改后，重启实例并核对 `DV_PARAMETERS.RUNTIME_VALUE`。
+
+**配置建议**
+
+建议保留默认值。调大前按待恢复节点数、每个节点的缓冲区个数和单个缓冲区大小估算内存开销。文件系统部署中，单个读取缓冲区的大小取自日志写缓冲区，其大小由 `LOG_BUFFER_SIZE` 计算得出。在使用 DBStor 的非主库上，恢复时取日志写缓冲区大小与 DBStor 日志段大小中的较大值。
+
 ## **RAFT_LOG_ASYNC_BUF_NUM**
 
 **参数说明**：RAFT 日志异步缓冲区数量。
