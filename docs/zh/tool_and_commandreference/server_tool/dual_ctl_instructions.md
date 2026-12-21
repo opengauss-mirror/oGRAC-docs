@@ -599,7 +599,7 @@ PRIMARY_REPL_ADDR 只能在备集群 node0 设置
 
 | 参数 | 默认值 | 说明 |
 |---|---|---|
-| `--parallelism` | `4` | BUILD 并行度，1–128 |
+| `--parallelism` | `4` | BUILD 并行度，1–16 |
 | `--timeout` | `86400` | 等待 BUILD SQL 返回的秒数，0 表示不超时 |
 | `--verify-timeout` | `120` | BUILD 返回后核对本地备库状态的秒数 |
 | `--s1-timeout` | `600` | 等待 S1 db 资源 ONLINE 的秒数 |

@@ -33,7 +33,7 @@ Field description:
 | 20  | LATCH_CONTEXT_WAIT_COUNT     | BINARY_BIGINT | Latch context wait count |
 | 21  | LATCH_CONTEXT_WAIT_TIME      | BIGINT        | Latch context wait time |
 
-## DV_SQL_EXECUTION
+## DV_SQL_EXECUTION_PLAN
 
 A view of historical execution plans for SQL statements in the database. You can query the execution plan and status information of each SQL statement historically executed in the database for SQL performance analysis and optimization, and compare the performance differences of different execution plans through historical data.
 

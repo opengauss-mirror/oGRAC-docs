@@ -224,7 +224,7 @@ ogracd nomount -D {data_root}/local/ograc/tmp/data &
 BUILD STANDBY DATABASE PARALLELISM 4;
 ```
 
-示例使用并行度 `4`，与 `dual_ctl build` 的默认值一致。可在 `1–128` 范围内按 CPU、磁盘 IO、网络带宽和主库业务负载调整；增大并行度可能增加资源竞争，需通过测试确认效果。
+示例使用并行度 `4`，与 `dual_ctl build` 的默认值一致。可在 `1–16` 范围内按 CPU、磁盘 IO、网络带宽和主库业务负载调整；增大并行度可能增加资源竞争，需通过测试确认效果。
 
 手工 SQL 也可以省略并行度，此时服务端默认并行度为 **1**；这与 `dual_ctl build` 默认并行度 **4** 不同：
 
