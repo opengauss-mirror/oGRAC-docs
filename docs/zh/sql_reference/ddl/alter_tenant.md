@@ -7,9 +7,14 @@
 ## 注意事项
 
 - 权限要求：执行 `ALTER TENANT` 语句的用户需具备 ALTER TENANT 系统权限。
-- 租户必须已存在，否则报错 `OG-01394`（The tenant does not exist.）。
-- `ADD TABLESPACES`：表空间必须已存在且为用户表空间；若该表空间已属于该租户，报错 `ERR_SPACE_ALREADY_USABLE`（The tablespace is already usable）。
-- `DEFAULT TABLESPACE`：目标表空间必须已存在、为用户表空间，且必须已在该租户的可用表空间列表中，否则报错 `ERR_SPACE_DISABLED`；目标与当前默认表空间相同时，语句直接执行成功。
+- 租户必须已存在，否则报错 `OG-01394`（指定的租户不存在）。
+- `ADD TABLESPACES` 只能添加已存在的用户表空间。重复添加时报错 `OG-01393`（该表空间已在当前租户的可用表空间列表中）。
+- `DEFAULT TABLESPACE` 指定当前默认表空间时执行成功。指定其他表空间时，可能出现以下错误。
+
+  - 报错 `OG-00780`（指定的表空间不存在）。
+  - 指定非用户表空间时报错 `OG-01392`（该表空间不能作为当前租户的可用表空间）。
+  - 报错 `OG-01391`（该表空间未分配给当前租户）。
+
 - 引用限制：租户被引用时不能修改。
 - 两种用法相互独立，`ADD TABLESPACES` 与 `DEFAULT TABLESPACE` 不能在一条语句中同时使用。
 
