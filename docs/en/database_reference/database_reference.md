@@ -256,7 +256,7 @@ Configures the number of internal communication (MES) connection channels.
 **Parameter Description**  
 Sets the number of log buffers.
 
-**Value range**: Integer, (0, 16]  
+**Value range**: Integer, (0, 128]
 **Default value**: `4`
 
 ## LOG_BUFFER_SIZE
