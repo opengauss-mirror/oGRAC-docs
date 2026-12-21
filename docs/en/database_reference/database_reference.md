@@ -2,6 +2,17 @@
 
 <!-- md-trans-meta sourceCommit=unknown translatedAt=2026-08-14T11:02:33.954Z pushedAt=2026-08-19T10:31:46.949Z -->
 
+The database kernel defines the default parameter values listed in this chapter. The installer writes selected parameters to `ogracd.ini` based on the deployment mode, hardware resources, and installation settings. At startup, these settings override the corresponding kernel defaults.
+
+Query `DV_PARAMETERS` to compare the kernel default (`DEFAULT_VALUE`), configured value (`VALUE`), and active value (`RUNTIME_VALUE`). The following example checks two checkpoint parameters.
+
+```sql
+SELECT NAME, DEFAULT_VALUE, VALUE, RUNTIME_VALUE
+FROM DV_PARAMETERS
+WHERE NAME IN ('CHECKPOINT_PERIOD', 'CHECKPOINT_PAGES')
+ORDER BY NAME;
+```
+
 ## **_INDEX_BUFFER_SIZE**
 
 **Parameter Description**  
