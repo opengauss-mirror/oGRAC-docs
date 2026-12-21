@@ -161,10 +161,12 @@ SQL> DROP TABLE number_type_t2;
 
 ### DEC 与 FLOAT(p)
 
-方言 A 下，`DEC(p[,s])` 可替代 `DECIMAL(p[,s])` 使用。`FLOAT(p)` 的 p 以二进制位计，映射为 `NUMERIC(max(1, floor(p*0.30103)))`；scale 未指定，因此 `1.5`、`123456.789` 等浮点值不会被按 scale=0 取整。
+方言 A 下，`DEC(p[,s])` 可替代 `DECIMAL(p[,s])` 使用。`FLOAT(p)` 的 p 以二进制位计，取值范围为 1~126。类型映射使用 `NUMERIC(max(1, ceil(p*0.30103)))` 计算十进制有效位，scale 未指定；DESC 中显示为 `NUMBER(p',-100)`，其中 p' 为向上取整后的有效位数。
+
+插入或更新数据时，按 p' 位有效数字进行四舍五入，而不是按固定 scale 取整。SHOW CREATE 则保留声明时的原始 p，确保导出的 DDL 可以原样重建，不做精度反规范化。
 
 ```sql
-SQL> create table float_demo(f10 float(10), f126 float(126), f53 float(53));
+SQL> create table float_demo(f10 float(10), f53 float(53), f126 float(126));
 
 Succeed.
 
@@ -172,26 +174,35 @@ SQL> desc float_demo;
 
 Name                                Null?    Type
 ----------------------------------- -------- ------------------------------------
-F10                                          NUMBER(3, -100)
-F126                                         NUMBER(37, -100)
-F53                                          NUMBER(15, -100)
+F10                                          NUMBER(4, -100)
+F53                                          NUMBER(16, -100)
+F126                                         NUMBER(38, -100)
 
-SQL> insert into float_demo values(1.5, 123456.789, 100);
+SQL> show create table float_demo;
+
+CREATE TABLE "FLOAT_DEMO"
+(
+  "F10" FLOAT(10),
+  "F53" FLOAT(53),
+  "F126" FLOAT(126)
+)
+
+SQL> insert into float_demo values(1.23456789, 123456.789, 9.999);
 
 1 rows affected.
 
 SQL> select * from float_demo;
 
-F10                                      F126                                     F53
+F10                                      F53                                      F126
 ---------------------------------------- ---------------------------------------- ----------------------------------------
-1.5                                      123456.789                               100
+1.235                                    123456.789                               9.999
 
 1 rows fetched.
 ```
 
-其中，`NUMBER(p,-100)` 表示 scale 未指定。`FLOAT(127)` 超出支持范围，会报 `precision must between 1 and 126`。
+上例中，`FLOAT(10)` 为 4 位有效数字，因此 `1.23456789` 舍入为 `1.235`；`FLOAT(53)` 为 16 位有效数字，`123456.789` 保持不变；`9.999` 本身只有 4 位有效数字，也保持不变。`FLOAT(127)` 超出支持范围，会报 `precision must between 1 and 126`。
 
-`DECIMAL` 的既有精度规则不变。例如，`DECIMAL(38,127)` 仍按 scale 检查精度，插入超出精度的值会报 `OG-00635 Value error: value larger than specified precision`。
+上述映射和舍入规则在 `USE_BISON_PARSER` 与 `USE_NATIVE_DATATYPE` 的四种配置组合下保持一致。`DECIMAL` 的既有精度规则不变。例如，`DECIMAL(38,127)` 仍按 scale 检查精度，插入超出精度的值会报 `OG-00635 Value error: value larger than specified precision`。
 
 ### binary_float/binary_double 特殊值
 
