@@ -20,7 +20,7 @@ CREATE PROCEDURE 语句用于在当前 schema 或其他指定 schema 下创建�
 
 ```sql
 CREATE [OR REPLACE] PROCEDURE [IF NOT EXISTS] [schema_name.]procedure_name
-    [ ( { [argname] [argmode] argtype [ { DEFAULT | := } default_expr ] } [, ...] ) ]
+    [ ( [ { argname [argmode] argtype [ { DEFAULT | := } default_expr ] } [, ...] ] ) ]
     [ AUTHID CURRENT_USER ]
     { AS | IS }
     plsql_body
@@ -32,8 +32,8 @@ CREATE [OR REPLACE] PROCEDURE [IF NOT EXISTS] [schema_name.]procedure_name
 - **CREATE [OR REPLACE] PROCEDURE**：创建存储过程。`OR REPLACE` 可选，指定后若同名存储过程已存在则覆盖重建。
 - **IF NOT EXISTS**：可选。指定后若同名存储过程已存在，语句不报错，也不执行创建。
 - **[schema_name.]procedure_name**：存储过程名称。`schema_name` 可选，省略时使用当前会话 schema；名称须符合对象命名规则，可使用双引号包裹以保留大小写或使用特殊字符。
-- **[ ( { [argname] [argmode] argtype [ { DEFAULT | := } default_expr ] } [, ...] ) ]**：参数列表，整体可选。
-  - **argname**：参数名，可选。省略时只声明参数类型。
+- **[ ( [ { argname [argmode] argtype [ { DEFAULT | := } default_expr ] } [, ...] ] ) ]**：参数列表，整体可选。无参数时可省略括号，也可写成 `()`。
+  - **argname**：形参名称。声明形参时必须指定。
   - **argmode**：参数模式，可选，取值为 `IN`、`OUT`、`IN OUT`，默认 `IN`。
     - `IN`：输入参数，调用时传入值，过程体内只读。
     - `OUT`：输出参数，调用结束时向调用方返回该参数的值。
