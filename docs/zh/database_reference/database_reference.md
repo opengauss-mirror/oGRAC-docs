@@ -168,18 +168,20 @@ ALTER SYSTEM SET DTC_CKPT_NOTIFY_TASK_RATIO = 0.032 SCOPE=MEMORY;
 
 **参数说明**：设置 oGRAC 的 MES 任务线程总数。该值是 MES 任务线程分配比例的基数：检查点通知消息组分配到的线程数为 `OGRAC_TASK_NUM × DTC_CKPT_NOTIFY_TASK_RATIO`（向下取整，见 `DTC_CKPT_NOTIFY_TASK_RATIO` 小节）。
 
-**取值范围**：整数，`[1,500]`（SQL 设置阶段的校验范围；`CLUSTER_DATABASE=TRUE` 时实例启动检查要求 `≥16`，见配置建议）。
+**取值范围**：整数。`CLUSTER_DATABASE=TRUE` 时，实例启动要求取值在 `[16,1000]` 内。
+
+> **备注：** `DV_PARAMETERS.RANGE` 显示为 `[1,500]`，但 SQL 设置按无符号 32 位整数校验，未按该视图范围限制取值。
 
 **默认值**
 
 - 内核缺省值：`16`。
 - 部署默认值：`256`（部署工具写入的常见默认值；小规格部署另有 `64` 档），以实际部署配置为准。
 
-**生效方式**：重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。实测：设为 300 → 重启 → 读回 `RUNTIME_VALUE=300`；还原 256 → 重启 → 读回 256/256。
+**生效方式**：重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
 
 **配置建议**：本参数是 DTC 系列比例参数的计算基数——调整后 `DTC_CKPT_NOTIFY_TASK_RATIO`、`DTC_CLEAN_EDP_TASK_RATIO`、`DTC_TXN_INFO_TASK_RATIO` 对应的实际线程数会按新基数重新计算，请一并评估；修改需重启，建议在维护窗口进行。
 
-> ⚠️ **SQL 校验范围与启动检查是两道独立约束**：`[1,500]` 是 SQL 设置阶段的校验范围；部署为 `CLUSTER_DATABASE=TRUE` 时，**实例启动检查要求 `OGRAC_TASK_NUM ≥ 16`**。低于 16 的值（如 8）在 SQL 阶段不会被拦截，且默认 scope 会写入参数配置文件——重启后启动检查报该参数无效、实例无法启动。调整下限时不得低于 16，并保留参数配置文件备份以便回滚。
+> 设置前应备份参数配置文件。SQL 设置成功后仍须满足启动范围 `[16,1000]`，超出该范围可能导致集群实例无法启动。
 
 **示例**：
 
@@ -250,9 +252,13 @@ ALTER SYSTEM SET PAGE_CLEAN_MODE = ALL SCOPE=MEMORY;
 
 ## **ENABLE_QUICK_CKPT**
 
-**结论**：该参数在 7.0.0-LTS 安装包中不存在，本节不提供参数定义；待升级到包含提交 `34f2b0f` 的版本后，在对应版本文档中补充定义。
+**参数描述**：控制是否启用快速检查点处理。
 
-**版本说明**：该参数已在 oGRAC master 源码中引入——`srv_param.c:1228` 注册为 `BOOLEAN` 类型、默认 `FALSE`、重启生效，由 2026-06-21 提交 `34f2b0f feat(gbp): integrate kernel GBP paths` 带入。7.0.0-LTS 安装包版本早于该提交，经实机核查（`SHOW PARAMETER` 无返回、`DV_PARAMETERS` 视图 442 个参数中无该项、引擎二进制 grep 计数为 0），本安装包不含该参数。
+**取值范围**：布尔值，`FALSE,TRUE`。
+
+**默认值**：`FALSE`。
+
+**生效方式**：重启生效（`EFFECTIVE=reboot`）。
 
 ## **ENABLE_HASH_JOIN**
 
@@ -1069,11 +1075,11 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'BLOCK_REPAIR_
 
 **类型与取值范围**
 
-`OG_TYPE_INTEGER`；整数 `[1, 4096]`。`0` 不属于 oGRAC 7.0.0 的合法值。
+`OG_TYPE_INTEGER`；整数 `[1,128]`。不支持 `0`。
 
 **默认值**
 
-oGRAC 7.0.0 内核注册默认值为 `1`。安装器或管理员可能显式写入同一个数值；即使 `VALUE`、`RUNTIME_VALUE` 和 `DEFAULT_VALUE` 都为 `1`，`ISDEFAULT` 也可能为 `FALSE`，应另查配置文件。
+当前版本内核注册默认值为 `1`。安装器或管理员可能显式写入同一个数值；即使 `VALUE`、`RUNTIME_VALUE` 和 `DEFAULT_VALUE` 都为 `1`，`ISDEFAULT` 也可能为 `FALSE`，应另查配置文件。
 
 **生效方式**
 
@@ -1512,22 +1518,14 @@ OG-00601, [1:34]Sql syntax error: " is not an existing folder
 
 ## `LOG_BUFFER_SIZE`
 
-**参数说明**：定义每个 Log Buffer 的大小，用于缓存 REDO 日志。  
+**参数说明**：定义每个 Log Buffer 的大小，用于缓存 REDO 日志。
 适当增大该值有助于提升数据写入性能，应根据实际可用内存进行调整。
 
-**取值范围**：整数，[1M, 110M]（单位：字节；以 7.0.0-LTS 实测为准）  
-master 源码上限已放宽至 1024M（cm_defs.h:568），升级到包含该改动的版本后请以实际版本为准。  
-**默认值**：4M  
+**取值范围**：整数，`[1M,1024M]`（字节）。
 
-**生效方式**
+**默认值**：`4M`。
 
-重启生效（7.0.0-LTS 实测 `EFFECTIVE=reboot`）。7.0.0-LTS 实测设置 `128M` 被拒：
-
-```
-OG-00601, [1:36]Sql syntax error: size value is bigger than maximum(115343360) required
-```
-
-即 7.0.0-LTS 实测上限为 `115343360` 字节（`110M`）。
+**生效方式**：重启生效（`EFFECTIVE=reboot`）。
 
 ## `TIMED_STATS`（别名：`TIMED_STATISTICS`，不推荐使用）
 
@@ -1936,7 +1934,9 @@ OG-00203, KMC_KEY_FILES is a readonly parameter
 
 **参数说明**：回放预加载进程数。官网 `SESSIONS` 条目在计算备机可用会话数时引用了本参数。
 
-**取值范围**：整数，`[0,128]`。
+**取值范围**：整数；`ENABLE_DUAL_CLUSTER=FALSE` 时为 `[0,128]`，为 `TRUE` 时为 `[0,512]`。
+
+> **备注：** `DV_PARAMETERS.RANGE` 显示为 `[0,512]`，实际设置上限取决于 `ENABLE_DUAL_CLUSTER`。
 
 **默认值**：`0`
 
@@ -2830,7 +2830,9 @@ OG-00202, The parameter value "LOG_FILE_NAME_CONVERT" was invalid
 
 **参数说明**：日志并行回放的进程数。官网 `SESSIONS` 条目在计算备机可用会话数时引用了本参数。
 
-**取值范围**：整数，`[1,128]`。
+**取值范围**：整数；`ENABLE_DUAL_CLUSTER=FALSE` 时为 `[1,128]`，为 `TRUE` 时为 `[1,512]`。
+
+> **备注：** `DV_PARAMETERS.RANGE` 显示为 `[1,512]`，实际设置上限取决于 `ENABLE_DUAL_CLUSTER`。
 
 **默认值**：内核默认值 `1`；7.0.0-LTS 安装值为 `64`（部署时由自动调优写入）。
 
@@ -4062,21 +4064,11 @@ The parameter temp pool num (8) is too large, reset to (1), each temp pool must 
 
 **作用**：配置共享池（Shared Pool）的总大小，包含 Lock Pool、SQL Pool 和 DC Pool 等共享内存结构。
 
-- **最小值受 `init_lock_pool_pages` 影响**：
-  - 仅当 `init_lock_pool_pages = 128` 时，才允许将 `SHARED_POOL_SIZE` 设为最小值 **68M**。
-- 备机的 `SHARED_POOL_SIZE` **必须 ≥ 主机值**，否则无法使用 68M 最小配置。
-- 调大该参数后，建议评估是否需同步增大 `init_lock_pool_pages`。
-- **动态调整限制**：
-  - 仅支持**在线调大**，不支持在线收缩。
-  - 单次扩展量（`expand_size`）必须 ≥ `MIN(512M, 当前 SHARED_POOL_SIZE)`，否则需重启生效。
-  - 最多支持 **15 次**动态扩展；超过次数后，后续修改需重启数据库生效。
+**默认值**：`192M`（内核缺省值，部署配置可能覆盖）。
 
-**取值范围**：整数，[68M, 32T]（单位：Byte）  
-**默认值**：128M  
-**配置建议**：
+**取值范围**：整数，SQL 设置及实例启动时的有效范围为 `[136M,32T]`（单位：字节）。
 
-  - 如需调小，必须通过修改配置文件或使用 `SCOPE=PFILE`，并**重启数据库**生效。  
-**安装脚本默认值**：使用 `install.py` 安装时，自动设为 **1G**
+**生效方式**：重启生效。
 
 ## **PMA_BUFFER_SIZE**
 

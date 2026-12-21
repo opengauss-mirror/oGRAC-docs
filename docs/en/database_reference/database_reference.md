@@ -225,14 +225,12 @@ This parameter takes effect immediately after being set. For details about how t
 Sets the number of partitions for the data buffer.
 
 **Value Range**  
-[0, 1024]
+[1, 128]
 
 **Default Value**  
-`0`
+`1`
 
-**NOTE**
-
-- When this parameter is **not configured** or **explicitly set to `0`**, the system **automatically calculates and adjusts** a reasonable number of partitions based on the actual value of `DATA_BUFFER_SIZE`.
+**Effective**: After restart.
 
 ## BUFFER_PAGE_CLEAN_PERIOD
 
@@ -265,8 +263,10 @@ Sets the number of log buffers.
 Defines the size of each log buffer, which is used to cache REDO logs.
 Properly increasing this value helps improve data write performance. Adjust it based on the actual available memory.
 
-**Value range**: Integer, [1M, 128M] (Unit: byte)  
+**Value range**: Integer, [1M,1024M] (Unit: byte)
 **Default value**: `4M`
+
+**Effective**: After restart.
 
 ## TIMED_STATS (Alias: TIMED_STATISTICS, not recommended)
 
@@ -620,29 +620,11 @@ Takes effect immediately.
 
 **Function**: Configures the total size of the shared pool, including shared memory structures such as the Lock Pool, SQL Pool, and DC Pool.
 
-- **The minimum value is affected by `init_lock_pool_pages`**:
+**Default value**: `192M` (deployment settings may override it).
 
-  - Only when `init_lock_pool_pages = 128` is configured, `SHARED_POOL_SIZE` is allowed to be set to the minimum value of **68M**.
+**Value range**: Integer, `[136M,32T]` (bytes), as validated by SQL assignment and instance startup.
 
-- The `SHARED_POOL_SIZE` of the standby node **must be greater than or equal to the primary node value**; otherwise, the **68M** minimum configuration cannot be used.
-
-- After increasing this parameter, it is recommended to evaluate whether `init_lock_pool_pages` needs to be increased accordingly.
-
-- **Dynamic adjustment restrictions**:
-
-  - Only **online expansion** is supported; online reduction is not supported.
-
-  - The single expansion amount (`expand_size`) must be greater than or equal to `MIN(512M, current SHARED_POOL_SIZE)`; otherwise, it takes effect only after a restart.
-
-  - A maximum of **15** dynamic expansions is supported; beyond this limit, subsequent modifications take effect only after the database is restarted.
-
-**Value range**: integer, [68M, 32T] (Unit: byte)  
-**Default value**: 128M  
-**Configuration recommendation**:
-
-  - To reduce the value, you must modify the configuration file or use `SCOPE=PFILE`, and **restart the database** for the change to take effect.  
-
-**Installation script default value**: When `install.py` is used for installation, it is automatically set to **1G**.
+**Effective**: After restart (`EFFECTIVE=reboot`).
 
 ### 2. Checkpoint
 
@@ -710,3 +692,35 @@ Takes effect immediately.
 **Default value**: `TRUE`
 
 > Note: For all parameters that only support online expansion, if a reduction is required, it must be modified through the configuration file or `SCOPE=PFILE`, and takes effect only after **restarting the database instance**.
+
+## OGRAC_TASK_NUM
+
+Sets the MES task thread count.
+
+**Value range**: Integer. For `CLUSTER_DATABASE=TRUE`, instance startup requires `[16,1000]`.
+
+> **Note:** `DV_PARAMETERS.RANGE` reports `[1,500]`, but SQL assignment validates an unsigned 32-bit integer without enforcing the range shown in the view. Back up the parameter configuration file before changing this value; values outside the startup range may prevent a cluster instance from starting.
+
+**Default value**: `16`. **Effective**: After restart.
+
+## ENABLE_QUICK_CKPT
+
+Controls fast checkpoint processing.
+
+**Value range**: `FALSE,TRUE`. **Default value**: `FALSE`. **Effective**: After restart.
+
+## LOG_REPLAY_PROCESSES
+
+Sets the parallel log replay process count. With `ENABLE_DUAL_CLUSTER=FALSE`, the range is `[1,128]`; with `TRUE`, it is `[1,512]`.
+
+> **Note:** `DV_PARAMETERS.RANGE` reports `[1,512]`; the actual upper limit depends on `ENABLE_DUAL_CLUSTER`.
+
+**Default value**: `1`. **Effective**: After restart.
+
+## REPLAY_PRELOAD_PROCESSES
+
+Sets the replay preload process count. With `ENABLE_DUAL_CLUSTER=FALSE`, the range is `[0,128]`; with `TRUE`, it is `[0,512]`.
+
+> **Note:** `DV_PARAMETERS.RANGE` reports `[0,512]`; the actual upper limit depends on `ENABLE_DUAL_CLUSTER`.
+
+**Default value**: `0`. **Effective**: After restart.

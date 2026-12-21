@@ -27,20 +27,22 @@ ogsql [ <logon> [<options>] [<start>] ]
 ogsql 支持以下登录格式：
 
 ```
-[ user [ /password ] @{host:port}[,...] ] [as sysdba]
+[ user [ /password ] @{host:port}[,...] [ /tenant ] ] [as sysdba]
 ```
 
 以及特殊的管理员登录格式：
 
 ```
-/ as { sysdba } [ host:port ]
+/ as { sysdba | clsmgr } [ host:port ]
 ```
 
 其中各参数含义如下：
 
 - **user**: 登录用户名
 - **password**: 登录用户密码。如果不提供，将进入交互式输入模式（推荐出于安全考虑使用交互式输入）
-- **host**: 数据库服务器IP地址，支持IPv4和IPv6
+- **host**: 数据库服务器地址，支持 IPv4、IPv6、Node VIP、SCAN VIP 或 SCAN 名称；SCAN 名称通过 DNS/hosts 解析，依次尝试多个 VIP，再重定向至 Node VIP
+- **tenant**: 租户名称，默认 `TENANT$ROOT`
+- **clsmgr**: 集群管理员身份
 - **port**: 数据库服务器端口号
 - **sysdba**: 数据库管理员身份
 
@@ -49,12 +51,13 @@ ogsql 支持以下登录格式：
 ogsql 支持以下可选选项参数：
 
 ```
-[-q] [-w <timeout>] [-a] [-D "data_home_path"]
+[-q] [-e] [-w <timeout>] [-a] [-D "data_home_path"]
 ```
 
 各选项含义：
 
-- **-q**: 取消 SSL 登录认证
+- **-q**: 跳过未配置 CA 证书时的 SSL 连接交互确认提示；
+- **-e**: 从标准输入读取 SQL 时，以语句执行状态退出。
 - **-w \<timeout>**: 客户端连接数据库的超时时间（单位：秒）
   - 默认值为60秒
   - 特殊值-1表示无限超时
@@ -76,6 +79,14 @@ ogsql 支持以下启动选项（同一时间只能使用其中一种）：
 - **-c**: 执行指定的SQL语句
 - **-f**: 执行指定的SQL脚本文件
 - **-s**: 将命令提示符和输出重定向到指定文件
+
+### 纵向输出
+
+在交互模式或 SQL 文件中，以 `\v` 或 `\V` 结束语句（后面可加分号），可纵向显示结果。`-c` 也支持此用法：
+
+```bash
+ogsql / as sysdba -c "SELECT 1 FROM SYS_DUMMY;\v"
+```
 
 ## 示例用法
 

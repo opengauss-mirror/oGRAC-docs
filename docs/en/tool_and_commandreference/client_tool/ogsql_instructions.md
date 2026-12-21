@@ -29,20 +29,22 @@ ogsql [ <logon> [<options>] [<start>] ]
 ogsql supports the following login formats:
 
 ```sh
-[ user [ /password ] @{host:port}[,...] ] [as sysdba]
+[ user [ /password ] @{host:port}[,...] [ /tenant ] ] [as sysdba]
 ```
 
 As well as the special administrator login format:
 
 ```sh
-/ as { sysdba } [ host:port ]
+/ as { sysdba | clsmgr } [ host:port ]
 ```
 
 Parameter description:
 
 - `user`: Login username.
 - `password`: Login user password. If omitted, interactive mode will be used (recommended for security reasons).
-- `host`: IP address of the database server, supporting both IPv4 and IPv6.
+- `host`: Server address: IPv4, IPv6, Node VIP, SCAN VIP, or SCAN name. SCAN names resolve through DNS/hosts; multiple VIPs are tried before redirection to a Node VIP.
+- `tenant`: Tenant name; defaults to `TENANT$ROOT`.
+- `clsmgr`: Cluster administrator.
 - `port`: Port number of the database server.
 - `sysdba`: Database administrator identity.
 
@@ -51,12 +53,13 @@ Parameter description:
 ogsql supports the following options:
 
 ```sh
-[-q] [-w <timeout>] [-a] [-D "data_home_path"]
+[-q] [-e] [-w <timeout>] [-a] [-D "data_home_path"]
 ```
 
 Option description:
 
-- `-q`: Disables SSL login authentication.
+- `-q`: Skips the interactive SSL connection confirmation prompt when no CA certificate is configured.
+- `-e`: When reading SQL from standard input, exit with the statement status.
 - `-w \<timeout>`: Timeout for the client to connect to the database, in seconds.
   - The default value is `60` seconds.
   - The special value `-1` indicates an infinite timeout.
@@ -78,6 +81,14 @@ Option description:
 - `-c`: Executes the specified SQL statement.
 - `-f`: Executes the specified SQL script file.
 - `-s`: Redirects the command prompt and outputs to a specified file.
+
+### Vertical Output
+
+In interactive mode or SQL files, terminate a statement with `\v` or `\V` (optionally followed by a semicolon) to display results vertically. This also works with `-c`:
+
+```bash
+ogsql / as sysdba -c "SELECT 1 FROM SYS_DUMMY;\v"
+```
 
 ## Examples
 
