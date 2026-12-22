@@ -16,13 +16,11 @@ WSR报告会定时产生快照（默认快照周期是30分钟，可以修改快
     
     The syntax of generating a WSR report is as follows: 
 
-        Format:  WSR snap_id1 snap_id2 "FILENAME" [ shard ] 
-        Format:  WSR starttime endtime "FILENAME" 
+        Format:  WSR snap_id1 snap_id2 [ "FILENAME" ]
+        Format:  WSR "starttime" "endtime" [ "FILENAME" ]
                 snap_id1 and snap_id2 indicate the IDs of the start and end snapshots, respectively. FILENAME is optional.
                 If no snapshot is generated, you can specify the start time and end time to generate the report. The time format is yyyy-mm-dd hh24:mi:ss.
-                You can use the command with shard to collect the WSR information of cluster, but only support on CN node.
                 You can create a snapshot using the SYS.WSR$CREATE_SNAPSHOT stored procedure and obtain snapshot IDs from the adm_hist_snapshot system view.
-                You can also create a global snapshot to the whole cluster through the WSR CREATE_GLOBAL_SNAPSHOT command, but only support on CN node.
                 You can drop snapshots using the WSR$DROP_SNAPSHOT_RANGE stored procedure and obtain the latest 20 snapshot IDs by running the WSR list command.
         Example1: WSR 10 20
         Use snapshot 10 and snapshot 20 to generate a report, with a default report name.
@@ -36,11 +34,9 @@ WSR报告会定时产生快照（默认快照周期是30分钟，可以修改快
         Create a snapshot.
         Example6: CALL WSR$DROP_SNAPSHOT_RANGE(10, 20);
         Drop snapshots from snapshot 10 to snapshot 20.
-        Example7: WSR CREATE_GLOBAL_SNAPSHOT
-        Create a global snapshot.
-        Example8: wsr "2021-06-16 10:00:00" "2021-06-16 10:10:00"
+        Example7: WSR "2021-06-16 10:00:00" "2021-06-16 10:10:00"
         Specify the start time and end time to generate the report.
-    Note: For WSR, the values of the SQL_STAT and TIMED_STATS system parameters are true.
+    Note: SQL_STAT and TIMED_STATS must both be set to TRUE to generate a WSR report.
 
     ```
 
@@ -90,15 +86,9 @@ WSR报告会定时产生快照（默认快照周期是30分钟，可以修改快
 
     在需要进行性能分析前（如准备进行压力测试），或应用突然变慢时，手动打一个快照点，以便与之后的情况做对比。
 
-7. WSR CREATE_GLOBAL_SNAPSHOT
-
-    含义：在集群环境下，创建一个全局快照，收集整个集群所有节点的性能数据。
-
-    仅支持在协调节点（CN）上执行，用于分析分布式或集群数据库的整体性能。
-
 ### 类别四：删除快照
 
-8. CALL WSR$DROP_SNAPSHOT_RANGE(10, 20);
+7. CALL WSR$DROP_SNAPSHOT_RANGE(10, 20);
 
     删除指定范围内的快照（此示例为删除从快照ID 10 到 20 的所有快照），清理不再需要的历史快照数据，释放存储空间。操作需谨慎，因为数据删除后无法恢复。
 
