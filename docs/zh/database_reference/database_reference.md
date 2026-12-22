@@ -1,5 +1,16 @@
 # GUC参数
 
+本章所列的参数默认值由数据库内核定义。安装工具会根据部署方式、硬件资源和预设配置，将部分参数写入 `ogracd.ini`。数据库启动时，文件中的配置值会覆盖相应的内核默认值。
+
+可查询 `DV_PARAMETERS` 视图，对比内核默认值（`DEFAULT_VALUE`）、配置值（`VALUE`）和当前生效值（`RUNTIME_VALUE`）。以下示例查询两个检查点参数。
+
+```sql
+SELECT NAME, DEFAULT_VALUE, VALUE, RUNTIME_VALUE
+FROM DV_PARAMETERS
+WHERE NAME IN ('CHECKPOINT_PERIOD', 'CHECKPOINT_PAGES')
+ORDER BY NAME;
+```
+
 ## **_INDEX_BUFFER_SIZE**
 
 **参数描述**  

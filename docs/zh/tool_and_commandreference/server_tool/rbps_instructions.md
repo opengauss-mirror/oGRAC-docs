@@ -347,16 +347,16 @@ OK active_before=1 ending_before=0 cleared=1 elapsed_ms=5000 dropped_page_writes
 rbps_ctl exists [-c rbps.conf] <file>-<page>
 ```
 
-输出示例：
+缓存命中示例（`rbps_ctl exists 12-8054787`）
 
 ```text
-FOUND file=1 page=100 lsn=123456789 pcn=10 cache_total=20
+FOUND file=12 page=8054787 qid=3 pending=1 lsn=368433477 pcn=272 checksum=0x0000 trunc_lfn=1051847 lrp_lfn=1051873 writer_inst=0 writer_seq=368433477 reset[rst=0 asn=2 blk=102509414 lfn=1051846 lsn=0] frontier[rst=0 asn=2 blk=102509441 lfn=1051872 lsn=2199023255552] cache_total=4
 ```
 
-未找到时输出示例：
+缓存未命中示例（`rbps_ctl exists 1-100`）
 
 ```text
-NOT_FOUND file=1 page=100 cache_total=20
+NOT_FOUND file=1 page=100 qid=4 pending=0 reset[rst=0 asn=1 blk=81042179 lfn=1149661 lsn=0] frontier[rst=0 asn=1 blk=81042179 lfn=1149661 lsn=0] cache_total=0
 ```
 
 ### dump
@@ -369,37 +369,36 @@ NOT_FOUND file=1 page=100 cache_total=20
 rbps_ctl dump [-c rbps.conf] <file>-<page>
 ```
 
-输出示例：
+`rbps_ctl dump 12-8054787` 的输出示例
 
 ```text
-rbps_ctl dump 12-14529
 DUMP_BEGIN
 file=12
-page=14529
-qid=1
+page=8054787
+qid=3
 pending=1
-cache_total=59485
+cache_total=4
 writer_inst=0
-writer_seq=75433224
-page_lsn=75433224
-page_pcn=10
+writer_seq=368433477
+page_lsn=368433477
+page_pcn=272
 page_checksum=0x0000
 trunc_rst=0
-trunc_asn=1
-trunc_blk=89775149
-trunc_lfn=69383
+trunc_asn=2
+trunc_blk=102509415
+trunc_lfn=1051847
 trunc_lsn=2199023255552
 lrp_rst=0
-lrp_asn=1
-lrp_blk=89776459
-lrp_lfn=69410
+lrp_asn=2
+lrp_blk=102509442
+lrp_lfn=1051873
 lrp_lsn=2199023255552
-reset=rst=0 asn=1 blk=89030039 lfn=50761 lsn=2199023255552
-frontier=rst=0 asn=1 blk=91513030 lfn=102072 lsn=2199023255552
-trunc_hex=010000002ddc590500001c3c040000000000000000020000
-lrp_hex=010000004be159050000883c040000000000000000020000
-page_header_hex=c13800000c00110200000000ff03010008057f04000000000a000000000000000c086c00003e01010170ab07540a000002b0a009540a0000090000000200ff3fc23800000c00501ca01f5003140014000200000002e01530a38b000000000000
-page_tail_hex=90042c03c001600002e01530a38b00000c026a030100000001144a0615001000017076b77b0a0000050000000200000001c01e0417000000000000000a000000
+reset=rst=0 asn=2 blk=102509414 lfn=1051846 lsn=0
+frontier=rst=0 asn=2 blk=102509441 lfn=1051872 lsn=2199023255552
+trunc_hex=02000000672b1c0600001c33400000000000000000020000
+lrp_hex=02000000822b1c0600008433400000000000000000020000
+page_header_hex=03e87a000c00110200000000ff03010045d9f5150000000010010000000000000c08a0eb010000040280f4f17a3c000002f0f7f37a3c0000011000000000ff3f00000000ff038000c61f461f0100010002000000023052d2ac3c000000000000
+page_tail_hex=0000000000006000023052d2ac3c00008c00230104000000027081035f00100002c03264ac3c00008b0023010300000002f00a02370000000000000010010000
 DUMP_END
 ```
 
