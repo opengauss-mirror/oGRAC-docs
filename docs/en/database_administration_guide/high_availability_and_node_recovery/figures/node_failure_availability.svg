@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="620" viewBox="0 0 1040 620" font-family="Arial, Helvetica, sans-serif" font-size="14">
+  <defs>
+    <marker id="arrowAxis" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L12,6 L0,12 z" fill="#5E5D59"/>
+    </marker>
+    <marker id="arrowCurve" markerWidth="14" markerHeight="14" refX="11" refY="7" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L14,7 L0,14 z" fill="#3D3D3A"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="620" fill="#FAF9F5"/>
+
+  <!-- Y axis title and ticks -->
+  <text x="22" y="210" transform="rotate(-90 22 210)" text-anchor="middle" font-weight="bold" fill="#141413">Database Availability</text>
+  <text x="196" y="95" text-anchor="end" fill="#141413">Full (2 nodes)</text>
+  <text x="196" y="215" text-anchor="end" fill="#141413">Partial (1 node)</text>
+  <text x="196" y="335" text-anchor="end" fill="#141413">None</text>
+
+  <g transform="translate(80 0)">
+    <line x1="120" y1="90" x2="945" y2="90" stroke="#B0AEA5" stroke-dasharray="3 5"/>
+    <line x1="120" y1="210" x2="945" y2="210" stroke="#B0AEA5" stroke-dasharray="3 5"/>
+
+    <!-- Shading: partial blocking during detection/arbitration -->
+    <rect x="270" y="210" width="182" height="120" fill="#6A9BCC" fill-opacity="0.16"/>
+    <text x="358" y="262" text-anchor="middle" fill="#3D6A96">Accesses involving</text>
+    <text x="358" y="280" text-anchor="middle" fill="#3D6A96">resources of the</text>
+    <text x="358" y="298" text-anchor="middle" fill="#3D6A96">failed node may block</text>
+    <!-- Shading: during reform -->
+    <path d="M452,210 Q460,210 461.9,217.8 L473.1,262.2 Q475,270 483,270 L567,270 Q575,270 578.6,262.8 L601.4,217.2 Q605,210 613,210 L625,210 L625,330 L452,330 Z" fill="#D97757" fill-opacity="0.25"/>
+    <text x="535" y="305" text-anchor="middle" fill="#A8482B" font-weight="bold">During remaster:</text>
+    <text x="535" y="323" text-anchor="middle" fill="#A8482B" font-size="12">page/lock access blocked</text>
+    <rect x="790" y="240" width="40" height="90" fill="#6A9BCC" fill-opacity="0.16"/>
+
+    <!-- X axis -->
+    <line x1="120" y1="330" x2="948" y2="330" stroke="#5E5D59" stroke-width="2" marker-end="url(#arrowAxis)"/>
+    <text x="530" y="355" text-anchor="middle" fill="#141413">Elapsed Time</text>
+
+    <!-- Availability curve -->
+    <path fill="none" stroke="#3D3D3A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"
+      d="M120,90 L202,90 Q210,90 213.6,97.2 L266.4,202.9 Q270,210 278,210 L452,210 Q460,210 461.9,217.8 L473.1,262.2 Q475,270 483,270 L567,270 Q575,270 578.6,262.8 L601.4,217.2 Q605,210 613,210 L700,210"/>
+    <!-- Time break -->
+    <line x1="702" y1="219" x2="712" y2="201" stroke="#3D3D3A" stroke-width="3" stroke-linecap="round"/>
+    <line x1="716" y1="219" x2="726" y2="201" stroke="#3D3D3A" stroke-width="3" stroke-linecap="round"/>
+    <path fill="none" stroke="#3D3D3A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"
+      d="M726,210 L752,210 Q760,210 765.7,215.7 L784.3,234.3 Q790,240 798,240 L822,240 Q830,240 833,232.6 L887,97.4 Q890,90 898,90 L944,90" marker-end="url(#arrowCurve)"/>
+
+    <!-- Stage numbers (color = state: green = full, blue = partial, terracotta = basically blocked) -->
+    <g stroke="#FAF9F5" stroke-width="2">
+      <circle cx="165" cy="90" r="13" fill="#788C5D"/>
+      <circle cx="240" cy="150" r="13" fill="#6A9BCC"/>
+      <circle cx="320" cy="210" r="13" fill="#6A9BCC"/>
+      <circle cx="400" cy="210" r="13" fill="#6A9BCC"/>
+      <circle cx="525" cy="270" r="13" fill="#D97757"/>
+      <circle cx="650" cy="210" r="13" fill="#6A9BCC"/>
+      <circle cx="810" cy="240" r="13" fill="#6A9BCC"/>
+      <circle cx="915" cy="90" r="13" fill="#788C5D"/>
+    </g>
+    <g text-anchor="middle" font-size="13" font-weight="bold" fill="#FAF9F5">
+      <text x="165" y="95">1</text>
+      <text x="240" y="155">2</text>
+      <text x="320" y="215">3</text>
+      <text x="400" y="215">4</text>
+      <text x="525" y="275">5</text>
+      <text x="650" y="215">6</text>
+      <text x="810" y="245">7</text>
+      <text x="915" y="95">8</text>
+    </g>
+
+    <!-- Window annotations -->
+    <text x="540" y="160" text-anchor="middle" fill="#141413" font-weight="bold">Service impact window: ten-plus to tens of seconds</text>
+    <text x="540" y="180" text-anchor="middle" fill="#5E5D59" font-size="12">(depends on arbitration, master switchover, and redo volume of the failed node)</text>
+    <text x="705" y="250" text-anchor="middle" fill="#A8482B">No redundancy:</text>
+    <text x="705" y="270" text-anchor="middle" fill="#A8482B">recover the failed node ASAP</text>
+  </g>
+
+  <!-- Legend -->
+  <line x1="40" y1="375" x2="1000" y2="375" stroke="#E8E6DC"/>
+  <g font-size="14" fill="#141413">
+    <g stroke="#FAF9F5" stroke-width="1.5">
+      <circle cx="56" cy="400" r="9" fill="#788C5D"/>
+      <circle cx="56" cy="425" r="9" fill="#6A9BCC"/>
+      <circle cx="56" cy="450" r="9" fill="#6A9BCC"/>
+      <circle cx="56" cy="475" r="9" fill="#6A9BCC"/>
+      <circle cx="56" cy="500" r="9" fill="#D97757"/>
+      <circle cx="56" cy="545" r="9" fill="#6A9BCC"/>
+      <circle cx="56" cy="570" r="9" fill="#6A9BCC"/>
+      <circle cx="56" cy="595" r="9" fill="#788C5D"/>
+    </g>
+    <g font-size="11" font-weight="bold" fill="#FAF9F5" text-anchor="middle">
+      <text x="56" y="404">1</text>
+      <text x="56" y="429">2</text>
+      <text x="56" y="454">3</text>
+      <text x="56" y="479">4</text>
+      <text x="56" y="504">5</text>
+      <text x="56" y="549">6</text>
+      <text x="56" y="574">7</text>
+      <text x="56" y="599">8</text>
+    </g>
+    <text x="74" y="405">Normal operation: both nodes read and write.</text>
+    <text x="74" y="430">Node failure: connections to the failed node break; single node left.</text>
+    <text x="74" y="455">Fault detection: heartbeat loss exceeds the threshold, about 7 s.</text>
+    <text x="74" y="480">Arbitration and isolation: vote, IO fence; master switchover and DSS recovery if needed.</text>
+    <text x="74" y="505">Reform: page and lock access is basically blocked during remaster; then redo replay and rollback,</text>
+    <text x="74" y="525">and accesses that do not involve pages under recovery are gradually released.</text>
+    <text x="74" y="550">Single-node operation: full read/write on the survivor, no redundancy.</text>
+    <text x="74" y="575">Failed node recovery: repair, enable CMS, start dss/db, join reform.</text>
+    <text x="74" y="600">Recovered: both nodes read and write again.</text>
+  </g>
+</svg>
