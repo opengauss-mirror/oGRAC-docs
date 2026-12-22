@@ -7,3 +7,4 @@ This directory provides a summary of common failures encountered during the **ru
 ## Common Issues
 
 - [oGRAC Runtime Failure Due to Insufficient System Memory](./running_failure_due_to_insufficient_memory.md)
+- [torage NIC Not Auto-Connected After Node Restart Causing iSCSI Sessions and Shared LUNs Not to Recover](./running_failure_storage_nic_not_autoconnect_after_reboot.md)
