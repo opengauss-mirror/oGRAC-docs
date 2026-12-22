@@ -41,8 +41,11 @@ ALTER DATABASE ADD LOGFILE
  } [ , ... ] 
 );
 
-例如：ALTER DATABASE ADD LOGFILE ( 'testfile1' SIZE 2G BLOCKSIZE 1024);
-      ALTER DATABASE ADD LOGFILE ( '/mnt/dbdata/local/ograc/tmp/data/testfile2' SIZE 2G BLOCKSIZE 1024);
+例如：
+```sql
+ALTER DATABASE ADD LOGFILE ( 'testfile1' SIZE 2G BLOCKSIZE 1024);
+ALTER DATABASE ADD LOGFILE ( '/mnt/dbdata/local/ograc/tmp/data/testfile2' SIZE 2G BLOCKSIZE 1024);
+```
 
 #### 删除redo日志文件
 
@@ -51,9 +54,11 @@ ALTER DATABASE ADD LOGFILE
 删除redo日志文件的命令如下：
 ALTER DATABASE DROP LOGFILE ( 'file_name' );
 
-例如：ALTER DATABASE DROP LOGFILE ( 'testfile1' );
-      ALTER DATABASE DROP LOGFILE ( '/mnt/dbdata/local/ograc/tmp/data/testfile2' );
-
+例如：
+```sql
+ALTER DATABASE DROP LOGFILE ( 'testfile1' );
+ALTER DATABASE DROP LOGFILE ( '/mnt/dbdata/local/ograc/tmp/data/testfile2' );
+```
 #### 注意事项
 
 - 创建和删除REDO必须通过SQL命令，不允许直接操作REDO文件
