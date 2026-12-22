@@ -139,17 +139,6 @@ ls -l /dev/disk/by-id/
 lsblk -d -o NAME,SIZE,TYPE,WWN,MODEL
 ```
 
-确认四块 LUN 分别对应数据盘、Redo 盘、归档盘和 CM 仲裁盘后，使用其实际 WWN 路径创建软链接。将每行示例中的 `/dev/disk/by-id/wwn-0x...` 替换为 `ls -l /dev/disk/by-id/` 输出的该盘完整 WWN 路径；以下命令需要在两台节点上各执行一次。
-
-```shell
-ln -s /dev/disk/by-id/wwn-0x... /dev/dss-disk1 # 数据盘
-ln -s /dev/disk/by-id/wwn-0x... /dev/dss-disk2 # Redo 盘
-ln -s /dev/disk/by-id/wwn-0x... /dev/dss-disk3 # 归档盘
-ln -s /dev/disk/by-id/wwn-0x... /dev/gcc-disk # CM 仲裁盘
-```
-
-如果目标软链接已经存在，先检查其当前指向，再决定是否调整，避免误将其他设备映射到该路径。
-
 四块盘用途说明如下表所示：
 
 | 软链接       | 用途     | DSS 卷   | 建议大小 |
@@ -161,28 +150,49 @@ ln -s /dev/disk/by-id/wwn-0x... /dev/gcc-disk # CM 仲裁盘
 
 > **说明**：`gcc` 为 CM 组件内部名称，与编译器无关。
 
-创建软链接后，在两台节点上分别核对链接目标及对应 WWN，确认磁盘用途与上表一致：
+为避免系统重启或设备重新发现后 `/dev` 下的软链接和权限丢失，使用 udev 规则为四块共享盘创建固定别名并设置访问权限。在两台节点上分别创建 `/etc/udev/rules.d/99-ograc-disks.rules`，将占位符替换为实际 WWN 值：
+```shell
+# dss-disk1 数据盘
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<数据盘WWN>", SYMLINK+="dss-disk1", OWNER="ograc", GROUP="ograc", MODE="0660"
+
+# dss-disk2 Redo 盘
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<Redo盘WWN>", SYMLINK+="dss-disk2", OWNER="ograc", GROUP="ograc", MODE="0660"
+
+# dss-disk3 归档盘
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<归档盘WWN>", SYMLINK+="dss-disk3", OWNER="ograc", GROUP="ograc", MODE="0660"
+
+# gcc-disk CM 仲裁盘
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<仲裁盘WWN>", SYMLINK+="gcc-disk", OWNER="ograc", GROUP="ograc", MODE="0660"
+```
+
+> **说明**：
+> - `<...WWN>` 为占位符，不要直接复制尖括号；匹配值取 `/dev/disk/by-id/` 下 `wwn-0x...` 链接名去掉 `wwn-` 前缀后的值。
+> - `OWNER="ograc"`、`GROUP="ograc"`、`MODE="0660"` 使设备节点仅对数据库用户 `ograc` 可读写，满足 DSS/CM 组件访问共享盘的要求。
+> - `ograc` 用户在 7.1 节 `appctl.sh pre_install` 时创建；本节加载规则时该用户尚不存在，udev 会忽略 `OWNER/GROUP`，仅创建共享盘别名，属主/权限在 7.1 节 `pre_install` 后重新加载规则生效。
+> - 若目标软链接已存在，先确认其当前指向无误后删除，由 udev 规则统一管理，避免旧链接与规则生成的别名不一致。
+
+在两台节点上分别加载并触发 udev 规则，创建共享盘别名：
+
+```shell
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=block
+```
+
+在两台节点上分别核对链接目标及对应 WWN，确认磁盘用途与上表一致：
 
 ```shell
 readlink -f /dev/dss-disk1
 readlink -f /dev/dss-disk2
 readlink -f /dev/dss-disk3
 readlink -f /dev/gcc-disk
+ls -lL /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
 lsblk -d -o NAME,SIZE,TYPE,WWN,MODEL
 ```
 
-两节点应看到相同的四个 LUN WWN，且每个软链接均指向预期的设备。安装过程会初始化这些磁盘，开始安装前请确认盘上没有需要保留的数据。
+两节点应看到相同的四个 LUN WWN，且每个软链接均指向预期的设备。同一别名在两台节点上解析出的 `/dev/sdX` 名称可能不同，以 WWN 对应关系一致为准。共享盘属主/权限（`ograc ograc`、`brw-rw----`）在 7.1 节 `pre_install` 后重新加载 udev 规则时核验。
 
-以 `root` 用户在两台节点上分别将上述四块共享盘的权限设置为 `777`：
+安装过程会初始化这些磁盘，开始安装前请确认盘上没有需要保留的数据。设备重新发现或系统重启后（此时 `ograc` 用户已存在），udev 规则会自动重建共享盘别名并设置 `ograc:ograc`、`0660` 权限，无需手工重新创建软链接或设置权限。
 
-```shell
-chmod 777 /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
-ls -lL /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
-```
-
-`chmod` 会修改软链接最终指向的设备权限；使用 `ls -lL` 核验实际块设备的权限应为 `brwxrwxrwx`，不能仅查看软链接本身的权限。如果配置中使用其他设备路径，请相应替换命令中的路径。
-
-设备重新发现或系统重启后，手工设置的权限可能被重置；再次安装前应重新核验。
 
 ---
 
@@ -354,13 +364,31 @@ https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/skills/ograc-deploy
 安装部署中遇到的常见问题可参见 [oGRAC 安装部署常见问题定位与解决](./installation_deployment_issues.md) 章节。
 ### 7.1 安装节点
 
-在两节点上依次执行，建议等待节点 0 安装完毕后，再进行节点 1 安装。首先执行预安装：
+在两节点上依次执行，建议等待节点 0 安装完毕后，再进行节点 1 安装。
+
+1）临时放开四块共享盘权限：
+
+```shell
+chmod 0666 /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
+```
+> **说明**：pre_install` 前，`ograc` 用户尚未创建，udev 规则中的 `OWNER/GROUP` 还未生效，共享盘属主仍为 `root:disk`。`pre_install` 的共享盘检查会按 `ograc` 用户检查读写权限，因此先临时放开四块共享盘权限
+
+2）执行预安装：
 
 ```shell
 sh appctl.sh pre_install config_params_lun.json
 ```
 
-预安装成功后，执行安装：
+3）`pre_install` 成功后，`ograc` 用户已存在，重新加载并触发 udev 规则：
+
+```shell
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=block
+```
+
+确认四块共享盘属主/权限为 `ograc ograc`、`brw-rw----`。
+
+4）执行安装：
 
 ```shell
 sh appctl.sh install config_params_lun.json
