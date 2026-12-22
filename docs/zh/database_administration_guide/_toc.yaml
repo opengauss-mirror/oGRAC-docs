@@ -37,7 +37,17 @@ sections:
         href: ./performance_tuning_guide/ograc_performance_tuning_guide.md
       - label: 基于鲲鹏服务器的NoF连通性配置指导
         href: ./performance_tuning_guide/nof_configure_guide.md
-  - label: 备份与恢复
+  - label: 高可用与节点故障恢复
+    sections:
+      - label: 高可用架构
+        href: ./high_availability_and_node_recovery/ha_architecture.md
+      - label: 故障检测、仲裁与隔离
+        href: ./high_availability_and_node_recovery/failure_detection_and_isolation.md
+      - label: 节点故障影响与恢复
+        href: ./high_availability_and_node_recovery/node_failure_impact_and_recovery.md
+      - label: 部署建议
+        href: ./high_availability_and_node_recovery/deployment_recommendations.md
+  - label: 备份与数据恢复
     sections:
       - label: 在线备份与离线恢复
         href: ./online_backup_offline_restore.md

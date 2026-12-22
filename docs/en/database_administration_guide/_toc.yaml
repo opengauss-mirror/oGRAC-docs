@@ -35,6 +35,16 @@ sections:
         href: ./performance_tuning_guide/ograc_performance_tuning_guide.md
       - label: NoF Connectivity Configuration Guide Based on Kunpeng Servers
         href: ./performance_tuning_guide/nof_configure_guide.md
+  - label: High Availability and Node Failure Recovery
+    sections:
+      - label: High Availability Architecture
+        href: ./high_availability_and_node_recovery/ha_architecture.md
+      - label: Fault Detection, Arbitration, and Isolation
+        href: ./high_availability_and_node_recovery/failure_detection_and_isolation.md
+      - label: Node Failure Impact and Recovery
+        href: ./high_availability_and_node_recovery/node_failure_impact_and_recovery.md
+      - label: Deployment Recommendations
+        href: ./high_availability_and_node_recovery/deployment_recommendations.md
   - label: Fault Diagnosis
     sections:   
       - label: WSR Report

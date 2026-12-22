@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="520" viewBox="0 0 1040 520" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, SimHei, sans-serif" font-size="14">
+  <defs>
+    <marker id="arrowAxis" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L12,6 L0,12 z" fill="#5E5D59"/>
+    </marker>
+    <marker id="arrowCurve" markerWidth="14" markerHeight="14" refX="11" refY="7" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L14,7 L0,14 z" fill="#3D3D3A"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="520" fill="#FAF9F5"/>
+
+  <!-- 纵轴标题与刻度 -->
+  <text x="22" y="210" transform="rotate(-90 22 210)" text-anchor="middle" font-weight="bold" fill="#141413">数据库可用性</text>
+  <text x="196" y="95" text-anchor="end" fill="#141413">完整（双节点读写）</text>
+  <text x="196" y="215" text-anchor="end" fill="#141413">部分（单节点读写）</text>
+  <text x="196" y="335" text-anchor="end" fill="#141413">无</text>
+
+  <g transform="translate(80 0)">
+    <line x1="120" y1="90" x2="945" y2="90" stroke="#B0AEA5" stroke-dasharray="3 5"/>
+    <line x1="120" y1="210" x2="945" y2="210" stroke="#B0AEA5" stroke-dasharray="3 5"/>
+
+    <!-- 阴影：故障检测/仲裁期间部分访问阻塞 -->
+    <rect x="270" y="210" width="182" height="120" fill="#6A9BCC" fill-opacity="0.16"/>
+    <text x="358" y="268" text-anchor="middle" fill="#3D6A96">涉及故障节点资源</text>
+    <text x="358" y="290" text-anchor="middle" fill="#3D6A96">的访问可能阻塞</text>
+    <!-- 阴影：reform期间 -->
+    <path d="M452,210 Q460,210 461.9,217.8 L473.1,262.2 Q475,270 483,270 L567,270 Q575,270 578.6,262.8 L601.4,217.2 Q605,210 613,210 L625,210 L625,330 L452,330 Z" fill="#D97757" fill-opacity="0.25"/>
+    <text x="535" y="305" text-anchor="middle" fill="#A8482B" font-weight="bold">remaster期间</text>
+    <text x="535" y="323" text-anchor="middle" fill="#A8482B" font-size="12">页面/锁访问基本阻塞</text>
+    <rect x="790" y="240" width="40" height="90" fill="#6A9BCC" fill-opacity="0.16"/>
+
+    <!-- 横轴 -->
+    <line x1="120" y1="330" x2="948" y2="330" stroke="#5E5D59" stroke-width="2" marker-end="url(#arrowAxis)"/>
+    <text x="530" y="355" text-anchor="middle" fill="#141413">时间</text>
+
+    <!-- 可用性曲线 -->
+    <path fill="none" stroke="#3D3D3A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"
+      d="M120,90 L202,90 Q210,90 213.6,97.2 L266.4,202.9 Q270,210 278,210 L452,210 Q460,210 461.9,217.8 L473.1,262.2 Q475,270 483,270 L567,270 Q575,270 578.6,262.8 L601.4,217.2 Q605,210 613,210 L700,210"/>
+    <!-- 时间省略 -->
+    <line x1="702" y1="219" x2="712" y2="201" stroke="#3D3D3A" stroke-width="3" stroke-linecap="round"/>
+    <line x1="716" y1="219" x2="726" y2="201" stroke="#3D3D3A" stroke-width="3" stroke-linecap="round"/>
+    <path fill="none" stroke="#3D3D3A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"
+      d="M726,210 L752,210 Q760,210 765.7,215.7 L784.3,234.3 Q790,240 798,240 L822,240 Q830,240 833,232.6 L887,97.4 Q890,90 898,90 L944,90" marker-end="url(#arrowCurve)"/>
+
+    <!-- 阶段编号（颜色表示状态：绿=完整，蓝=部分，赤陶=基本阻塞） -->
+    <g stroke="#FAF9F5" stroke-width="2">
+      <circle cx="165" cy="90" r="13" fill="#788C5D"/>
+      <circle cx="240" cy="150" r="13" fill="#6A9BCC"/>
+      <circle cx="320" cy="210" r="13" fill="#6A9BCC"/>
+      <circle cx="400" cy="210" r="13" fill="#6A9BCC"/>
+      <circle cx="525" cy="270" r="13" fill="#D97757"/>
+      <circle cx="650" cy="210" r="13" fill="#6A9BCC"/>
+      <circle cx="810" cy="240" r="13" fill="#6A9BCC"/>
+      <circle cx="915" cy="90" r="13" fill="#788C5D"/>
+    </g>
+    <g text-anchor="middle" font-size="13" font-weight="bold" fill="#FAF9F5">
+      <text x="165" y="95">1</text>
+      <text x="240" y="155">2</text>
+      <text x="320" y="215">3</text>
+      <text x="400" y="215">4</text>
+      <text x="525" y="275">5</text>
+      <text x="650" y="215">6</text>
+      <text x="810" y="245">7</text>
+      <text x="915" y="95">8</text>
+    </g>
+
+    <!-- 窗口标注 -->
+    <text x="540" y="160" text-anchor="middle" fill="#141413" font-weight="bold">业务影响窗口：十几秒至数十秒</text>
+    <text x="540" y="180" text-anchor="middle" fill="#5E5D59" font-size="12">（与仲裁、主节点切换、故障节点redo量有关）</text>
+    <text x="670" y="250" text-anchor="middle" fill="#A8482B">无冗余运行，</text>
+    <text x="670" y="270" text-anchor="middle" fill="#A8482B">需尽快恢复故障节点</text>
+  </g>
+
+  <!-- 图例 -->
+  <line x1="40" y1="375" x2="1000" y2="375" stroke="#E8E6DC"/>
+  <g font-size="14" fill="#141413">
+    <g stroke="#FAF9F5" stroke-width="1.5">
+      <circle cx="66" cy="400" r="9" fill="#788C5D"/>
+      <circle cx="66" cy="425" r="9" fill="#6A9BCC"/>
+      <circle cx="66" cy="450" r="9" fill="#6A9BCC"/>
+      <circle cx="66" cy="475" r="9" fill="#6A9BCC"/>
+      <circle cx="546" cy="400" r="9" fill="#D97757"/>
+      <circle cx="546" cy="445" r="9" fill="#6A9BCC"/>
+      <circle cx="546" cy="470" r="9" fill="#6A9BCC"/>
+      <circle cx="546" cy="495" r="9" fill="#788C5D"/>
+    </g>
+    <g font-size="11" font-weight="bold" fill="#FAF9F5" text-anchor="middle">
+      <text x="66" y="404">1</text>
+      <text x="66" y="429">2</text>
+      <text x="66" y="454">3</text>
+      <text x="66" y="479">4</text>
+      <text x="546" y="404">5</text>
+      <text x="546" y="449">6</text>
+      <text x="546" y="474">7</text>
+      <text x="546" y="499">8</text>
+    </g>
+    <text x="84" y="405">正常运行：两节点同时读写。</text>
+    <text x="84" y="430">节点故障：故障节点上的连接断开，集群降为单节点。</text>
+    <text x="84" y="455">故障检测：心跳连续丢失超过阈值，约7秒。</text>
+    <text x="84" y="480">仲裁与隔离：投票、IO fence，必要时切换主节点、恢复DSS。</text>
+    <text x="564" y="405">reform：remaster期间页面和锁访问基本阻塞，随后回放redo、</text>
+    <text x="564" y="425">回滚事务，不涉及待恢复页面的访问逐步放开。</text>
+    <text x="564" y="450">单节点运行：存活节点恢复完整读写，但没有冗余。</text>
+    <text x="564" y="475">故障节点恢复：修复、启用CMS、拉起dss/db、join reform。</text>
+    <text x="564" y="500">恢复：两节点重新同时读写。</text>
+  </g>
+</svg>
