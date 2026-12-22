@@ -11,9 +11,9 @@
 
   <!-- 纵轴标题与刻度 -->
   <text x="22" y="210" transform="rotate(-90 22 210)" text-anchor="middle" font-weight="bold" fill="#141413">数据库可用性</text>
-  <text x="196" y="95" text-anchor="end" fill="#141413">完整（双节点读写）</text>
-  <text x="196" y="215" text-anchor="end" fill="#141413">部分（单节点读写）</text>
-  <text x="196" y="335" text-anchor="end" fill="#141413">无</text>
+  <text x="44" y="95" fill="#141413">完整（双节点读写）</text>
+  <text x="44" y="215" fill="#141413">部分（单节点读写）</text>
+  <text x="44" y="335" fill="#141413">无</text>
 
   <g transform="translate(80 0)">
     <line x1="120" y1="90" x2="945" y2="90" stroke="#B0AEA5" stroke-dasharray="3 5"/>
