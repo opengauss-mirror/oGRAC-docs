@@ -23,7 +23,7 @@
 
 ## 1. 适用场景
 
-`dual_ctl` 覆盖以下日常操作：
+主备切换命令适用于串行刷盘双集群。其他操作的适用范围见[双集群操作说明](../../characteristic_description/dual_cluster_description/dual_cluster_operations_guide.md#刷盘模式与适用范围)。
 
 | 命令 | 作用 | 是否修改环境 |
 |---|---|---|
@@ -158,7 +158,9 @@ dual_ctl [-D DATA_DIR] 命令 ...
 ./dual_ctl stat
 ```
 
-### 4.2 主库节点输出
+### 4.2 串行刷盘输出示例
+
+#### 主库节点
 
 主库节点会显示：
 
@@ -209,7 +211,7 @@ DESTINATION
 - `FLUSH_LAG`、`REPLAY_LAG` 是否收敛
 - `DEST_2/DEST_3` 是否符合当前拓扑
 
-### 4.3 备库节点输出
+#### 备库节点
 
 备库节点会显示：
 
@@ -232,6 +234,10 @@ REPLAY_LSN
 - RFS 是否为 `STREAMING`
 - `PRIMARY_CURR_POINT` 和 `FLUSH_POINT` 是否推进
 - MRP 是否为 `OPEN`，`REPLAY_POINT` 是否推进
+
+### 4.3 并行刷盘输出说明
+
+在主、备节点分别执行 `dual_ctl stat`，先查看并行复制源状态，再按日志分组检查各通道的复制进度。状态判读见[并行刷盘巡检步骤](../../characteristic_description/dual_cluster_description/dual_cluster_operations_guide.md#42-并行刷盘)。
 
 ### 4.4 特殊情况
 
@@ -360,6 +366,7 @@ ARCHIVE_DEST_2           service=<S0_IP>:19700  同左                 无需重
 | 参数 | 适用角色 | 生效方式 | 说明 |
 |---|---|---|---|
 | `ENABLE_DUAL_CLUSTER` | 主/备 | 重启 | `TRUE/FALSE` |
+| `PARA_LOG_DUAL_CLUSTER_CHANNELS` | 主/备 | 重启 | 0～24，默认 0，控制并行刷盘时发送端的 redo 复制通道数 |
 | `REPL_ADDR` | 主/备 | 重启 | 本机复制监听地址，IP 列表 |
 | `REPL_PORT` | 主/备 | 重启 | 1024–65535 |
 | `REPL_TRUST_HOST` | 主/备 | 立即 | 允许的复制对端 IP 列表 |
@@ -367,7 +374,7 @@ ARCHIVE_DEST_2           service=<S0_IP>:19700  同左                 无需重
 | `RCY_NODE_READ_BUF_SIZE` | 主/备 | 重启 | 2–10 |
 | `DTC_RCY_PARAL_BUF_LIST_SIZE` | 主/备 | 重启 | 2–8192，且必须是 2 的幂 |
 | `REPL_WAIT_TIMEOUT` | 主/备 | 立即 | 3–4294967295 |
-| `_RCY_PAGE_PARALLEL` | 主/备配置，备端回放使用 | 重启 | 0–1；开启页级并行回放 |
+| `_RCY_PAGE_PARALLEL` | 主/备配置，备端回放使用 | 重启 | 0 表示关闭，1 表示开启。并行刷盘双集群仅支持 0 |
 | `LOG_REPLAY_PROCESSES` | 主/备 | 重启 | 双集群 1–512；未开启双集群时数据库上限 128 |
 | `_RCY_PP_PARSERS` | 主/备配置，备端回放使用 | 在线更新 | 1–16；解析线程数在下次启动页级并行回放时采用 |
 | `ARCHIVE_DEST_n` | 仅主库 | 立即 | `n=1–10`；`location=path` 或 `service=host:port [属性]` |
@@ -384,7 +391,7 @@ ARCHIVE_DEST_2           service=<S0_IP>:19700  同左                 无需重
 
 #### 回放参数的版本与配置要求
 
-执行 `dual_ctl help set-params` 确认支持的参数。列表中没有上述参数时，使用数据库支持的 SQL，或停库后编辑配置文件。
+执行 `dual_ctl help set-params` 确认支持的参数。列表中没有上述参数时，使用数据库支持的 SQL，或停库后编辑配置文件。以下开启页级并行回放的示例仅适用于串行刷盘双集群。
 
 ```bash
 ./dual_ctl set-params \
@@ -599,13 +606,13 @@ PRIMARY_REPL_ADDR 只能在备集群 node0 设置
 
 | 参数 | 默认值 | 说明 |
 |---|---|---|
-| `--parallelism` | `4` | BUILD 并行度，1–16 |
+| `--parallelism` | `4` | BUILD 并行度，1–16。并行刷盘时，redo 复制通道数由主节点的 `PARA_LOG_DUAL_CLUSTER_CHANNELS` 单独控制 |
 | `--timeout` | `86400` | 等待 BUILD SQL 返回的秒数，0 表示不超时 |
 | `--verify-timeout` | `120` | BUILD 返回后核对本地备库状态的秒数 |
 | `--s1-timeout` | `600` | 等待 S1 db 资源 ONLINE 的秒数 |
 | `--yes` | 无 | 跳过交互确认 |
 
-不指定 `--parallelism` 时工具默认使用 4；支持新版提示的工具会在确认前显示本次实际并行度，例如“确认以并行度 4 执行双集群全量并行 BUILD？”。指定其他值时以实际值为准，`--yes` 跳过交互确认。手工 SQL `BUILD STANDBY DATABASE;` 默认并行度为 1。
+未指定 `--parallelism` 时，`dual_ctl build` 的默认并行度为 4。指定该参数后，工具按指定的并行度执行。使用 `--yes` 可跳过交互确认。直接执行 SQL 语句 `BUILD STANDBY DATABASE;` 时，默认并行度为 1。
 
 ### 8.4 BUILD 流程
 
@@ -690,6 +697,7 @@ BUILD 日志写入：
 
 ### 9.2 前置条件
 
+- 主备集群均采用串行刷盘；
 - 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
 - 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
 - 没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明、提升失败或仍在回放收尾时，先核对各节点角色和日志并完成恢复，不直接重试；
@@ -746,6 +754,7 @@ BUILD 日志写入：
 
 ### 10.2 前置条件
 
+- 主备集群均采用串行刷盘；
 - 执行实例必须处于 `OPEN / PHYSICAL_STANDBY`，未启用 RAFT；不能在 `NOMOUNT` 或 `MOUNT` 状态提交切换；
 - 备集群当前 reform 已完成、成员视图稳定；节点正在加入、退出或 master 变化时，待集群稳定后重新检查；
 - 没有其他 BUILD、Switchover、Failover 正在执行；上次切换结果不明、提升失败或仍在回放收尾时，先核对各节点角色和日志并完成恢复，不直接重试；
@@ -795,7 +804,7 @@ BUILD 日志写入：
 
 ## 11. 主备集群各两个节点的典型操作顺序
 
-以下以主集群 P0/P1、备集群 S0/S1 为例。四个节点均须完成《双集群搭建指南》的基础安装、存储及网络准备。先在四个实例的 `cfg/ogracd.ini` 设置文本 `ENABLE_DUAL_CLUSTER = TRUE`；主节点重启后核对运行值，备节点在 NOMOUNT 启动前配置完成。
+以下以主集群 P0/P1、备集群 S0/S1 为例。四个节点均须完成[双集群搭建指南](../../characteristic_description/dual_cluster_description/dual_cluster_setup_guide.md)中的前置准备，包括并行刷盘时对同步目的端的配置要求。先在四个实例的 `cfg/ogracd.ini` 设置文本 `ENABLE_DUAL_CLUSTER = TRUE`；主节点重启后核对运行值，备节点在 NOMOUNT 启动前配置完成。
 
 ### 11.1 主集群配置复制监听
 
@@ -920,12 +929,7 @@ S0、S1：
 ./dual_ctl stat
 ```
 
-重点确认：
-
-- 主库两路发送流 `STREAMING`
-- 备库对应 RFS `STREAMING`
-- `FLUSH_LAG`、`REPLAY_LAG` 收敛
-- 数据一致性
+按[日常巡检](../../characteristic_description/dual_cluster_description/dual_cluster_operations_guide.md#4-日常巡检)中对应刷盘模式的步骤，逐源核对两路复制状态、回放进度及数据一致性。
 
 ---
 

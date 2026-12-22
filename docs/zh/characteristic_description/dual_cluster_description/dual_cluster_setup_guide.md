@@ -15,7 +15,7 @@
 - S0、S1 作为 `PHYSICAL_STANDBY / OPEN / READ ONLY`；
 - 通过 S0 完成首次全量 BUILD；
 - 最终形成 `P0 → S0`、`P1 → S1` 的两路节点一一对应的 redo 复制；
-- 两路 RFS 为 `STREAMING`，数据追平。
+- 主库持续写入时，两路日志均能传输到对应的备节点，备库回放进度持续推进。
 
 阅读约定：
 
@@ -37,7 +37,9 @@
 其他前置条件：
 
 - 未启用 RAFT（默认未启用）；本文的双集群 BUILD、Switchover、Failover 不支持 RAFT 模式。
-
+- 安装前核对[刷盘模式与适用范围](dual_cluster_operations_guide.md#刷盘模式与适用范围)。如需主备切换或页级并行回放（PP），请选择串行刷盘；
+- 主备各节点须采用相同的刷盘模式。采用并行刷盘时，安装前须确认各节点的 CPU Group 数量一致，以保证日志分组布局一致。建议主备节点采用相同的硬件配置和 NUMA 拓扑；
+- 并行刷盘双集群不支持 DBStor 和 RBP 运行时分析（`RBP_RT_ANALYSIS`）；
 - 每个集群有独立的 `vg1`（数据）、`vg2`（redo）、`vg3`（归档）和 `gcc_home`；
 - 主备集群使用不同的底层 LUN，避免 DSS/SCSI-PR 冲突；
 - 主备网络可达，复制端口已在防火墙/安全组放通；
@@ -82,6 +84,7 @@
 - 使用 `1024–65535` 范围内未被占用的 TCP 端口；
 - 同一集群的两个节点可以使用相同的 `REPL_PORT`，因为节点 IP 不同；本文 P0/P1 都用 `19600`，S0/S1 都用 `19700`；
 - 主备集群可以使用相同端口；示例分别使用 `19600` 和 `19700`，区分排障，不是强制要求；
+- 并行刷盘时，复制通道使用 TCP 或 TLS，共用同一复制监听端口。通道数由主节点的 `PARA_LOG_DUAL_CLUSTER_CHANNELS` 控制；
 - `ARCHIVE_DEST_n` 的 `service=host:port` 中，`host:port` 填写**目标备节点**的 `REPL_ADDR:REPL_PORT`；
 - `PRIMARY_REPL_ADDR` 是主集群当前 reform master 的 `REPL_ADDR:REPL_PORT`；
 - `REPL_TRUST_HOST` 填写对端复制源 IP 地址；
@@ -97,10 +100,29 @@
 + 首次全量 BUILD 会恢复备集群的控制文件和数据。操作前确认目标是 S0，且备集群数据盘专用于此次搭建。
 + 每台物理机使用本机实际的 `ograc_home` 和 `data_root`。独立主机可以使用相同的路径字符串、复制端口号和 `_SHM_KEY`。同一主机运行多套实例时，要区分目录，并避免监听端点和共享内存键冲突。
 
+采用并行刷盘时，按下表逐节点核对。已启动的实例可按[操作前检查](dual_cluster_operations_guide.md#31-每个节点执行)查询运行值。尚未启动的备节点先检查配置文件，启动后再核对运行值。
+
+| 检查项 | 要求 |
+|---|---|
+| CPU Group 数量 | 核对各节点启动日志中的 `hw_topo` 记录。若记录包含 `cluster`，取其值；否则取 `numa` 的值。四个节点的分组数须一致。 |
+| `ENABLE_PARA_LOG_FLUSH` | 主备各节点均为 `TRUE`，安装时指定。 |
+| `ENABLE_DUAL_CLUSTER` | 主备各节点均为 `TRUE`，主节点按第 2 节配置，备节点按第 4 节配置。 |
+| `_RCY_PAGE_PARALLEL` | 保持为 `0`，并行刷盘双集群不支持页级并行回放。 |
+
 ### 2. 配置 P0、P1 的复制监听
 
 参数生效规则见[《双集群操作说明》第 3.4 节](dual_cluster_operations_guide.md#34-参数生效的判断)。`ENABLE_DUAL_CLUSTER`、`PRIMARY_REPL_ADDR`、`RCY_NODE_READ_BUF_SIZE`、`DTC_RCY_PARAL_BUF_LIST_SIZE` 均需重启对应数据库实例生效。普通参数设置修改 `REPL_ADDR`、`REPL_PORT` 也需重启；下文的 `REPLICATION ON` 是专门在线更新监听的操作。直接编辑 `ogracd.ini` 不会更新运行值，即使参数本身支持在线修改，也应在下一次启动后核验，或改用受支持的在线 SQL。
-下列两种监听配置方法任选其一。无论采用哪种方法，先在 P0、P1 的 `cfg/ogracd.ini` 中设置文本 `ENABLE_DUAL_CLUSTER = TRUE`，按部署流程重启对应实例，并查询 `SYS.DV_PARAMETERS` 确认该参数的 `RUNTIME_VALUE=TRUE`。确认主集群当前 reform master 是 P0 还是 P1，后续 S0 的 `PRIMARY_REPL_ADDR` 要指向该节点。
+
+下列两种监听配置方法任选其一。先在 P0、P1 的 `cfg/ogracd.ini` 中设置 `ENABLE_DUAL_CLUSTER = TRUE`。
+
+新建并行刷盘集群首次启用双集群时，如未显式指定保护模式，默认采用最大保护。按本文的 `QUORUM_ANY=0` 配置，**首次重启前**须为每个主节点配置并启用至少一个适用于主库角色的 `SYNC` 目的端。若使用第 3 节的临时路由，确认 `DEST_2` 可用于本次部署后，在 P0、P1 的配置文件中分别设置：
+
+```properties
+ARCHIVE_DEST_2 = service=<S0_IP>:19700
+ARCHIVE_DEST_STATE_2 = ENABLE
+```
+
+采用方法一时，完成监听配置后重启实例。采用方法二时，先重启实例，再执行监听配置 SQL。重启后查询 `SYS.DV_PARAMETERS`，确认 `ENABLE_DUAL_CLUSTER` 的 `RUNTIME_VALUE` 为 `TRUE`。核对主集群当前的 reform master，后续将 S0 的 `PRIMARY_REPL_ADDR` 设置为该节点的复制监听地址。
 
 #### 方法一：修改配置文件
 在 P0、P1 的 `ogracd.ini` 中分别设置各自的监听 IP。完成本节所有文件参数修改后，按部署流程重启对应数据库实例，再核对运行值和监听端口。若前面已为 `ENABLE_DUAL_CLUSTER` 重启过，但随后又修改了文件，仍需重新启动以加载后续修改。
@@ -155,8 +177,15 @@ ALTER SYSTEM SET REPLICATION ON '<P1_IP>:19600';
 以下示例采用 `QUORUM_ANY=0`。目的端仅配置 `service=host:port` 时，默认属性为 `SYNC + NOAFFIRM`，接收端在持久化后返回确认。新建环境应按保护目标显式配置复制属性，并逐主节点核对保护模式；调整路由、配置反向复制或重建旧主时，保留原目的端的完整属性（如 `SYNC AFFIRM`）。
 在本文每个主节点仅一个活动目的端的拓扑下，保护模式、连接状态及其他条件相同时，`SYNC AFFIRM` 与 `SYNC NOAFFIRM` 在需要同步等待时都等待唯一备端的持久化确认，生产环境建议显式配置 `SYNC AFFIRM`。
 
-先查询 `SYS.DV_DATABASE.PROTECTION_MODE`。若返回 `MAXIMUM_PROTECTION` 且即将停用最后一个 SYNC 目的端，先按变更方案降为 `MAXIMIZE PERFORMANCE`，记录保护降级；BUILD 完成、复制恢复并验证后再恢复原保护模式。
-BUILD 期间 S1 的数据库还没有启动，两路 redo 都先配置为发往 S0。确认 `DEST_2` 和 `DEST_3` 专用于此次双集群部署，再在 **P0 和 P1 各执行一次**：
+先在 P0、P1 分别查询并记录当前保护模式：
+
+```sql
+SELECT PROTECTION_MODE FROM SYS.DV_DATABASE;
+```
+
+若返回 `MAXIMUM_PROTECTION`，且下列 `DEFER` 操作会停用最后一个同步目的端，须先按[保护模式变更步骤](dual_cluster_operations_guide.md#54-修改保护模式)临时降为 `MAXIMIZE PERFORMANCE`，记录保护降级。两路复制恢复并通过第 8 节验证后，再恢复原保护模式。
+
+BUILD 期间 S1 尚未启动，P0 和 P1 先将 redo 日志发送到 S0。确认 `DEST_2` 和 `DEST_3` 专用于本次部署后，在 P0、P1 上分别执行以下操作。修改已有目的端地址时，保留原有复制属性。
 
 ```sql
 ALTER SYSTEM SET ARCHIVE_DEST_STATE_2='DEFER';
@@ -307,28 +336,47 @@ SELECT * FROM SYS.DV_ARCHIVE_DEST_STATUS;
 
 预期 P0 的活动目标是 `<S0_IP>:19700`，P1 的活动目标是 `<S1_IP>:19700`，且两路均可用。
 
-在 S0 和 S1 分别检查数据库状态及接收流：
+在 S0 和 S1 分别检查数据库状态：
 
 ```sql
 SELECT * FROM SYS.DV_REPL_STATUS;
 
 SELECT NAME, STATUS, OPEN_STATUS, DATABASE_ROLE, LOG_MODE FROM SYS.DV_DATABASE;
-
-SELECT PROCESS, STATUS, FLUSH_POINT, PRIMARY_CURR_POINT, REPLAY_POINT, REPLAY_LSN, NODE_ID FROM SYS.DV_STANDBYS;
 ```
 
-预期两台备库均为 `OPEN`、`READ ONLY`、`PHYSICAL_STANDBY`，日志模式为 `ARCHIVELOG`。在 `DV_STANDBYS` 中，S0 的活动 `RFS / STREAMING` 来自 `NODE_ID=0`，S1 的来自 `NODE_ID=1`。`NODE_ID` 表示主端 redo 源节点。
+预期两台备库均为 `OPEN`、`READ ONLY`、`PHYSICAL_STANDBY`，日志模式为 `ARCHIVELOG`。
 
-### 8. 在主库查看同步进度
+### 8. 验证复制进度
+
+核对 P0 的发送目标为 `<S0_IP>:19700`、P1 的发送目标为 `<S1_IP>:19700`。根据刷盘方式选择以下一种检查方法。
+
+#### 串行刷盘
+
 在 P0、P1 分别查询：
 
 ```sql
 SELECT * FROM SYS.DV_HA_SYNC_INFO;
 ```
 
-核对 P0 的发送目标为 `<S0_IP>:19700`、P1 的发送目标为 `<S1_IP>:19700`。两路活动发送流应为 `SHIFTING`，`NET_MODE` 与配置一致。有写入时连续观察 `PEER_FLUSH_POINT` 和延迟变化。`FLUSH_LAG=-1` 表示尚无有效落盘信息。其他发送状态下的零延迟可能是默认值。回放进度在备集群当前 reform master 上查看 MRP。
+两路活动发送流应为 `SHIFTING`，`NET_MODE` 与配置一致。有写入时连续观察 `PEER_FLUSH_POINT` 和延迟变化。`FLUSH_LAG=-1` 表示尚无有效落盘信息。其他发送状态下的零延迟可能是默认值。回放进度在备集群当前 reform master 上查看 MRP。
 
-### 9. 后续操作
+在 S0、S1 分别查询：
+
+```sql
+SELECT PROCESS, STATUS, FLUSH_POINT, PRIMARY_CURR_POINT, REPLAY_POINT, REPLAY_LSN, NODE_ID FROM SYS.DV_STANDBYS;
+```
+
+在 `DV_STANDBYS` 中，S0 的活动 `RFS / STREAMING` 来自 `NODE_ID=0`，S1 的来自 `NODE_ID=1`。`NODE_ID` 表示主端 redo 源节点。
+
+#### 并行刷盘
+
+按[并行刷盘巡检步骤](dual_cluster_operations_guide.md#42-并行刷盘)检查两路复制。确认 S0 接收来自 P0 的日志，S1 接收来自 P1 的日志，并检查各日志分组的持久化进度。
+
+#### 核对保护模式
+
+若第 3 节临时调整过保护模式，完成上述两路复制检查后，请按[修改保护模式](dual_cluster_operations_guide.md#54-修改保护模式)恢复原设置。在 P0、P1 上分别查询 `SYS.DV_DATABASE.PROTECTION_MODE`，确认与变更前的记录一致。
+
+### 9. 串行刷盘下的主备切换
 
 #### 9.1 switchover
 
@@ -455,7 +503,7 @@ SELECT * FROM SYS.DV_HA_SYNC_INFO;
 
 **3. 旧主重建为新备**
 
-以下以 S0、S1 作为提升后的新主集群、P0、P1 作为重建目标为例；实际节点角色以现场为准。全量 BUILD 会覆盖 P0/P1 的旧数据库数据，执行前确认目标存储归属及旧数据的保留需求。集群模式在新备 node0 做全量 BUILD，`INCREMENT` 和 `REPAIR` 在集群模式下不支持。
+以下以 S0、S1 为新主集群，P0、P1 为重建目标。全量 BUILD 会覆盖目标库的旧数据。执行前，查询新主集群各节点的 `SYS.DV_DATABASE.DATABASE_ROLE`，确认均为 `PRIMARY`，并核对重建目标的存储归属及旧数据保留要求。集群模式下，在新备集群 node0 执行全量 BUILD，不支持 `INCREMENT` 和 `REPAIR`。
 
 P0、P1 保持业务入口隔离并停止数据库实例，按[重新 BUILD 前清理](dual_cluster_operations_guide.md#75-重新-build-前清理)处理原主的旧控制文件、数据文件、redo、旧归档和本地 BUILD 进度文件，再开始以下配置与构建步骤。DSS 卷组及 CMS/GCC 基础设施保留。
 
