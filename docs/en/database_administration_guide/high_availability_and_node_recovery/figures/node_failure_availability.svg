@@ -11,9 +11,9 @@
 
   <!-- Y axis title and ticks -->
   <text x="22" y="210" transform="rotate(-90 22 210)" text-anchor="middle" font-weight="bold" fill="#141413">Database Availability</text>
-  <text x="196" y="95" text-anchor="end" fill="#141413">Full (2 nodes)</text>
-  <text x="196" y="215" text-anchor="end" fill="#141413">Partial (1 node)</text>
-  <text x="196" y="335" text-anchor="end" fill="#141413">None</text>
+  <text x="44" y="95" fill="#141413">Full (2 nodes)</text>
+  <text x="44" y="215" fill="#141413">Partial (1 node)</text>
+  <text x="44" y="335" fill="#141413">None</text>
 
   <g transform="translate(80 0)">
     <line x1="120" y1="90" x2="945" y2="90" stroke="#B0AEA5" stroke-dasharray="3 5"/>
