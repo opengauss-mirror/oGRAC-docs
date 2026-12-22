@@ -14,7 +14,7 @@ Creates a database user account.
 
 -- Permission capacity: A single user can hold object permissions for up to 2048 × 2048 objects.
 
--- Name uniqueness: The username must not duplicate any existing username or role name in the database. Otherwise, the system returns the error message: "user *name* already exists".
+-- Name uniqueness: If a user or role with the specified name already exists in the database, `CREATE USER` returns error `OG-00753`.
 
 -- When creating a user, a username and an initial password must be specified. The user is required to change the password upon first login.
 

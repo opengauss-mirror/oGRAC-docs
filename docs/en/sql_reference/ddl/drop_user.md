@@ -10,7 +10,7 @@ Drops a database user account.
 
 -- Permission requirement: The operator who executes the user drop statement must have the `DROP USER` system privilege.
 
--- Existence check: If the user to be dropped does not exist and the `IF EXISTS` option is not specified in the statement, the system returns the error message "user name does not exist".
+-- Existence check: If the user does not exist, `DROP USER` returns error `OG-00781` and `DROP USER IF EXISTS` succeeds.
 
 -- Operation restriction: This drop operation cannot be performed during database restart and rollback.
 

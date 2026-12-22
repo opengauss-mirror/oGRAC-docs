@@ -30,20 +30,21 @@ CREATE ROLE role_name [ IDENTIFIED BY password [ ENCRYPTED ]]
 
 - **role_name**: If the role name contains spaces or special characters other than #$_, the role name must be enclosed in backticks (``) or double quotation marks ("").
 
-- **IDENTIFIED BY**: The created role uses a password. `IDENTIFIED BY` is followed by the specific password content.
+- **IDENTIFIED BY**: Sets a password for the role. Omitting this clause creates a role without a password.
 
-- **password**: A reserved attribute that is not yet in use.
+- **password**: The role password. If you omit `ENCRYPTED`, the database checks the plaintext password against the following rules and encrypts it before storage.
 
-- **ENCRYPTED**: Indicates whether the specified password is encrypted. If it is encrypted, password specification verification is not required.
+  - The password must contain 8 to 64 printable ASCII characters. Semicolons (`;`) are prohibited.
+  - It must include at least three character types from uppercase letters, lowercase letters, digits, and special characters (including spaces).
+  - It must differ from both the role name and the reversed role name, ignoring case, and pass the password blacklist check.
 
-  Roles created using `ENCRYPTED` must log in with a plaintext password, so this method is not recommended for creating roles.
+- **ENCRYPTED**: Indicates that `password` is already encrypted. The database stores the supplied value directly and skips the plaintext password checks above.
 
 ## Examples
 
--- Delete the role role_explorer.
+Create the `role_explorer` role and then drop it.
 
-DROP ROLE role_explorer;
-
--- Create the role role_explorer.
-
+```sql
 CREATE ROLE role_explorer;
+DROP ROLE role_explorer;
+```

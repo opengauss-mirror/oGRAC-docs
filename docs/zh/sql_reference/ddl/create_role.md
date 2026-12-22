@@ -28,19 +28,21 @@ CREATE ROLE role_name [ IDENTIFIED BY password [ ENCRYPTED ]]
 
 - **role_name**: 如果角色名称包括 #$_ 以外的空格或者特殊字符，那么角色名称应使用反引号（``）或双引号（""）括起来。
 
-- **IDENTIFIED BY**: 创建的角色使用密码。IDENTIFIED BY 后面为具体的密码内容。
+- **IDENTIFIED BY**: 为角色设置密码。省略该子句时，创建的角色没有密码。
 
-- **password**: 暂未使用的预留属性。
+- **password**: 角色密码。省略 `ENCRYPTED` 时，系统按以下规则校验明文密码，校验通过后加密保存。
 
-- **ENCRYPTED**: 标识指定的密码是否为密文，如果为密文则不需要校验密码规范。
-  使用 ENCRYPTED 创建的角色需要使用明文密码登录，因此不建议采用该种方式创建角色。
+  - 长度为 8～64 个字符，仅允许使用可打印的 ASCII 字符，分号（`;`）除外。
+  - 至少包含大写字母、小写字母、数字、特殊字符（含空格）四类字符中的三类。
+  - 不得与角色名或倒序的角色名相同（比较时忽略大小写），且须通过密码黑名单检查。
+
+- **ENCRYPTED**: 表示 `password` 已是密文。系统直接保存该密文，跳过上述明文密码校验。
 
 ## 示例
 
---删除角色role_explorer。
+创建角色 `role_explorer`，然后删除该角色。
 
-DROP ROLE role_explorer;
-
---创建角色role_explorer。
-
+```sql
 CREATE ROLE role_explorer;
+DROP ROLE role_explorer;
+```
