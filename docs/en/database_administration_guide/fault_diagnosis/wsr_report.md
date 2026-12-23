@@ -18,13 +18,11 @@ Execute the following command to query the operations related to generating a WS
     
     The syntax of generating a WSR report is as follows: 
 
-        Format:  WSR snap_id1 snap_id2 "FILENAME" [ shard ] 
-        Format:  WSR starttime endtime "FILENAME" 
+        Format:  WSR snap_id1 snap_id2 [ "FILENAME" ]
+        Format:  WSR "starttime" "endtime" [ "FILENAME" ]
                 snap_id1 and snap_id2 indicate the IDs of the start and end snapshots, respectively. FILENAME is optional.
                 If no snapshot is generated, you can specify the start time and end time to generate the report. The time format is yyyy-mm-dd hh24:mi:ss.
-                You can use the command with shard to collect the WSR information of cluster, but only support on CN node.
                 You can create a snapshot using the SYS.WSR$CREATE_SNAPSHOT stored procedure and obtain snapshot IDs from the adm_hist_snapshot system view.
-                You can also create a global snapshot to the whole cluster through the WSR CREATE_GLOBAL_SNAPSHOT command, but only support on CN node.
                 You can drop snapshots using the WSR$DROP_SNAPSHOT_RANGE stored procedure and obtain the latest 20 snapshot IDs by running the WSR list command.
         Example1: WSR 10 20
         Use snapshot 10 and snapshot 20 to generate a report, with a default report name.
@@ -38,15 +36,13 @@ Execute the following command to query the operations related to generating a WS
         Create a snapshot.
         Example6: CALL WSR$DROP_SNAPSHOT_RANGE(10, 20);
         Drop snapshots from snapshot 10 to snapshot 20.
-        Example7: WSR CREATE_GLOBAL_SNAPSHOT
-        Create a global snapshot.
-        Example8: wsr "2021-06-16 10:00:00" "2021-06-16 10:10:00"
+        Example7: WSR "2021-06-16 10:00:00" "2021-06-16 10:10:00"
         Specify the start time and end time to generate the report.
-    Note: For WSR, the values of the SQL_STAT and TIMED_STATS system parameters are true.
+    Note: SQL_STAT and TIMED_STATS must both be set to TRUE to generate a WSR report.
 
     ```
 
-These commands can be divided into four categories: report generation and management, and snapshot creation and deletion.
+These commands can be divided into four categories: report generation, snapshot listing, snapshot creation, and snapshot deletion.
 
 ## Command Details
 
@@ -64,11 +60,11 @@ These commands can be divided into four categories: report generation and manage
 
     A path can be specified (such as "e:\wsr.html") to save the report to a specific location.
 
-3. WSR starttime endtime
+3. WSR "starttime" "endtime"
 
     Meaning: Directly specifies a time range (instead of snapshot IDs) to generate a performance report.
 
-    The time format must be "yyyy-mm-dd hh24:mi:ss". This is used when a very specific time period needs to be analyzed (such as a known app lag period) but no precise snapshot corresponds to that time period.
+    The time format must be "yyyy-mm-dd hh24:mi:ss". Both the start time and end time must be enclosed in double quotes. This is used when a very specific time period needs to be analyzed (such as a known app lag period) but no precise snapshot corresponds to that time period.
 
 ### Category 2: Viewing the Snapshot List
 
@@ -92,15 +88,9 @@ These commands can be divided into four categories: report generation and manage
 
     Before performing performance analysis (for example, before a stress test), or when the app suddenly slows down, manually create a snapshot for comparison with the subsequent situation.
 
-7. WSR CREATE_GLOBAL_SNAPSHOT
-
-    Meaning: In a cluster environment, creates a global snapshot to collect performance data from all nodes in the entire cluster.
-
-    It can be executed only on the coordinator node (CN) and is used to analyze the overall performance of distributed or cluster databases.
-
 ### Category 4: Deleting Snapshots
 
-8. CALL WSR$DROP_SNAPSHOT_RANGE(10, 20);
+7. CALL WSR$DROP_SNAPSHOT_RANGE(10, 20);
 
     Deletes snapshots within a specified range (this example deletes all snapshots from snapshot ID 10 to 20), cleaning up historical snapshot data that is no longer needed and freeing storage space. Exercise caution when performing this operation, because deleted data cannot be restored.
 
