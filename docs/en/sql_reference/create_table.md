@@ -47,7 +47,7 @@ For the complete definitions of the shared statement tail and each clause, see [
 
 - **DEFAULT expr [ON UPDATE expr]**: default value for a column. `ON UPDATE expr` is a compatibility syntax. When a row is updated and the column is not specified, the update default value is used for filling.
 
-- **COLLATE**: collation. Supported collations include: `UTF8_BIN` (case-sensitive), `UTF8_GENERAL_CI` (case-insensitive), `UTF8_UNICODE_CI` (case-insensitive), `GBK_BIN` (case-sensitive), and `GBK_CHINESE_CI` (case-insensitive)
+- **COLLATE**: collation configuration. Supported values include `UTF8_BIN`, `UTF8_GENERAL_CI`, `UTF8_UNICODE_CI`, `GBK_BIN`, and `GBK_CHINESE_CI`. In the current version, this setting only stores collation metadata. Comparisons, sorting, and grouping still use binary byte ordering; `UTF8_GENERAL_CI`, `UTF8_UNICODE_CI`, and `GBK_CHINESE_CI` do not provide case-insensitive behavior.
 
 - **REFERENCES [schema_name.]table_name[(column_name)] ON DELETE CASCADE**: foreign key cascade setting. When a row in the referenced table is deleted, the corresponding rows in this table are also deleted.
 

@@ -20,7 +20,7 @@ SQL> CREATE TABLE blob_type_t1
 (
     a INTEGER,
     b BLOB,
-    c RAW,
+    c RAW(10),
     d BYTEA,
     e binary(10),
     f varbinary(10),

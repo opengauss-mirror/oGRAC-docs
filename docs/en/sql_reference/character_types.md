@@ -67,7 +67,7 @@ CHAR_LENGTH(A)       CHAR_LENGTH(B)       CHAR_LENGTH(C)       CHAR_LENGTH(D)   
 -- An error is reported when the length of the inserted data exceeds the defined length of its type.
 SQL> INSERT INTO char_type_t1(a, b) VALUES ('too long', 'too long');
 
-CT-00698, The size(8) of value can't larger than defined size(5) of char
+OG-00698, The size(8) of value can't larger than defined size(5) of char
 -- Delete the table.
 SQL> DROP TABLE char_type_t1;
 

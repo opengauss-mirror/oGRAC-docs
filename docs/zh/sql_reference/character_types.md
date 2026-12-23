@@ -66,7 +66,7 @@ CHAR_LENGTH(A)       CHAR_LENGTH(B)       CHAR_LENGTH(C)       CHAR_LENGTH(D)   
 --插入的数据长度超过类型规定的长度报错。
 SQL> INSERT INTO char_type_t1(a, b) VALUES ('too long', 'too long');
 
-CT-00698, The size(8) of value can't larger than defined size(5) of char
+OG-00698, The size(8) of value can't larger than defined size(5) of char
 --删除表。
 SQL> DROP TABLE char_type_t1;
 

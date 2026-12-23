@@ -292,19 +292,19 @@ ALTER TABLE [ schema_name. ]table_name
 
     - `COMMENT 'string'`: Adds a comment to the column. Column comments can be viewed by querying the `MY_COL_COMMENTS` system view.
 
-    - `COLLATE collation_name`: Defines a collation rule for the column data. The rule specifies how data is stored and compared.
+    - `COLLATE collation_name`: Declares and stores collation metadata for the column. In the current version, this setting does not change comparison, sorting, or grouping behavior; these operations still use binary byte ordering.
 
-        `collation_name` indicates the collation name. Its values can be:
+        `collation_name` indicates the collation configuration name. Its values can be:
 
         - `UTF8_BIN`: Applicable to the UTF-8 character set. Characters are considered as binary strings and are compared bit by bit from the most significant bit to the least significant bit. The characters to be compared are case-sensitive.
 
-        - `UTF8_GENERAL_CI`: Applicable to the UTF-8 character set. The characters to be compared are case-insensitive.
+        - `UTF8_GENERAL_CI`: Applicable to the UTF-8 character set. Case-insensitive comparison is not supported in the current version.
 
-        - `UTF8_UNICODE_CI`: Applicable to the UTF-8 character set. The characters to be compared are case-insensitive.
+        - `UTF8_UNICODE_CI`: Applicable to the UTF-8 character set. Case-insensitive comparison is not supported in the current version.
 
         - `GBK_BIN`: Applicable to the GBK character set. The characters to be compared are case-sensitive.
 
-        - `GBK_CHINESE_CI`: Applicable to the GBK character set. The characters to be compared are case-insensitive.
+        - `GBK_CHINESE_CI`: Applicable to the GBK character set. Case-insensitive comparison is not supported in the current version.
 
     - `inline_constraint`: Indicates the inline column constraint, which is included in the column definition. Currently, `NULL`, `NOT NULL`, `UNIQUE`, `PRIMARY KEY`, `UNIQUE INDEX`, `FOREIGN KEY`, and `CHECK` constraints are supported.
 

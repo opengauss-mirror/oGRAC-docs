@@ -16,6 +16,8 @@ Creates an index on a specified table to improve query performance.
 
 - Function-based indexes support abs, decode, jsonb_value, json_value, lower, nvl, nvl2, radians, regexp_instr, regexp_substr, reverse, substr, substrb, to_char, to_date, to_number, trim, trunc, and upper.
 
+- A function-based index expression must reference at least one table column and cannot consist solely of constants. Constants can still be used as auxiliary function arguments, such as the format string in `TO_DATE(char_col, 'YYYY-MM-DD')`.
+
 - Partitioned indexes are supported only on partitioned tables. A partitioned table can have both partitioned indexes and global indexes. The number of partitioned indexes must be consistent with the number of partitions.
 
 ## Syntax
