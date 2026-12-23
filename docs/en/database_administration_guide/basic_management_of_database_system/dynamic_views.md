@@ -139,23 +139,23 @@ Field description:
 | 0 | IDX | BINARY_UINT32 | Buffer resource index |
 | 1 | FILE_ID | BINARY_UINT32 | File ID |
 | 2 | PAGE_ID | BINARY_UINT32 | Page ID |
-| 3 | CLAIMED_OWNER | BINARY_UINT32 | Node ID held by the owner |
-| 4 | LOCK | BINARY_UINT32 | Lock mode of the node held by the owner:<br/>0: NULL<br/>1: SHARE<br/>2: EXCLUSIVE |
+| 3 | OWNER_ID | BINARY_UINT32 | Node ID held by the owner |
+| 4 | OWNER_LOCK | BINARY_UINT32 | Lock mode of the node held by the owner:<br/>0: NULL<br/>1: SHARE<br/>2: EXCLUSIVE |
 | 5 | CONVERTING_INST | BINARY_UINT32 | ID of the converting node |
 | 6 | CONVERTING_CUR_LOCK | VARCHAR | Current lock mode of the converting node:<br/>NULL<br/>SHARE<br/>EXCLUSIVE |
 | 7 | CONVERTING_REQ_LOCK | VARCHAR | Lock mode requested by the converting node:<br/>NULL<br/>SHARE<br/>EXCLUSIVE |
 | 8 | CONVERTQ_LEN | BINARY_UINT32 | Length of the request queue of the converting node |
 | 9 | EDP_MAP | BINARY_BIGINT | Bitmap of nodes holding the EDP (invalid values are set to 255) |
-| 10 | CONVERTING_SID | BINARY_UINT32 | Session ID of the converting node |
-| 11 | CONVERTING_RSN | BINARY_UINT32 | Serial number of the converting node |
+| 10 | CONVERTING_REQ_SID | BINARY_UINT32 | Session ID of the converting node |
+| 11 | CONVERTING_REQ_RSN | BINARY_UINT32 | Serial number of the converting node |
 | 12 | PART_ID | BINARY_UINT32 | ID of the associated DRC partition list |
 | 13 | READONLY_COPIES | BINARY_BIGINT | Bitmap of read-only copies |
-| 14 | LATEST_EDP | BINARY_UINT32 | ID of the node holding the latest EDP |
+| 14 | LAST_EDP | BINARY_UINT32 | ID of the node holding the latest EDP |
 | 15 | IN_RECOVERY | BINARY_UINT32 | Whether the page is in recovery |
 | 16 | REFORM_PROMOTE | BINARY_UINT32 | Whether DRC is promoted from a replica to the owner during reform |
 | 17 | LSN | BINARY_BIGINT | Maximum LSN among all EDPs of this page in the cluster |
 | 18 | RECOVERY_SKIP | BINARY_UINT32 | Whether DRC skips replay during reform, that is, whether dirty pages need to be persisted and flushed to disk |
-| 19 | IS_RECYCLING | BINARY_UINT32 | Whether it is being recycled |
+| 19 | RECYCLING | BINARY_UINT32 | Whether it is being recycled |
 | 20 | MASTER_ID | BINARY_UINT32 | Master node ID |
 
 ## DV_DRC_LOCAL_LOCK_INFO
