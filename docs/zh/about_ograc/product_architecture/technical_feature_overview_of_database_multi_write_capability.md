@@ -185,7 +185,7 @@ DRC 支持资源集中模式（`DRC_IN_REFORMER_MODE`）。当业务仅运行在
 
 #### 2.5.4 与Reform的协作
 
-DRC与集群Reform机制紧密协作，在节点加入或离开集群时实现资源的平滑迁移：
+DRC与集群Reform机制紧密协作，在节点加入或离开集群时实现资源的平滑迁移。
 
 ### 2.6 集群Reform机制
 
@@ -223,9 +223,9 @@ Reform实现了复杂的状态机来管理Reform过程中的状态转换，状�
 
 状态机基于四个维度的状态组合来确定下一步操作：
 
-- 前CMS状态：节点在CMS中的之前的状态(ONLINE/OFFLINE)
+- 前CMS状态：节点在CMS中之前的状态(ONLINE/OFFLINE)
 - 后CMS状态：节点在CMS中的目标状态
-- 前工作状态：节点的之前的工作状态(JOINING/JOINED/LEAVING/LEFT)
+- 前工作状态：节点之前的工作状态(JOINING/JOINED/LEAVING/LEFT)
 - 后工作状态：节点的目标工作状态
 
 根据这些状态组合，状态机会决定：

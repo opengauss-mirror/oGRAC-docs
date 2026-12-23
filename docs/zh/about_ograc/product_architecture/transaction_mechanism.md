@@ -30,11 +30,11 @@ TXN由事务状态（标识事务提交与否），事务版本（TXN重用时�
 
 ### 事务开启
 
-oGRAC是隐藏式启动事务，没有start transaction语句，是在用户调用修改类SQL时自动启动事务。
+oGRAC是隐式启动事务，没有start transaction语句，是在用户调用修改类SQL时自动启动事务。
 
 oGRAC开启事务时会返回一个XID，这个XID由xmap和xnum组成，xmap相当于存放一个事务信息TXN的地址，xnum相当于是这个地址的重用版本号。
 
-开启事务分配TXN时，先随机绑定一个undo segment，然后在这个undo segment上free txn链表里的选取一个TXN。
+开启事务分配TXN时，先随机绑定一个undo segment，然后在这个undo segment上free txn链表里选取一个TXN。
 
 ### 事务结束
 
@@ -60,7 +60,7 @@ oGRAC在以下场景会结束事务：
 ### Savepoint
 
 SAVEPOINT（保存点） 是事务内的一个标记点，用于在事务执行过程中设置中间节点。通过保存点，可以在事务出错时，只回滚到指定的标记点，而不必放弃整个事务的所有操作，从而提高事务处理的灵活性。
-设置savepoint时，oGRAC在事务资源管理上下文上登记当前事务的undo row信息和使用的锁信息。执行回滚到save point操作时回滚undo到savepoint登记的undo row和释放锁从save point登记的锁开始。
+设置savepoint时，oGRAC在事务资源管理上下文上登记当前事务的undo row信息和使用的锁信息。执行回滚到savepoint操作时，将undo回滚至savepoint登记的undo row，并释放从savepoint登记位置开始获取的锁。
 
 ## 事务隔离级别
 
@@ -111,7 +111,7 @@ oGRAC使用的是页面级的一致性读，就是先构建可见的页面再读
 ![](public_sys-resources/crpage.png)
 
 1. 将当前的heap page拷贝一份到cr page上，cr page从cr page pool申请。
-2. 获取page上的不可见itl时，如果itl对应的txn上的事务已经提交同时TXN已经被重用，需要报snapshot is too old错误；否则获取一个没有提交的itl或者SCN大于QUERY_SCN的itl；如果没有满足的itl直接返回cr page构造结束。选取已经提交的itl时，先选取SCN大的先回滚，防止事务间有依赖关系。
+2. 获取page上的不可见itl时，如果itl对应的txn上的事务已经提交同时TXN已经被重用，需要报snapshot is too old错误；否则获取一个没有提交的itl或者SCN大于QUERY_SCN的itl；如果没有满足的itl，直接返回，cr page构造结束。选取已经提交的itl时，先选取SCN大的先回滚，防止事务间有依赖关系。
 3. 如果 `ITL` 对应的事务不在本节点，则通过 `DTC` 请求对应实例读取事务状态或 `Undo`，由持有相关事务区域的实例协助构建 `CR` 页面。
 4. 回滚itl对应的undo row时，一直回滚到itl的undo为止。
 
