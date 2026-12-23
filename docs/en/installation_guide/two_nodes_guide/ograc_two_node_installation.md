@@ -145,16 +145,7 @@ ls -l /dev/disk/by-id/
 lsblk -d -o NAME,SIZE,TYPE,WWN,MODEL
 ```
 
-After confirming which LUN is the data disk, redo disk, archive disk, and CM quorum disk, create symbolic links using their WWN paths. Replace `/dev/disk/by-id/wwn-0x...` in each example with the complete WWN path for that disk shown by `ls -l /dev/disk/by-id/`. Run these commands on both nodes.
-
-```shell
-ln -s /dev/disk/by-id/wwn-0x... /dev/dss-disk1 # Data disk
-ln -s /dev/disk/by-id/wwn-0x... /dev/dss-disk2 # Redo disk
-ln -s /dev/disk/by-id/wwn-0x... /dev/dss-disk3 # Archive disk
-ln -s /dev/disk/by-id/wwn-0x... /dev/gcc-disk # CM quorum disk
-```
-
-If a target symbolic link already exists, check where it points before deciding whether to change it. This avoids mapping a different device to the path by mistake.
+If a target symbolic link already exists, for example one created manually earlier, check where it points first. After confirming that it points to the intended device, you can remove it so that the udev rules manage the alias consistently and avoid conflicts between the old link and the rule-generated alias.
 
 The purposes of the four disks are described in the following table:
 
@@ -167,28 +158,49 @@ The purposes of the four disks are described in the following table:
 
 > **NOTE**: `gcc` is the internal name of the CM component and is unrelated to the compiler.
 
-After creating the symbolic links, verify their targets and corresponding WWNs on both nodes:
+To avoid losing symbolic links and permissions under `/dev` after a system restart or device rediscovery, use udev rules to create fixed aliases and set access permissions for the four shared disks. On both nodes, create `/etc/udev/rules.d/99-ograc-disks.rules` and replace the placeholders with the actual WWN values:
+
+```shell
+# dss-disk1 Data disk
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<data disk WWN>", SYMLINK+="dss-disk1", OWNER="ograc", GROUP="ograc", MODE="0660"
+
+# dss-disk2 Redo disk
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<redo disk WWN>", SYMLINK+="dss-disk2", OWNER="ograc", GROUP="ograc", MODE="0660"
+
+# dss-disk3 Archive disk
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<archive disk WWN>", SYMLINK+="dss-disk3", OWNER="ograc", GROUP="ograc", MODE="0660"
+
+# gcc-disk CM quorum disk
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<quorum disk WWN>", SYMLINK+="gcc-disk", OWNER="ograc", GROUP="ograc", MODE="0660"
+```
+
+> **NOTE**:
+> - The `<...WWN>` placeholders are not literal values; do not copy the angle brackets. For `ID_WWN_WITH_EXTENSION`, use the value obtained by removing the `wwn-` prefix from the corresponding `wwn-0x...` link under `/dev/disk/by-id/`.
+> - `OWNER="ograc"`, `GROUP="ograc"`, and `MODE="0660"` make the device node readable and writable only by the database user `ograc`, satisfying the DSS/CM components' requirement to access shared disks.
+> - The `ograc` user is created during `appctl.sh pre_install` in section 7.1. When the rules are loaded in this section, this user does not exist yet; udev will ignore `OWNER/GROUP` and only create the shared disk aliases. The owner and permissions take effect after the rules are reloaded following `pre_install` in section 7.1.
+> - If a target symbolic link already exists, confirm its current target before deleting it, so that the udev rules can manage it consistently and avoid inconsistency between the old link and the rule-generated alias.
+
+On both nodes, load and trigger the udev rules to create shared disk aliases:
+
+```shell
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=block
+```
+
+After configuring the rules, verify the link targets and corresponding WWNs on both nodes to confirm that the disk purposes match the table above:
 
 ```shell
 readlink -f /dev/dss-disk1
 readlink -f /dev/dss-disk2
 readlink -f /dev/dss-disk3
 readlink -f /dev/gcc-disk
+ls -lL /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
 lsblk -d -o NAME,SIZE,TYPE,WWN,MODEL
 ```
 
-Both nodes should show the same four LUN WWNs, with each symbolic link pointing to the intended device. The installation process initializes these disks, so confirm that they contain no data that needs to be retained before installation.
+Both nodes should show the same four LUN WWNs, with each symbolic link pointing to the intended device. The `/dev/sdX` name resolved from the same alias may differ between the two nodes; use consistent WWN mapping as the criterion. The shared disk owner and permissions (`ograc ograc`, `brw-rw----`) are verified after reloading the udev rules following `pre_install` in section 7.1.
 
-As `root`, set the permissions of the four shared disks described above to `777` on both nodes:
-
-```shell
-chmod 777 /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
-ls -lL /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
-```
-
-`chmod` changes the permissions of the devices to which the symbolic links ultimately point. Use `ls -lL` to verify that the actual block devices have permissions of `brwxrwxrwx`; checking the symbolic links alone is insufficient. If your configuration uses different device paths, replace the paths in these commands accordingly.
-
-Manual permission changes may be reset when devices are rediscovered or the system restarts. Verify permissions again before reinstalling.
+The installation process initializes these disks, so confirm that they contain no data that needs to be retained before installation. After device rediscovery or a system restart (when the `ograc` user already exists), the udev rules automatically recreate the shared disk aliases and set `ograc:ograc` ownership and `0660` permissions. You do not need to manually recreate symbolic links or set permissions again.
 
 ---
 
@@ -359,19 +371,37 @@ For common issues encountered during installation and deployment, see the [oGRAC
 
 ### 7.1 Installing Nodes
 
-Perform the following steps on both nodes sequentially. It is recommended to wait until the installation on node 0 is complete before proceeding with node 1. First, perform the pre-installation:
+Perform the following steps on both nodes sequentially. It is recommended to wait until the installation on node 0 is complete before proceeding with node 1.
+
+1) Temporarily grant permissions on the four shared disks:
+
+```shell
+chmod 0666 /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
+```
+> **NOTE**: Before `pre_install`, the `ograc` user has not been created, so the `OWNER/GROUP` settings in the udev rules are not yet in effect and the shared disks are still owned by `root:disk`. The shared disk check in `pre_install` checks read/write permissions for the `ograc` user, so temporarily grant permissions on the four shared disks first.
+
+2) Perform pre-installation:
 
 ```shell
 sh appctl.sh pre_install config_params_lun.json
 ```
 
-After the pre-installation succeeds, perform the installation:
+3) After `pre_install` succeeds, the `ograc` user exists. Reload and trigger the udev rules:
+
+```shell
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=block
+```
+
+Verify that the owner and permissions of the four shared disks are `ograc ograc` and `brw-rw----`.
+
+4) Perform installation:
 
 ```shell
 sh appctl.sh install config_params_lun.json
 ```
 
-During each installation, set the password of the  `sys` user when prompted:
+During each installation, set the password of the `sys` user when prompted:
 
 ```shell
 please enter ograc_sys_pwd:
