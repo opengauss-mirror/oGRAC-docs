@@ -57,7 +57,7 @@ systemctl disable firewalld
 ```bash
 mkdir -p [compile_path]
 useradd [user_name]
-passwd [user_password]
+passwd [user_name]
 # 建议进行权限设置，否则会出现 install 阶段权限不足的报错
 chmod -R 777 [compile_path]
 ```
