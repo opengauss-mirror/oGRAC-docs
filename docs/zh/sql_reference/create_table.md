@@ -33,7 +33,7 @@ CREATE [[GLOBAL] TEMPORARY] TABLE [IF NOT EXISTS] [schema_name.]table_name
 - **CRMODE**: MVCC模式。PAGE是页级MVCC，默认值为CR_MODE配置
 - **SERIAL**: 自增列，和AUTO_INCREMENT的区别在于SERIAL默认数据类型是BIGINT
 - **DEFAULT expr [ON UPDATE expr]**: 列默认值。ON UPDATE expr是兼容语法，UPDATE行数据未指定该列时取update默认值填充
-- **COLLATE**: 字符序，支持UTF8_BIN（区分大小写）、UTF8_GENERAL_CI（不区分大小写）、UTF8_UNICODE_CI（不区分大小写）、GBK_BIN（区分大小写）、GBK_CHINESE_CI（不区分大小写）
+- **COLLATE**: 字符序配置项，支持UTF8_BIN、UTF8_GENERAL_CI、UTF8_UNICODE_CI、GBK_BIN和GBK_CHINESE_CI。当前版本仅保存该配置；数据比较、排序及分组仍按二进制字节处理，UTF8_GENERAL_CI、UTF8_UNICODE_CI和GBK_CHINESE_CI暂不支持不区分大小写的语义。
 - **REFERENCES [schema_name.]table_name[(column_name)] ON DELETE CASCADE**: 外键级联设置。外表删除时本表删除
 - **REFERENCES [schema_name.]table_name[(column_name)] ON DELETE SET NULL**: 外键级联设置。外表删除时本表设置为NULL
 - **USING INDEX**: 为约束指定索引属性

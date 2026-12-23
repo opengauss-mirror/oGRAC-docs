@@ -278,14 +278,14 @@ ALTER TABLE [ schema_name. ]table_name
 
     - **COMMENT _'string'_**: 为列添加注释信息。可通过查询 `MY_COL_COMMENTS` 系统视图来查看列注释。
 
-    - **COLLATE _collation_name_**: 定义该列数据的排序（比较）规则。当比较此列中的数据时，将依据此处定义的排序规则判定大小或相等关系。
+    - **COLLATE _collation_name_**: 声明并保存列的字符序元数据。当前版本不依据该配置改变数据的比较、排序或分组行为，上述操作仍按二进制字节处理。
 
-        _collation_name_ 为排序规则名称，可选值如下：
+        _collation_name_ 为字符序配置名称，可选值如下：
         - **`UTF8_BIN`**: 适用于 UTF8 字符集。将字符视为二进制串，从高位到低位逐位比较。区分大小写。
-        - **`UTF8_GENERAL_CI`**: 适用于 UTF8 字符集，不区分大小写。
-        - **`UTF8_UNICODE_CI`**: 适用于 UTF8 字符集，不区分大小写。
+        - **`UTF8_GENERAL_CI`**: 适用于 UTF8 字符集。当前版本暂不支持不区分大小写的比较语义。
+        - **`UTF8_UNICODE_CI`**: 适用于 UTF8 字符集。当前版本暂不支持不区分大小写的比较语义。
         - **`GBK_BIN`**: 适用于 GBK 字符集，区分大小写。
-        - **`GBK_CHINESE_CI`**: 适用于 GBK 字符集，不区分大小写。
+        - **`GBK_CHINESE_CI`**: 适用于 GBK 字符集。当前版本暂不支持不区分大小写的比较语义。
 
     - **_inline_constraint_**: 内联列约束，作为列定义的一部分直接声明。目前支持 `[NOT] NULL`、`UNIQUE`、`PRIMARY KEY`、唯一索引、外键及 `CHECK` 约束。
 
