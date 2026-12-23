@@ -28,7 +28,7 @@
     'A'-'Z' 表示数字从0到25，'a'-z'表示数字从26到51，'0'-'9'表示52到61，'+'表示62，'/'表示63。
     例如有rowid，AAAAA/AA/AAAAA/IAA，
     则object是AAAAA/ ，rfile是AA/，block是AAAAA/，row是IAA
-    其中oject,rfile,block就表示数字63，row表示2^15 （001000 000000 000000）。
+    其中object,rfile,block就表示数字63，row表示2^15 （001000 000000 000000）。
 
     获得了rowid各个段的数值，需要检查值是否在范围内，
     其中 0<= object < (2^32) , 0 <= rfile < (2^10) , 0 <= block < (2^22) , 0 <= row < (2^15)
@@ -56,7 +56,7 @@ SQL> INSERT INTO char_type_t1 VALUES ('good', 'good', 'good', 'good', 'good');
 
 SQL> SELECT char_length(a), char_length(b), char_length(c), char_length(d), char_length(e) from char_type_t1;
 
-CHAR_LENGTH(A)       CHAR_LENGTH(B)       CHAR_LENGTH(C)       CHAR_LENGTH(D)       CHAR_LENGTH(F)
+CHAR_LENGTH(A)       CHAR_LENGTH(B)       CHAR_LENGTH(C)       CHAR_LENGTH(D)       CHAR_LENGTH(E)
 -------------------- -------------------- -------------------- -------------------- --------------------
 5                    2                    10                   6                    6
 5                    4                    10                   4                    4
