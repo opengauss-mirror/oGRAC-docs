@@ -2,16 +2,19 @@
 
 ## 1. 文档说明
 
-本文面向 oGRAC 2 主 2 备物理双集群的日常运维、变更和故障处理，覆盖：
+本文以主备各两个节点的物理双集群为例。可按第 3.1 节查询 `ENABLE_PARA_LOG_FLUSH` 的运行值，`FALSE` 表示串行刷盘，`TRUE` 表示并行刷盘。
 
-- 日常巡检
-- 复制模式配置
-- 节点一一对应或多个主节点汇聚到一个备节点的路由调整
-- 全量 BUILD
-- Switchover
-- Failover
-- 旧主隔离与重建
-- 常见故障处理
+### 刷盘模式与适用范围
+
+| 操作 | 串行刷盘 | 并行刷盘 |
+|---|---|---|
+| 检查复制状态 | [发送流和接收流](#41-串行刷盘) | [复制源和日志分组](#42-并行刷盘) |
+| 页级并行回放（PP） | 可按需配置 | 不支持，保持 `_RCY_PAGE_PARALLEL=0` |
+| 主备切换与旧主重建 | 第 8～10 节 | 不支持 Switchover 和 Failover（含 FORCE），跳过第 8～10 节 |
+
+两种模式均可按第 5、6 节配置保护模式和调整路由。搭建或重建备库时，均须在备集群 node0 执行全量 BUILD，不支持增量 BUILD 和修复 BUILD，详见第 7 节。
+
+### 使用说明
 
 配套文档：
 
@@ -108,6 +111,8 @@ FROM SYS.DV_REPL_STATUS;
 SELECT NAME, VALUE, RUNTIME_VALUE
 FROM SYS.DV_PARAMETERS
 WHERE NAME IN ('ENABLE_DUAL_CLUSTER', 'REPL_ADDR', 'REPL_PORT',
+               'ENABLE_PARA_LOG_FLUSH', 'PARA_LOG_DUAL_CLUSTER_CHANNELS',
+               '_RCY_PAGE_PARALLEL',
                'REPL_TRUST_HOST', 'PRIMARY_REPL_ADDR',
                'ARCHIVE_DEST_2', 'ARCHIVE_DEST_STATE_2',
                'ARCHIVE_DEST_3', 'ARCHIVE_DEST_STATE_3');
@@ -132,17 +137,15 @@ ps -ef | grep "[o]gracd"
 
 - `DATABASE_ROLE=PRIMARY`
 - `OPEN_STATUS=READ WRITE`
-- 各活动目的端在 `DV_HA_SYNC_INFO` 中显示 `STATUS=SHIFTING`
-- `FLUSH_LAG`、`REPLAY_LAG` 已收敛
 - `DEST_2`、`DEST_3` 符合当前拓扑
 
 备库 S0/S1：
 
 - `DATABASE_ROLE=PHYSICAL_STANDBY`
 - `OPEN_STATUS=READ ONLY`
-- 对应 RFS `STREAMING`
 - 当前 reform master 上的 MRP 为 `OPEN`
-- 有日志写入时，对应源的 `PRIMARY_CURR_POINT`、`FLUSH_POINT` 推进
+
+复制链路按刷盘方式检查，详见第 4.1、4.2 节。日志接收和回放进度应分别核对。
 
 ### 3.3 操作前确认清单
 
@@ -150,7 +153,7 @@ ps -ef | grep "[o]gracd"
 |---|---|
 | 变更窗口 | 已获得窗口和操作授权 |
 | 当前角色 | SQL 查询的 `DATABASE_ROLE` 与预期一致 |
-| 复制状态 | 两路主端发送流均为 `SHIFTING`，对应的备端 RFS 均为 `STREAMING`，无 `NEED_REPAIR` |
+| 复制状态 | 按第 4 节逐源核对发送和接收状态，确认无 `NEED_REPAIR` |
 | 延迟 | `FLUSH_LAG`、`REPLAY_LAG` 可接受 |
 | 参数 | 主备所有实例的 `ENABLE_DUAL_CLUSTER` 运行值为 `TRUE`；其余参数取值、运行值和路由符合现场拓扑 |
 | 归档空间 | 主库归档目录有足够空间 |
@@ -167,7 +170,7 @@ ps -ef | grep "[o]gracd"
 | `ENABLE_DUAL_CLUSTER`、`PRIMARY_REPL_ADDR` | 保存配置后，重启对应数据库实例生效 |
 | `REPL_ADDR`、`REPL_PORT` | 普通参数设置需重启；`ALTER SYSTEM SET REPLICATION ON 'host:port'` 可在线更新监听 |
 | `RCY_NODE_READ_BUF_SIZE`、`DTC_RCY_PARAL_BUF_LIST_SIZE` | 保存配置后，重启对应数据库实例生效 |
-| `_RCY_PAGE_PARALLEL`、`LOG_REPLAY_PROCESSES` | 保存配置后，重启对应数据库实例生效 |
+| `_RCY_PAGE_PARALLEL`、`LOG_REPLAY_PROCESSES`、`PARA_LOG_DUAL_CLUSTER_CHANNELS` | 保存配置后，重启对应数据库实例生效 |
 | `REPL_TRUST_HOST`、`REPL_WAIT_TIMEOUT`、`ARCHIVE_DEST_n`、`ARCHIVE_DEST_STATE_n` | 使用 `SCOPE=BOTH` 更新运行值并保存；目的端变更须满足角色、路由和保护模式限制 |
 | `_RCY_PP_PARSERS` | 在线设置可更新参数值，但新的解析线程数在下次启动页级并行回放时采用，建议重启 |
 
@@ -188,7 +191,9 @@ BUILD 前完成备端配置，再启动 node0 到 `NOMOUNT`；若需更改重启
 
 ## 4. 日常巡检
 
-### 4.1 主库
+### 4.1 串行刷盘
+
+#### 主库
 
 P0、P1 分别执行：
 
@@ -207,13 +212,13 @@ WHERE DEST_NAME IN ('ARCHIVE_DEST_2', 'ARCHIVE_DEST_3');
 重点：
 
 - 活动发送流是否为 `SHIFTING`
-- `NET_MODE` 是否符合预期（`SYNC`/`ASYNC`）
+- `NET_MODE` 是否与复制目的端配置的传输模式（`SYNC` 或 `ASYNC`）一致
 - `PEER_FLUSH_POINT` 是否推进
 - `FLUSH_LAG`、`REPLAY_LAG` 是否持续增大
 - `DEST_2` 是否指向正确的备节点
 - 通过第 4.3.3 节的参数查询确认 `DEST_3` 处于 `DEFER` 或 `ALTERNATE`
 
-### 4.2 备库
+#### 备库
 
 在 S0、S1 分别检查本机接收流。
 
@@ -246,6 +251,40 @@ WHERE PROCESS = 'MRP';
 - `REPLAY_LSN` 为各源回放游标中最小的 LSN，`REPLAY_POINT` 为对应的日志位置。其他源推进时，这两个值可能暂时不变。
 - `SWITCHOVER_STATUS=TO PRIMARY` 表示当前数据库为物理备库。切换前还需核对各源水位、延迟和集群状态。
 
+### 4.2 并行刷盘
+
+#### 检查复制源状态
+
+在 P0、P1 和 S0、S1 分别查询，按 `SOURCE_NODE_ID` 核对日志来源。
+
+```sql
+SELECT DIRECTION, SOURCE_NODE_ID, STATUS, NEED_REPAIR
+  FROM SYS.DV_PARA_REPL_STATUS;
+```
+
+- 在主库查看 `DIRECTION` 为 `SEND` 的记录。`CATCHING_UP` 表示仍有日志分组在追赶，`STREAMING` 表示发送端已确认所有分组追平。
+- 在备库查看 `DIRECTION` 为 `RECEIVE` 的记录。按 P0 → S0、P1 → S1 部署时，S0 和 S1 的 `SOURCE_NODE_ID` 应分别为 0 和 1。`RECEIVING` 表示接收就绪，回放进度需单独检查。
+
+#### 检查日志分组与回放进度
+
+在接收日志的备节点上执行以下查询。主库持续写入时，多次查询并比较结果。
+
+```sql
+SELECT SOURCE_NODE_ID, LANE_ID, CHANNEL_ID, CONNECTED,
+       LOCAL_DURABLE_POINT, APPLIED_LSN
+  FROM SYS.DV_PARA_REPL_LANES
+ WHERE DIRECTION = 'RECEIVE'
+ ORDER BY SOURCE_NODE_ID, LANE_ID;
+```
+
+| 检查项 | 判读方法 |
+|---|---|
+| 通道连接 | 通过 `CHANNEL_ID` 和 `CONNECTED` 检查各日志分组（`LANE_ID`）对应的通道是否已连接。 |
+| 日志持久化 | 对照同一源、同一分组的 `LOCAL_DURABLE_POINT`，观察有新日志的分组是否持续推进。 |
+| 日志回放 | 按源节点观察 `APPLIED_LSN` 的变化。同一源的多个分组可显示相同的回放进度。 |
+
+没有新日志时，持久化位置和回放进度可能保持不变。若多次查询时发现同一源的持久化位置持续推进，而 `APPLIED_LSN` 始终不变，请检查备库运行日志中的回放错误。
+
 ### 4.3 双集群相关视图
 
 本节介绍双集群各源复制链路的检查方法，以及 `DV_STANDBYS` 的多源接收和回放字段。
@@ -257,10 +296,14 @@ WHERE PROCESS = 'MRP';
 | `SYS.DV_HA_SYNC_INFO` | 主端发送链路及同步进度；查看 `STATUS`、`NET_MODE`、`PEER_HOST`、`PEER_PORT`、`LOCAL_SEND_POINT`、`PEER_FLUSH_POINT`、`FLUSH_LAG`、`REPLAY_LAG` | P0、P1 分别查询，核对各自的发送目标和进度 |
 | `SYS.DV_ARCHIVE_DEST_STATUS` | 归档及复制目的端状态；查看 `DEST_NAME`、`STATUS`、`DESTINATION` | P0、P1 分别查询，核对活动目的端与备用目的端 |
 | `SYS.DV_STANDBYS` | 备端接收与回放进度；查看 `PROCESS`、`STATUS`、`NODE_ID` 及接收、回放水位 | S0、S1 分别检查本机 RFS；在备集群当前 reform master 上检查 MRP |
+| `SYS.DV_PARA_REPL_STATUS` | 并行刷盘下各复制源的复制方向、状态、通道数和日志分组数 | 主、备节点分别查询 |
+| `SYS.DV_PARA_REPL_LANES` | 并行刷盘下各日志分组（lane）对应的通道、连接状态和本地持久化位置 | 主、备节点分别查询 |
 
 各主节点独立发送本源日志，需逐源检查复制链路。切换后应按当前主备角色选择查询节点，P0/P1、S0/S1 仅表示本文初始拓扑。
 
 #### 4.3.2 `DV_STANDBYS` 的双集群扩展
+
+以下 RFS 状态和日志点示例对应第 4.1 节的串行刷盘巡检。并行刷盘时按第 4.2 节检查各源的接收进度。
 
 `DV_STANDBYS` 本身是通用主备视图。为支持双集群多源复制，新增了 `NODE_ID`、`REPLAY_LSN` 列，并扩展了 RFS 行和集群 MRP 水位的展示逻辑。
 
@@ -299,11 +342,11 @@ MRP、ARCH、FAL 行的 `FLUSH_POINT`、`PRIMARY_CURR_POINT` 为空；ARCH、FAL
 | RFS | `UNUSED` | 接收线程已关闭，保留水位可能是历史值 |
 | MRP、ARCH | `OPEN` / `UNUSED` | 线程未关闭 / 已关闭。连续采样回放水位，确认 MRP 是否推进 |
 
-日志点字符串按 `resetlogs_id-asn/block_id/lfn` 展示。同一源内按 LFN 检查进度，跨源聚合使用 LSN。MRP 状态和聚合水位在备集群当前 reform master 上检查；各源进度不一致时，聚合值可能暂时不变。
+串行刷盘模式下，日志点字符串按 `resetlogs_id-asn/block_id/lfn` 展示。同一源内按 LFN 检查进度，跨源聚合使用 LSN。MRP 状态和聚合水位在备集群当前 reform master 上检查；各源进度不一致时，聚合值可能暂时不变。
 
 #### 4.3.3 主端发送与目的端状态
 
-**`DV_HA_SYNC_INFO`**
+**`DV_HA_SYNC_INFO` 的串行发送状态**
 
 在 P0、P1 分别核对 `PEER_HOST` 和 `PEER_PORT`，再到目标备节点按 `DV_STANDBYS.NODE_ID` 查找对应源流。`DV_HA_SYNC_INFO.THREAD#` 是查询结果的行号。
 
@@ -389,6 +432,7 @@ SELECT * FROM SYS.DV_REPL_STATUS;
 - `SYNC` 表示同步传输，该目的端可参与提交确认等待；`ASYNC` 表示主库提交不等待这一路备端确认。
 - 需要等待远端确认时，最大保护按已配置的 SYNC AFFIRM 目的端集合等待，最大可用按当前已建立的 SYNC AFFIRM 目的端集合等待；存在相应 AFFIRM 集合时，NOAFFIRM 目的端不参与该次确认计数。没有相应 AFFIRM 目的端且仍需同步等待时，须至少一个符合条件的 SYNC 目的端返回 ACK；最大可用在没有已建立的同步目的端或满足降级放行条件时，可以继续提交。`SYNC NOAFFIRM` 仍参与同步提交等待。
 - 当前双集群接收端先完成日志写入和持久化处理，再发送 ACK，没有按 `AFFIRM/NOAFFIRM` 分成两条确认路径。
+- 采用并行刷盘时，若事务需要等待远端确认，主库会检查该事务涉及的各日志分组在备库的持久化进度。
 - 每个主节点配置一个活动目的端时，在保护模式、连接状态等条件相同且需要同步等待的情况下，`SYNC AFFIRM` 和 `SYNC NOAFFIRM` 均等待该备端的持久化确认。
 - 保护模式是数据库级设置。两节点主集群仍需逐节点核对目的端属性和实际保护状态，不能只检查其中一个源。
 
@@ -422,7 +466,7 @@ SELECT * FROM SYS.DV_REPL_STATUS;
 
 本地持久化与日志发送可流水执行。最大性能模式下，提交不等待远端确认；`NOAFFIRM` 的确认规则见第 5.1.1 节。
 
-备端持久化 redo 后返回确认，随后继续回放日志。因此，同步提交成功时，备库仍可能存在回放延迟，查询结果以实际回放进度为准。
+备库持久化 redo 后返回确认，随后继续回放日志。同步提交成功时，备库可能尚未回放该事务的日志。查询备库数据前，按第 4.1 或 4.2 节检查回放进度。
 
 ### 5.2 推荐配置
 
@@ -453,7 +497,7 @@ P1 指向 S1 时，把 `service=<S0_IP>:19700` 替换为 `service=<S1_IP>:19700`
 
 ### 5.4 修改保护模式
 
-保护模式是库级设置。变更后分别连接 P0、P1 查询 `SYS.DV_DATABASE.PROTECTION_MODE`，确认运行值均为目标模式。结果不一致时，暂停后续路由变更并排查。
+保护模式是库级设置。新建并行刷盘集群首次以主库启用双集群时，如未显式设置保护模式，默认采用最大保护。变更后分别连接 P0、P1 查询 `SYS.DV_DATABASE.PROTECTION_MODE`，确认运行值均为目标模式。结果不一致时，暂停后续路由变更并排查。
 
 `ALTER DATABASE` 使用 `MAXIMIZE PROTECTION`、`MAXIMIZE AVAILABILITY`、`MAXIMIZE PERFORMANCE`，`DV_DATABASE.PROTECTION_MODE` 依次返回 `MAXIMUM_PROTECTION`、`MAXIMUM_AVAILABILITY`、`MAXIMUM_PERFORMANCE`。
 
@@ -488,16 +532,12 @@ ALTER DATABASE SET STANDBY DATABASE TO MAXIMIZE PERFORMANCE;
 SELECT DEST_NAME, STATUS, DESTINATION
 FROM SYS.DV_ARCHIVE_DEST_STATUS
 WHERE DEST_NAME IN ('ARCHIVE_DEST_2', 'ARCHIVE_DEST_3');
-
-SELECT THREAD#, STATUS, NET_MODE, PEER_FLUSH_POINT, FLUSH_LAG, REPLAY_LAG
-FROM SYS.DV_HA_SYNC_INFO;
 ```
 
 确认：
 
-- 按第 4.3.3 节核对活动目的端的运行值为 `ENABLE`，发送状态为 `SHIFTING`
-- 按第 4.2 节在目标备节点确认对应 RFS 为 `STREAMING`
-- `FLUSH_LAG`、`REPLAY_LAG` 收敛
+- 按第 4.3.3 节核对活动目的端的运行值为 `ENABLE`。
+- 按第 4.1 或 4.2 节逐源核对复制状态。主库持续写入时，检查备库的日志持久化位置和回放进度是否推进。
 - 没有重复目的端
 
 ---
@@ -566,32 +606,14 @@ ALTER SYSTEM SET ARCHIVE_DEST_STATE_3='ALTERNATE';
 
 1. 停旧目的端；
 2. 启用备用目的端；
-3. 确认新目标的发送状态为 `SHIFTING`，对应备端 RFS 为 `STREAMING`。
+3. 按第 4.1 或 4.2 节核对新目标的源节点编号，确认新目标已接收该源的日志。
 4. 确认同一源节点没有同时向两个备节点发送 redo。
 
 禁止 `DEST_2` 和 `DEST_3` 同时对同一源 `ENABLE`。
 
 ### 6.4 路由调整验证
 
-主库：
-
-```sql
-SELECT DEST_NAME, STATUS, DESTINATION
-FROM SYS.DV_ARCHIVE_DEST_STATUS
-WHERE DEST_NAME IN ('ARCHIVE_DEST_2', 'ARCHIVE_DEST_3');
-
-SELECT THREAD#, STATUS, NET_MODE, PEER_HOST, PEER_PORT,
-       PEER_FLUSH_POINT, FLUSH_LAG, REPLAY_LAG
-FROM SYS.DV_HA_SYNC_INFO;
-```
-
-备库：
-
-```sql
-SELECT NODE_ID, STATUS, PRIMARY_CURR_POINT, FLUSH_POINT
-FROM SYS.DV_STANDBYS
-WHERE PROCESS = 'RFS';
-```
+在主库查询 `DV_ARCHIVE_DEST_STATUS`，核对 `ARCHIVE_DEST_2`、`ARCHIVE_DEST_3` 的目标地址和启用状态。再按第 4.1 或 4.2 节检查主、备节点的复制状态。
 
 确认：
 
@@ -618,7 +640,7 @@ WHERE PROCESS = 'RFS';
 - 首次搭建备集群
 - 备集群重建
 - Failover 后旧主作为新备重建
-- 备库损坏、无法通过增量修复
+- 备库损坏，需要重新构建
 
 ### 7.2 前置条件
 
@@ -632,6 +654,7 @@ WHERE PROCESS = 'RFS';
 - 备集群有两个节点时，S1 的 `ogracd` 保持停止；
 - 已确认目标存储，BUILD 会覆盖备集群数据；
 - 已有数据库文件的目标，先按第 7.5 节清理，再启动到 `NOMOUNT`；
+- 并行刷盘时，BUILD 期间及归档日志交接完成前不得清理归档日志；
 - 主集群正常；另一备节点的安装、配置、存储和 CMS 已准备好，但其 `ogracd` 在 BUILD 完成前保持停止。
 
 如果当前保护模式是 `MAXIMIZE PROTECTION`，先把保护模式降到 `MAXIMIZE PERFORMANCE`，否则可能无法 `DEFER` 最后一个 SYNC 目的端。BUILD 完成并恢复复制后，再按 5.4 节升回。
@@ -758,7 +781,7 @@ WHERE PROCESS = 'RFS';
 
    - P0 发送到 S0
    - P1 发送到 S1
-   - S0/S1 各自 RFS `STREAMING`
+   - 按第 4.1 或 4.2 节核对两路复制状态
 
 ### 7.4 BUILD 失败处理
 
@@ -799,7 +822,7 @@ BUILD 过程日志至少保留：
    dsscmd ls -p +vg3
    ```
 
-5. 按清单删除目标旧控制文件、数据文件和 redo 文件，包括上次失败 BUILD 的残留文件。默认控制文件通常为 `+vg1/ctrl1`、`ctrl2`、`ctrl3`，以 `CONTROL_FILES` 为准。旧归档按留存要求备份后清理。每条删除命令填写已核对的完整文件路径：
+5. 按清单删除目标旧控制文件、数据文件和 redo 文件，包括上次失败 BUILD 的残留文件。删除前，逐一核对清单中的控制文件路径与目标库的 `CONTROL_FILES` 配置是否一致。旧归档按留存要求备份后清理。每条删除命令填写已核对的完整文件路径：
 
    ```bash
    dsscmd rm -p '+vg1/<旧控制文件或数据文件名>'
@@ -842,7 +865,7 @@ BUILD 过程日志至少保留：
    )
    ```
 
-   保留 DSS 卷组、系统目录和 CMS/GCC 文件。清理范围以重建目标的数据库文件为准，无需格式化 LUN 或重新创建卷组。
+   仅清理清单中已确认属于重建目标的数据库文件。保留 DSS 卷组、系统目录和 CMS/GCC 文件，无需格式化 LUN 或重新创建卷组。
 
 6. 登录重建目标 node0，将 `data_dir` 替换为该节点实际数据目录，删除旧 BUILD 进度文件：
 
@@ -882,7 +905,7 @@ BUILD 过程日志至少保留：
 
 ### 8.1 适用场景
 
-计划内主备切换，例如：
+计划内主备切换的常见场景包括：
 
 - 机房维护
 - 硬件升级
@@ -1137,6 +1160,7 @@ Failover 后旧主可能仍然认为自己是主库。如果网络恢复后直�
 |---|---|---|
 | RFS 长期 `CONNECTED` | 主库空闲、没有新 redo；目的端未真正启用 | 先确认目的端 `ENABLE`；产生少量写入后再看是否 `STREAMING` |
 | RFS `NEED_REPAIR` | 归档缺口、日志缺失、源身份变化 | 查缺口；必要时全量 BUILD，不要跳过缺口 |
+| 并行刷盘下重连后复制进度停滞 | 续传所需的在线日志已被复用，且相应归档日志不可用 | 通过 `SYS.DV_PARA_REPL_LANES` 检查各分组的持久化进度，确认续传所需的归档日志是否可用 |
 | `FLUSH_LAG` 持续增大 | 网络抖动、备库 IO 慢、主库写入过高 | 查网络、备库磁盘、RFS 日志；必要时降级保护模式 |
 | `MAXIMIZE PROTECTION` 无法 `DEFER` | 最后一个 SYNC 目的端 | 先降为 `PERFORMANCE`/`AVAILABILITY`，改完再升回 |
 | `ARCHIVE_DEST` in use | 目的端仍 `ENABLE` | 先 `DEFER`，再改 `ARCHIVE_DEST_n` |
@@ -1155,7 +1179,7 @@ Failover 后旧主可能仍然认为自己是主库。如果网络恢复后直�
 ### 12.1 变更前
 
 - [ ] 确认当前主备角色
-- [ ] 核对备端 RFS 均为 `STREAMING`
+- [ ] 按第 4 节核对各源的复制状态
 - [ ] 确认延迟可接受
 - [ ] 记录当前 `ARCHIVE_DEST_n`、`STATE_n`、保护模式
 - [ ] 确认没有 BUILD/Switchover/Failover 在执行
@@ -1166,7 +1190,7 @@ Failover 后旧主可能仍然认为自己是主库。如果网络恢复后直�
 
 - [ ] BUILD、Switchover、Failover 一次只做一个操作
 - [ ] 先 `DEFER`，再改目的端，再 `ENABLE`
-- [ ] 变更后确认主端发送流为 `SHIFTING`，对应备端 RFS 为 `STREAMING`
+- [ ] 变更后逐源核对主库的发送目标和备库的接收来源是否与新路由一致
 - [ ] 记录每一步输出
 
 ### 12.3 变更后
