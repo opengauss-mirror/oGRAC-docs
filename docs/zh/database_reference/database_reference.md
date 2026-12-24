@@ -519,7 +519,7 @@ OG-00209, The value of parameter "MAX_WORKER_THREADS" is too small, at least 200
 
 **参数描述**
 
-SQL 并行执行框架可用的最大线程数。该值同时参与会话数核算：普通用户可用会话数 = `SESSIONS − 32 − PARALLEL_MAX_THREADS − SUPER_USER_RESERVED_SESSIONS`（见 `SESSIONS` 小节）。
+SQL 并行执行框架可用的最大线程数。该值同时参与会话池的内部预留，会减少普通 TCP 会话的可用容量；完整容量公式及其他内部预留项见 `SESSIONS` 小节。
 
 **取值范围**
 
@@ -668,9 +668,20 @@ ALTER SYSTEM SET KNL_AUTONOMOUS_SESSIONS = 8 SCOPE=MEMORY;
 
 **参数描述**
 
-设置普通用户可占用的超级用户预留会话比例：普通用户最多可使用 `SUPER_USER_RESERVED_SESSIONS × 该值`（向下取整）个预留会话。取值 `1` 表示普通用户可占满全部预留会话，`0` 表示普通用户不可使用预留会话。
+设置普通用户通过**应急 UDS 会话**可占用的超级用户预留会话比例：普通用户最多可使用 `SUPER_USER_RESERVED_SESSIONS × 该值`（向下取整）个应急 UDS 会话。取值 `1` 表示普通用户可占满全部预留会话，`0` 表示普通用户不可使用预留会话。
 
-**与 SUPER_USER_RESERVED_SESSIONS 的关系**：该参数作用于超级用户预留会话（`SUPER_USER_RESERVED_SESSIONS` 的取值与生效方式见其自身条目）；实际可用的预留会话数随两者配置联动计算。
+**适用连接类型**：该参数仅对应急 UDS 会话生效，不影响普通 TCP 会话，也不改变普通 TCP 会话的容量。普通用户使用 `ogsql user/password@IP:port` 通过 TCP 连接时，`factor=0` 与 `factor=1` 的普通 TCP 会话容量相同，这是预期行为，不能据此判断该参数无效。
+
+**与 SUPER_USER_RESERVED_SESSIONS 的关系**：该参数作用于超级用户预留会话（`SUPER_USER_RESERVED_SESSIONS` 的取值与生效方式见其自身条目）；实际可用的应急 UDS 会话数随两者配置联动计算。普通 TCP 会话与应急 UDS 会话使用不同的容量核算口径，普通 TCP 会话容量见 `SESSIONS` 小节。
+
+**普通用户应急 UDS 连接示例**（在 `ogsql` 中执行，将 `<OGDB_DATA>` 替换为实际数据目录）：
+
+```text
+SET UDS_SERVER_PATH = <OGDB_DATA>/protect/uds_emerg.server
+CONNECT user/password@uds
+```
+
+验证该参数时必须使用上述 `@uds` 连接。未设置应急 UDS 路径或改用 `@IP:port` 的连接不走该校验。
 
 **类型与取值范围**：`OG_TYPE_REAL`；取值范围 `[0,1]`（闭区间）。
 
@@ -1770,14 +1781,19 @@ ALTER SYSTEM SET MES_SSL_SWITCH = TRUE;    -- 持久化（默认 SCOPE=BOTH）
 - **系统预留会话**：
   - 固定 32 个：用于内部任务（如资源回收、Checkpoint 等）
   - `PARALLEL_MAX_THREADS` 个：用于 SQL 并行执行框架
-- **EMERG 用户会话**：数量由 `SUPER_USER_RESERVED_SESSIONS` 参数控制
-- **普通用户会话**：
+  - 根据实例配置追加的内部预留：
+    - 集群部署：`OGRAC_TASK_NUM`、`INTERCONNECT_CHANNEL_NUM`，以及 DTC SQL 和后台会话（当前实现合计 4 个）
+    - RBP：启用 `USE_RBP` 时预留 8 个；集群 RBP 实时分析还会追加解析与页面属主等工作会话
+    - 恢复：`LOG_REPLAY_PROCESSES > 1` 时的 `LOG_REPLAY_PROCESSES` 与 `REPLAY_PRELOAD_PROCESSES`，以及并行日志刷盘、双集群和备机页面并行恢复等配置产生的恢复会话
+- **应急 UDS 会话**：
+  - 使用独立的应急会话池，数量由 `SUPER_USER_RESERVED_SESSIONS` 参数控制
+  - 普通用户还受 `NORMAL_USER_RESERVED_SESSIONS_FACTOR` 限制，即最多使用 `SUPER_USER_RESERVED_SESSIONS × NORMAL_USER_RESERVED_SESSIONS_FACTOR`（向下取整）个应急 UDS 会话；该 factor 不作用于普通 TCP 会话
+- **普通 TCP 会话**：
   - 至少需配置 1 个，否则数据库无法启动
-  - **未开启并行回放时**：  
-    普通用户会话数 = `SESSIONS − 32 − PARALLEL_MAX_THREADS − SUPER_USER_RESERVED_SESSIONS`
-  - **开启并行回放时（仅备机）**：  
-    可用会话数 = `SESSIONS − 32 − PARALLEL_MAX_THREADS − SUPER_USER_RESERVED_SESSIONS − LOG_REPLAY_PROCESSES − REPLAY_PRELOAD_PROCESSES`  
-    （主机行为与未开启并行回放时一致）
+  - 普通 TCP 会话使用扣除全部内部预留后的剩余会话池，通用容量口径为：`普通 TCP 会话可用容量 = SESSIONS − 32 − PARALLEL_MAX_THREADS − 实际应急预留会话数 − 集群/DTC 预留 − RBP 预留 − 恢复及其他内部预留`
+  - 仅在未产生上述额外预留的基础配置下，才可简化为：`SESSIONS − 32 − PARALLEL_MAX_THREADS − SUPER_USER_RESERVED_SESSIONS`
+
+因此，不能只用基础公式推算所有部署形态下的普通 TCP 会话容量。普通 TCP 会话与应急 UDS 会话应分别验证：`NORMAL_USER_RESERVED_SESSIONS_FACTOR` 只改变后者中普通用户可占用的数量。
 
 ### 配置建议
 
@@ -1796,10 +1812,13 @@ ALTER SYSTEM SET MES_SSL_SWITCH = TRUE;    -- 持久化（默认 SCOPE=BOTH）
 2. 调整 `SESSIONS` 前，请确认 `_MAX_RM_COUNT` 满足约束条件。
 3. `_MAX_RM_COUNT` 为 0 时由系统自动计算；显式设置为非 0 值时，须为 64 的倍数，且不小于 `SESSIONS × 1.5` 与 19380 中的较小值。
 
-**取值范围**：整数，  
-下限 = `33 + PARALLEL_MAX_THREADS + SUPER_USER_RESERVED_SESSIONS`，  
-上限 = 19380  
-**默认值**：200  
+**取值范围**：整数。
+
+下限 = `32 + PARALLEL_MAX_THREADS + 实际应急预留会话数 + 当前配置的全部其他内部预留 + 1`，其中最后的 `1` 用于至少保留一个普通会话。下限随集群/DTC、RBP 和恢复等配置动态变化，不能固定按 `33 + PARALLEL_MAX_THREADS + SUPER_USER_RESERVED_SESSIONS` 计算；配置过小时，以 `OG-00209` 报错中的 `at least` 数值为准。
+
+上限 = 19380。
+
+**默认值**：200。
 
 ## **SUPER_USER_RESERVED_SESSIONS**
 
