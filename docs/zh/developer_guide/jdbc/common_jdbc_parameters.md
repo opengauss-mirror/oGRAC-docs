@@ -2,14 +2,17 @@
 
 ## enableScanRedirect
 
-**作用**：是否在数据库握手前启用 oGRAC SCAN 重定向。为 `true` 时，驱动会对 URL 中的主机名做 DNS 展开，向 SCAN Listener 发送 `GET ogdb`；若返回 `REDIRECT ip port`，则改连该 Node VIP 再完成建连。为 `false`（默认）时保持原直连路径，不发送 GET 探测。
+**作用**：是否在数据库握手前启用 oGRAC SCAN 重定向。开启后，驱动会对 URL 中的主机名做 DNS 展开，向 SCAN Listener 发送 `GET ogdb`；若返回 `REDIRECT ip port`，则改连该 Node VIP 再完成建连。关闭（默认）时保持原直连路径，不发送 GET 探测。
 
-**建议**：仅在服务端已部署 SCAN、客户端使用 SCAN 名称或 SCAN VIP 作为入口时开启。也可配合 `scanRedirectTimeoutMs`（默认 2000）调整探测超时。服务端与运维说明见 [VIP / SCAN 操作说明](../../characteristic_description/vip_scan_description/vip_scan_operations_guide.md)。
+**取值**：与 ODBC/ogconn 对齐，忽略大小写并 trim；`true`/`on`/`1`/`yes` 为开，`false`/`off`/`0`/`no` 为关；空值或未知值按默认 `false`。
+
+**建议**：仅在服务端已部署 SCAN、客户端使用 SCAN 名称或 SCAN VIP 作为入口时开启。也可配合 `scanRedirectTimeoutMs`（默认 2000，须为 `(0, 600000]` 的整数，非法值建连失败）调整探测超时。服务端与运维说明见 [VIP / SCAN 操作说明](../../characteristic_description/vip_scan_description/vip_scan_operations_guide.md)。
 
 **示例**：
 
 ```text
 jdbc:oGRAC://ograc-scan.example.com:1611?enableScanRedirect=true
+jdbc:oGRAC://ograc-scan.example.com:1611?enableScanRedirect=on&scanRedirectTimeoutMs=3000
 ```
 
 ## autoBalance
