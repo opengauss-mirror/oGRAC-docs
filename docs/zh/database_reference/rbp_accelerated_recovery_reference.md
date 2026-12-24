@@ -35,6 +35,9 @@ RBP_IP=node1_rbp_ip,node0_rbp_ip
 
 其中，`node1_rbp_ip` 表示 `node1` 的 RBPS IPv4 地址，`node0_rbp_ip` 表示 `node0` 的 RBPS IPv4 地址；配置时需替换为实际 IPv4 地址，并按节点编号与 RBPS 路由关系填写地址顺序。`RBP_IP` 最多可配置 8 个 IPv4 地址，多个地址使用英文逗号分隔，地址列表不支持空项或分号分隔。推荐将 RBP/RBPS 流量与业务流量分离，避免页面写入、读取和恢复阶段的网络流量影响业务访问。
 
+> [!WARNING]注意
+> 
+> 如果安装时开启了并行刷盘（安装时配置了`ENABLE_PARA_LOG_FLUSH`为`TRUE`），`RBP_RT_ANALYSIS`需要配置为`FALSE`，当前版本暂时不支持开启并行刷盘的同时开启`RBP_RT_ANALYSIS`。参考[并行刷盘的约束与限制](../about_ograc/product_architecture/para_log.md)。
 
 ## 数据库参数配置
 
@@ -69,6 +72,10 @@ ALTER SYSTEM SET RBP_RT_PARSE_WORKERS = 2;
 ALTER SYSTEM SET RBP_RT_PAGE_OWNER_WORKERS = 4;
 ALTER SYSTEM SET RBP_ASSEMBLE_MAX_SCAN = 300;
 ```
+
+> [!WARNING]注意
+> 
+> 如果安装时开启了并行刷盘（安装时配置了`ENABLE_PARA_LOG_FLUSH`为`TRUE`），`RBP_RT_ANALYSIS`需要配置为`FALSE`，当前版本暂时不支持开启并行刷盘的同时开启`RBP_RT_ANALYSIS`。参考[并行刷盘的约束与限制](../about_ograc/product_architecture/para_log.md)。
 
 配置完成后重启数据库实例，并确认 RBPS 已启动。
 

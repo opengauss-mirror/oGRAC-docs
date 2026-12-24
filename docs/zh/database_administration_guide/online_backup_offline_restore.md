@@ -111,6 +111,7 @@ ogbackup --backup --target-dir=/backup/ograc/full_encrypt --password-file=/backu
 > **说明：**
 >
 > 如果`--backup-dir`下存在`offline_restore.manifest`或`manifest`文件，工具会优先按该清单加载备份链。`ogbackup`在线备份不会生成清单文件，请勿在备份目录中放置同名文件。
+> 备份集中包含备份的数据库的刷redo模式，串行刷盘与并行刷盘模式的备份集不可互混恢复，跨模式恢复时`ogbackup`会报错提示。
 
 ### 恢复方式
 

@@ -47,5 +47,6 @@ oGRAC 提供了多个视图供用户查看系统信息，按功能维度可以�
 | DV_BUFFER_ACCESS_STATS  | 用于查询当前数据库BUFFER访问的统计信息 |
 | DV_UNDO_STATS  | 用于查询10分钟内UNDO空间的使用信息 |
 | DV_UNDO_SEGMENTS  | 用于查询所有UNDO SEGMENT队列的实时状态信息 |
-| DV_ARCHIVED_LOGS  | 用于查询所有归档日志的信息 |
+| DV_ARCHIVED_LOGS  | 用于查询所有归档日志的信息，开启并行刷盘时，`DV_ARCHIVED_LOGS` 视图中每个ASN会同时显示多条记录，记录数量最大为并行刷盘的组数，有数据的组才生成物理归档文件，实际的物理归档文件数量以物理清单（如 `dsscmd ls -p +vg3`）为准 |
 | DV_CKPT_STATS  | 用于查询checkpoint相关的一些统计信息 |
+| DV_PARA_LOG_WRITER  | 用于查询并行日志刷盘模式下各写线程当前 redo 文件、已刷位置、LSN、恢复点和待回收字节等信息，仅在 `ENABLE_PARA_LOG_FLUSH=TRUE` 时返回数据，每个并行日志写线程一行 |
