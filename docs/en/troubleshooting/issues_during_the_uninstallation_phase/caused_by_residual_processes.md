@@ -42,18 +42,21 @@ RuntimeError: ograc process still running, stop before uninstall
     ipcrm -s <semid>
     ```
 
-3. **Forcefully clean up the environment (proceed with caution)**:
+3. **Retry uninstallation**: First re-execute `sh appctl.sh uninstall override`. If it still fails, proceed to the manual cleanup in the next step.
+
+4. **Forcefully clean up the environment (proceed with caution)**:
 
     ```sh
     # Delete the installation directory and user (ensure data is backed up).
     rm -rf /opt/ograc /data/ograc_install 
     userdel -r ograc 
-    groupdel ogdba 
-    # Clean up shared disk registration information.
-    sg_persist --out --clear --param-rk=<key> /dev/dss-disk*
+    userdel -r ogracmgr 2>/dev/null
+    groupdel ogracgroup 
+    # Clean up shared disk registration information for each disk (sg_persist accepts only one device per invocation).
+    for d in /dev/dss-disk*; do
+      sg_persist --out --clear --param-rk=<key> -d "$d"
+    done
     ```
-
-4. **Retry uninstallation**: After completing the cleanup above, re-execute the uninstallation command.
 
 **Preventive Measures**
 

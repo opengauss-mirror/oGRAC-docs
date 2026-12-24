@@ -18,14 +18,18 @@ RES_SUCCESS
 
 ## 三、问题根因
 
-守护进程`ograc_daemon.sh`在运行过程中的内存压力保护，当发现内存占用率超过 95% 或可用低于 5%，则会打印当前占用内存最高的前五个进程，然后禁用 CMS 自启动，接着停掉 CMS 并记录下这段日志。
+守护进程`ograc_daemon.sh`在运行过程中的内存压力保护，当发现内存占用率超过 95% 或可用低于 5%，则会打印当前占用内存最高的前五个进程，然后禁用 CMS 自启动，接着停掉 CMS 并记录下这段日志。内存压力保护触发时，守护进程执行 `cms_reg.sh disable` 删除自启动标志后再停掉 CMS，且不会自动重建该标志。
 
 ## 四、解决方法
 
 针对该问题的解决办法为：清理内存至符合要求的大小后，重启即可，重启步骤如下：
 ```shell
+# 恢复 CMS 自启动守护（内存压力保护会 disable 掉 cms_enable；<ograc_home> 为实际安装路径，默认 /opt/ograc）
+sh <ograc_home>/action/cms/cms_reg.sh enable
 # 启动 CMS
 cms server -start &
-# 启动 db
-cms res -start db
+# 先启动 dss 资源，待其 ONLINE
+cms res -start dss -node <id>
+# 再启动 db 资源
+cms res -start db -node <id>
 ```

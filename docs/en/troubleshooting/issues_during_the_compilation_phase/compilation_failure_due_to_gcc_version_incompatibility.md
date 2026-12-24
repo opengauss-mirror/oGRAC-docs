@@ -25,13 +25,13 @@ When compiling patchelf 0.18.0 in an openEuler 20.03 aarch64 environment followi
    Upon inspecting `config.log`, the core error can be identified:
 
    ```shell
-   /tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2203_arm/buildtools/gcc10.3/gcc/bin/../libexec/gcc/aarch64-unknown-linux-gnu/10.3.1/cc1: error while loading shared libraries: libisl.so.15: cannot open shared object file: No such file or directory
+   /tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2003_arm/buildtools/gcc10.3/gcc/bin/../libexec/gcc/aarch64-unknown-linux-gnu/10.3.1/cc1: error while loading shared libraries: libisl.so.15: cannot open shared object file: No such file or directory
    ```
 
 3. When attempting to manually mount the dependency library path, an export exception was triggered due to a shell syntax error.
 
    ```shell
-   bash: export: `:/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2203_arm/buildtools/gcc10.3/isl/lib': not a valid identifier
+   bash: export: `:/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2003_arm/buildtools/gcc10.3/isl/lib': not a valid identifier
    ```
 
 ## 2. Issue Locating
@@ -58,13 +58,18 @@ Recompile after correcting the configuration as follows:
 
 ```bash
 # Define the third-party package root directory.
-THIRD=/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2203_arm
+THIRD=/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2003_arm
 # Fix the dependency library path (note that there is no space after the backslash, and the path points to the gcc10.3 subdirectory).
 export LD_LIBRARY_PATH=$THIRD/buildtools/gcc10.3/gcc/lib64\
 :$THIRD/buildtools/gcc10.3/isl/lib\
 :$THIRD/buildtools/gcc10.3/mpfr/lib\
 :$THIRD/buildtools/gcc10.3/gmp/lib\
 :$LD_LIBRARY_PATH
+# Switch the compiler: prioritize gcc 10.3.1 in the third-party package (to avoid hitting the system gcc 7.3.0).
+export PATH=$THIRD/buildtools/gcc10.3/gcc/bin:$PATH
+export CC=$THIRD/buildtools/gcc10.3/gcc/bin/gcc
+export CXX=$THIRD/buildtools/gcc10.3/gcc/bin/g++
+gcc --version  # Confirm that gcc 10.3.1 has been switched to.
 # Thoroughly clean the old compilation cache.
 cd /tmp/patchelf
 make clean

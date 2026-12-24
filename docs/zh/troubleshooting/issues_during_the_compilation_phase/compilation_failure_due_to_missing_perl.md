@@ -39,7 +39,11 @@ OpenSSL 3.0.9 的 Configure 脚本依赖 Perl 的 IPC::Cmd 模块。当前操作
 1. 安装 Perl 完整开发包。
 
    ```bash
-   yum install -y perl-core
+   yum install -y perl perl-IPC-Cmd perl-PathTools perl-Test-Simple
    ```
+
+   > [!NOTE]说明
+   >
+   > 若后续 Configure 仍报 `Can't locate xxx/yyy.pm`，可用 `yum provides 'perl(xxx::yyy)'`（或 `dnf provides`）定位实际包名补装。不同发行版的包名可能存在差异。
 
 2. 安装完成后，重新执行 oGRAC 编译。

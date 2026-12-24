@@ -35,16 +35,20 @@ ipcrm -m <shmid>
 ipcs -s | grep ograc 
 ipcrm -s <semid>
 ```
-3. **强制清理环境（谨慎操作）**： 
+3. **重试卸载**：先重新执行 `sh appctl.sh uninstall override`；若仍失败，再执行下一步手工清理。
+
+4. **强制清理环境（谨慎操作）**：
 ```
 # 删除安装目录及用户（确保数据已备份）
-rm -rf /opt/ograc /data/ograc_install 
-userdel -r ograc 
-groupdel ogdba 
-# 清理共享盘注册信息 
-sg_persist --out --clear --param-rk=<key> /dev/dss-disk*
+rm -rf /opt/ograc /data/ograc_install
+userdel -r ograc
+userdel -r ogracmgr 2>/dev/null
+groupdel ogracgroup
+# 逐个共享盘清理注册信息（sg_persist 单次只接受一个设备）
+for d in /dev/dss-disk*; do
+  sg_persist --out --clear --param-rk=<key> -d "$d"
+done
 ```
-4. **重试卸载**：完成上述清理后，重新执行卸载命令。
 
 **预防措施**
 

@@ -10,6 +10,10 @@ During the deployment of oGRAC on two nodes, when executing `sh appctl.sh instal
 [EROR]cms install failed: CMS install failed:[Errno 2] No such file or directory:'/home/ograc/.bashrc'
 ```
 
+> [!NOTE]Note
+>
+> This issue is mostly seen in older versions. In the current version, cms_deploy.py / dss_deploy.py automatically create and repair the `.bashrc` ownership.
+
 The installation script terminated automatically, and a complete oGRAC binary environment was not generated.
 
 ![Missing bashrc](./Missingbashrc.png)
@@ -46,9 +50,10 @@ This issue is typically caused by **incomplete cleanup of residual files from pr
    
    # Completely delete the ograc user and its home directory.
    userdel -r ograc
-   # Verify that no other related residual users remain.
-   userdel -r ogdba 2>/dev/null
-   groupdel ogdba 2>/dev/null
+   # Verify that no other related residual users remain (ogdba is an old version user name; remove it if it exists).
+   userdel -r ogracmgr 2>/dev/null
+   userdel -r ogracdba 2>/dev/null
+   groupdel ogracgroup 2>/dev/null
    
    # Clean up any residual installation directories.
    rm -rf /opt/ograc /data/ograc_install

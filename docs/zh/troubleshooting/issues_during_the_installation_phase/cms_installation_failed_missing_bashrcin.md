@@ -9,6 +9,10 @@
 [EROR]cms install failed: CMS install failed:[Errno 2] No such file or directory:'/home/ograc/.bashrc'
 ```
 
+> [!NOTE]说明
+>
+> 该问题多见于旧版本；当前版本 cms_deploy.py / dss_deploy.py 已自动创建并修复 .bashrc 属主权限。
+
 安装脚本自动终止，未生成完整的 oGRAC 二进制环境。
 
 ![Missing bashrc](./Missingbashrc.png)
@@ -40,9 +44,10 @@
    
    # 彻底删除 ograc 用户及其家目录
    userdel -r ograc
-   # 确认无其他相关用户残留
-   userdel -r ogdba 2>/dev/null
-   groupdel ogdba 2>/dev/null
+   # 确认无其他相关用户残留（ogdba 为旧版用户名，若存在一并清理）
+   userdel -r ogracmgr 2>/dev/null
+   userdel -r ogracdba 2>/dev/null
+   groupdel ogracgroup 2>/dev/null
    
    # 清理可能残留的安装目录
    rm -rf /opt/ograc /data/ograc_install
