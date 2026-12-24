@@ -280,7 +280,7 @@ DROP TABLE sales_range ;
 
 ```
 AlterTableStmt
-         ::= 'ALTER' 'TABLE' ( AddPartitionClause | DropPartitionClause | TruncatePartitionClause )
+         ::= 'ALTER' 'TABLE' TableName ( AddPartitionClause | DropPartitionClause | TruncatePartitionClause )
 ```
 
 **AddPartitionClause:**
@@ -350,7 +350,7 @@ Referenced by:
 
 ```
 TruncatePartitionClause
-         ::= 'TRUNCATE' 'PARTITION' PartitionName TruncatePartitionStorage* 'STORAGE'
+         ::= 'TRUNCATE' 'PARTITION' PartitionName [ TruncatePartitionStorage 'STORAGE' ] [ 'PURGE' ]
 ```
 
 Referenced by:
@@ -364,14 +364,20 @@ Referenced by:
 ```
 TruncatePartitionStorage
          ::= 'DROP'
-           | 'PURGE'
            | 'REUSE'
-           | 'RECYCLE'
 ```
 
 Referenced by:
 
 * TruncatePartitionClause
+
+`TRUNCATE PARTITION` removes the data from a partition and keeps its definition. You can end the statement after the partition name. In that case, if the recycle bin is enabled and the partition is eligible, the original segment goes to the recycle bin.
+
+- `DROP STORAGE` releases reclaimable space to the tablespace for reallocation.
+- `REUSE STORAGE` retains the allocated space for reuse by this partition. It cannot be combined with `DROP STORAGE`.
+- `PURGE` bypasses the recycle bin. You can use it alone or before or after `DROP STORAGE` or `REUSE STORAGE`.
+
+`STORAGE` must follow `DROP` or `REUSE`. Using `STORAGE` alone, `PURGE STORAGE`, or `RECYCLE STORAGE` causes a syntax error.
 
 #### Examples
 

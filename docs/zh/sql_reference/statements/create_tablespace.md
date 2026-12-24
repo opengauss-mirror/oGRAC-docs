@@ -47,13 +47,15 @@ DROP TABLESPACE ts_undo_d INCLUDING CONTENTS AND DATAFILES;
 
 ### EXTENTS
 
-指定一个区包含的页数。取值范围为 8 到 8192，且必须是 2 的整数次幂。省略时默认 8。区是表向表空间申请空间的基本单位。适当增大可以提升顺序读写性能，但小表可能造成空间浪费。
+指定一个区包含的页数。取值范围为 8 到 8192，且必须是 2 的整数次幂。`EXTENTS` 不能与 `EXTENT AUTOALLOCATE` 同时指定。区是表向表空间申请空间的基本单位。适当增大可以提升顺序读写性能，但小表可能造成空间浪费。
+
+对于固定区大小的普通表空间，省略 `EXTENTS` 时使用创建表空间时的 `DEFAULT_EXTENTS` 值。该参数的引擎默认值为 8，安装默认值为 128。可查询 `ADM_TABLESPACES.EXTENT_PAGES` 确认每个区的实际页数。
 
 ### DATAFILE
 
 指定数据文件路径和初始大小。可以一次列出多个数据文件。
 
-- `file_name`：可以是绝对路径或相对路径。相对路径保存在数据目录中。集群模式下必须使用共享存储路径。
+- `file_name`：单节点使用本地文件系统时，可以指定绝对路径或相对路径。相对路径保存在数据目录中。多节点集群必须使用共享存储路径。
 - `SIZE`：初始文件大小。单个数据文件大小上限与 `PAGE_SIZE` 有关。撤销表空间的上限为 `4 * 1024 * 1024 * PAGE_SIZE`，其他表空间的上限为 `1024 * 1024 * 1024 * PAGE_SIZE`。
 - `REUSE`：可以写出。写出后，数据文件仍按普通方式创建。
 
@@ -108,6 +110,8 @@ DROP TABLESPACE ts_aa INCLUDING CONTENTS AND DATAFILES;
 表空间创建后，建表或建索引时可指定 `TABLESPACE`。省略时使用用户默认表空间。`CREATE TABLESPACE` 属于 DDL，成功后不能回滚。
 
 ## 示例
+
+以下示例使用 DSS 共享卷组 `+vg1`。执行前请用 `SHOW PARAMETER SHARED_PATH` 确认卷组名，并将路径中的 `+vg1` 替换为实际卷组名。创建和扩展表空间的完整示例见[表空间管理](../../database_administration_guide/data_object_management/tablespace_management.md)。
 
 ### 创建并删除表空间
 

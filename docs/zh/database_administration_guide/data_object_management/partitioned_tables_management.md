@@ -269,7 +269,7 @@ DROP TABLE sales_range ;
 
 ```
 AlterTableStmt
-         ::= 'ALTER' 'TABLE' ( AddPartitionClause | DropPartitionClause | TruncatePartitionClause )
+         ::= 'ALTER' 'TABLE' TableName ( AddPartitionClause | DropPartitionClause | TruncatePartitionClause )
 ```
 
 **AddPartitionClause:**
@@ -339,7 +339,7 @@ referenced by:
 
 ```
 TruncatePartitionClause
-         ::= 'TRUNCATE' 'PARTITION' PartitionName TruncatePartitionStorage* 'STORAGE'
+         ::= 'TRUNCATE' 'PARTITION' PartitionName [ TruncatePartitionStorage 'STORAGE' ] [ 'PURGE' ]
 ```
 
 referenced by:
@@ -353,14 +353,20 @@ referenced by:
 ```
 TruncatePartitionStorage
          ::= 'DROP'
-           | 'PURGE'
            | 'REUSE'
-           | 'RECYCLE'
 ```
 
 referenced by:
 
 * TruncatePartitionClause
+
+`TRUNCATE PARTITION` 清空指定分区中的数据并保留分区定义。可以在分区名后直接结束语句。此时，如果已开启回收站且该分区支持回收，原数据段会进入回收站。
+
+- `DROP STORAGE` 释放可回收的存储空间，供表空间重新分配。
+- `REUSE STORAGE` 保留已分配的存储空间，供本分区后续使用。不能与 `DROP STORAGE` 同时指定。
+- `PURGE` 跳过回收站。可以单独使用，也可以放在 `DROP STORAGE` 或 `REUSE STORAGE` 前后。
+
+`STORAGE` 必须与 `DROP` 或 `REUSE` 配对。单独写 `STORAGE`、`PURGE STORAGE` 或 `RECYCLE STORAGE` 都会报语法错误。
 
 #### 示例
 

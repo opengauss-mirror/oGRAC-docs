@@ -31,6 +31,8 @@ ALTER INDEX [schema_name.]index_name
   | MODIFY SUBPARTITION subpartition_name { UNUSABLE | COALESCE } }
 ```
 
+`REBUILD` 的 `PCTFREE` 和 `PARALLEL` 选项在两种解析器下均可使用。仅原生解析器（`USE_BISON_PARSER = FALSE`）支持在重建时指定 `TABLESPACE` 或列出多个分区名或子分区名。
+
 ## 语义
 
 ### schema_name.index_name
@@ -120,7 +122,7 @@ DROP TABLE ai_rb2;
 ```
 
 
-本地分区索引可以只重建指定分区或子分区。一次可以写出多个分区名或子分区名，名称之间用逗号分隔。
+本地分区索引可以只重建指定分区或子分区。以下示例分别重建两个分区，适用于两种解析器。
 
 ```sql
 CREATE TABLE ai_rp6 (id INT, name VARCHAR2(20))
@@ -131,7 +133,7 @@ PARTITION BY RANGE (id) (
 CREATE INDEX ai_rp6_name ON ai_rp6 (name) LOCAL;
 INSERT INTO ai_rp6 VALUES (1, 'A');
 ALTER INDEX ai_rp6_name REBUILD PARTITION p1;
-ALTER INDEX ai_rp6_name REBUILD PARTITION p1, p2;
+ALTER INDEX ai_rp6_name REBUILD PARTITION p2;
 SELECT id FROM ai_rp6 WHERE name = 'A';
 DROP TABLE ai_rp6;
 ```
@@ -139,7 +141,7 @@ DROP TABLE ai_rp6;
 ### 使用限制
 
 - 索引必须已经存在。
-- 一次 `REBUILD PARTITION` 或 `REBUILD SUBPARTITION` 最多写出 32 个名称。
+- 一次 `REBUILD PARTITION` 或 `REBUILD SUBPARTITION` 在 `USE_BISON_PARSER = TRUE` 时只能指定一个名称，在 `USE_BISON_PARSER = FALSE` 时最多指定 32 个名称，用逗号分隔。
 - 重命名后的新名称在同一模式中必须唯一。
 - 不可用索引需要 `REBUILD` 后才能继续按该索引访问。
 - 唯一索引被标记为不可用后，对应唯一性不再由该索引保证。
@@ -169,7 +171,8 @@ CREATE INDEX ai_demo_idx ON ai_demo (id);
 ALTER INDEX ai_demo_idx RENAME TO ai_demo_idx2;
 ALTER INDEX ai_demo_idx2 UNUSABLE;
 ALTER INDEX ai_demo_idx2 REBUILD;
-ALTER INDEX ai_demo_idx2 REBUILD TABLESPACE USERS;
+-- 仅在 USE_BISON_PARSER = FALSE 时可指定 TABLESPACE。
+-- ALTER INDEX ai_demo_idx2 REBUILD TABLESPACE USERS;
 ALTER INDEX ai_demo_idx2 REBUILD PCTFREE 20;
 ALTER INDEX ai_demo_idx2 REBUILD PARALLEL 2;
 DROP INDEX ai_demo_idx2;
@@ -216,6 +219,8 @@ DROP TABLE ai_rn;
 重命名后，原索引名不再可用。查询仍可按索引列读取数据。
 
 ### 重建时同时指定表空间和并行度
+
+以下示例适用于原生解析器（`USE_BISON_PARSER = FALSE`）。
 
 ```sql
 CREATE TABLE ai_rb (id INT);
@@ -292,7 +297,7 @@ DROP TABLE ai_old;
 
 ### 重建时指定的子句
 
-`REBUILD` 可以同时指定下列子句：
+使用原生解析器（`USE_BISON_PARSER = FALSE`）时，`REBUILD` 可以同时指定下列子句：
 
 - `TABLESPACE`：把重建后的索引放到指定表空间。
 - `PCTFREE`：指定重建后的预留空间百分比。
@@ -387,7 +392,7 @@ SUBPARTITION BY HASH (c1) (
 );
 CREATE INDEX ai_rs6_id ON ai_rs6 (id) LOCAL;
 ALTER INDEX ai_rs6_id REBUILD SUBPARTITION sp1;
-ALTER INDEX ai_rs6_id REBUILD SUBPARTITION sp1, sp2;
+ALTER INDEX ai_rs6_id REBUILD SUBPARTITION sp2;
 DROP TABLE ai_rs6;
 ```
 
@@ -447,6 +452,8 @@ DROP TABLE ai_co10;
 ```
 
 ### 一次重建多个索引分区
+
+以下示例适用于原生解析器（`USE_BISON_PARSER = FALSE`）。
 
 ```sql
 CREATE TABLE ai_rp14 (id INT, name VARCHAR2(20))

@@ -12,7 +12,7 @@
 CREATE INDEX INDEX_NAME ON [Schema.]TABLE_NAME ({COLUMN_NAME | (COLUMN_NAME1, COLUMN_NAME2, ...) | EXPRESSION | FUNCTION}) [TABLESPACE TABLESPACE_NAME];
 ```
 
-- `INDEX_NAME`：索引的名称，用户自定义，在一个表中必须是唯一的。
+- `INDEX_NAME`：索引名在所属模式（Schema）内必须唯一。同一模式下，不同表的索引也不能重名。
 - `Schema`：可选参数，指定索引所属的模式（`Schema`），如果不指定，则默认使用当前用户的模式。
 - `TABLE_NAME`：索引所属的表名。
 - `COLUMN_NAME`：索引所基于的列名，创建联合索引时多个列名之间用逗号分隔。
@@ -78,10 +78,12 @@ CREATE INDEX idx_region_upper ON orders(UPPER(region));
 
 ## 索引重建
 
+以下各节的示例相互独立，均使用创建索引时的名称。`ALTER INDEX` 的索引名后直接跟操作子句，不能加 `ON 表名`。
+
 当表发生频繁的`INSERT`、`UPDATE`、`DELETE`操作时，索引也会随之动态调整，导致磁盘的物理文件上存在空间碎片，索引项的逻辑顺序与物理存储顺序不一致，影响顺序扫描性能。重建索引（`Index Rebuild`） 就是指删除旧的索引结构，并按照原始定义重新创建一个新的、整洁的索引的过程。这个过程会重新组织索引的数据页，消除碎片，优化存储结构。用户可通过以下命令重建索引：
 
 ```sql
-ALTER INDEX INDEX_NAME ON TABLE_NAME REBUILD;
+ALTER INDEX INDEX_NAME REBUILD;
 ```
 
 数据库重启回滚期间不支持重建索引。
@@ -91,9 +93,9 @@ ALTER INDEX INDEX_NAME ON TABLE_NAME REBUILD;
 `oGRAC` 不支持修改已创建索引的结构，只允许修改已创建索引的名称。
 
 ```sql
-ALTER INDEX AGE_IDX ON USERS RENAME TO AGE_IDX_NEW;
+ALTER INDEX AGE_IDX RENAME TO AGE_IDX_NEW;
 
-ALTER INDEX idx_order_date ON orders RENAME TO idx_order_date_new;
+ALTER INDEX idx_order_date RENAME TO idx_order_date_new;
 ```
 
 ## 索引删除
@@ -141,11 +143,11 @@ Succeed.
 用户可通过`UNUSABLE`命令失效索引。索引失效后，数据库不会对该表进行的增删改等操作的同时维护索引结构。如果用户后续重新启用索引，必须通过命令重建索引（重建索引后自动生效）或删除索引后重新创建。
 
 ```sql
-ALTER INDEX AGE_IDX ON USERS UNUSABLE; -- 索引失效
-ALTER INDEX AGE_IDX ON USERS REBUILD;  -- 索引重建
+ALTER INDEX AGE_IDX UNUSABLE; -- 索引失效
+ALTER INDEX AGE_IDX REBUILD;  -- 索引重建
 
-ALTER INDEX idx_order_date ON orders UNUSABLE; -- 分区表索引失效
-ALTER INDEX idx_order_date ON orders REBUILD;  -- 分区表索引重建
+ALTER INDEX idx_order_date UNUSABLE; -- 分区表索引失效
+ALTER INDEX idx_order_date REBUILD;  -- 分区表索引重建
 ```
 
 ## 索引信息查看

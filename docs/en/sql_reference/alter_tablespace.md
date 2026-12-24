@@ -83,7 +83,7 @@ datafile_clause ::= 'file_name' SIZE integer [ K | M | G ] [COMPRESS]
 
 - `SHRINK SPACE KEEP integer [ K | M | G | T ]`: Shrinks the tablespace size.
 
-    - The instance parameter `ENABLE_HWN_CHANGE` must be `TRUE` at runtime. It defaults to `FALSE`. Changes take effect after an instance restart.
+    - The runtime value of `ENABLE_HWN_CHANGE` must be `TRUE`. This read-only parameter defaults to `FALSE`. You cannot change it with `ALTER SYSTEM SET`. Configure it before instance startup and check its runtime value with `SHOW PARAMETER ENABLE_HWN_CHANGE` after startup.
 
     - The `KEEP` size must be at least the sum of the minimum sizes of all data files in the tablespace.
 
@@ -129,7 +129,7 @@ datafile_clause ::= 'file_name' SIZE integer [ K | M | G ] [COMPRESS]
 
 - `ADD DATAFILE { 'file_name' SIZE integer [ K | M | G ] [COMPRESS] [AUTOEXTEND ...] [ segments integer ] }`: Adds a data file to the tablespace.
 
-    - `file_name` indicates the data file name. If a relative path is specified, the file is stored in the `data` directory under the data directory by default. In non-DBStor mode, the data file path cannot start with `-` or `*`.
+    - `file_name` specifies the data file path. On a single node with a local file system, relative paths default to the `data` subdirectory of the data directory. A multi-node cluster requires shared storage. For DSS, specify a path such as `'+vg1/my_datafile.dbf'`, replacing `+vg1` with the actual volume group. In non-DBStor mode, the data file path cannot start with `-` or `*`.
 
     - `COMPRESS` specifies the new data file as a compressed file. A compressed file is used to store tables with compression attributes. When the table compression feature is used, a compressed file needs to be created in the corresponding tablespace.
 

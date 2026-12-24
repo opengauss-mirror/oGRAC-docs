@@ -22,6 +22,7 @@ Creates a tablespace.
 
 ```sql
 CREATE [UNDO] TABLESPACE name
+    [EXTENTS page_count]
     DATAFILE {datafile_clause [, ...]} 
     [autooffline_clause]
     [NOLOGGING | EXTENT AUTOALLOCATE]
@@ -65,7 +66,9 @@ CREATE [UNDO] TABLESPACE name
 
 - **UNDO**: Creates an UNDO tablespace.
 
-- **file_name**: Path to the tablespace data file. An absolute path or a relative path can be specified. A relative path is saved in the data directory. The owner and group of the directory or parent directory where the data file resides must be the same as the database installation user, with permissions set to 700. In non-DBStor mode, the data file path cannot start with `-` or `*`.
+- **EXTENTS page_count**: Number of pages per extent in a regular tablespace. Specify a power of two from 8 to 8192. This clause cannot be combined with `EXTENT AUTOALLOCATE`. For fixed-size extents, omitting `EXTENTS` uses the value of `DEFAULT_EXTENTS` at creation time. The engine default is 8 pages. The installer sets it to 128 pages by default.
+
+- **file_name**: Path to the data file. A multi-node cluster requires shared storage. For DSS, specify a path in the shared volume group, such as `'+vg1/tbs1.dbf'`. A single node with a local file system accepts absolute or relative paths. Relative paths are resolved under the data directory. The directory must have the same owner and group as the database installation user, with permissions set to 700. In non-DBStor mode, the data file path cannot start with `-` or `*`.
 
 - **NOLOGGING**: The tablespace is of the NOLOGGING type. This option cannot be combined with `EXTENT AUTOALLOCATE`.
 
@@ -86,6 +89,8 @@ CREATE [UNDO] TABLESPACE name
 - **AUTOOFFLINE ON/OFF**: Enables or disables automatic offline of the tablespace, which takes effect at startup. The tablespace is automatically taken offline when a file fails to open. This setting applies only to user-defined tablespaces.
 
 ## Examples
+
+The local file paths below apply to a single node with a local file system. For examples of creating and extending a tablespace on DSS, see [Tablespace Management](../database_administration_guide/data_object_management/tablespace_management.md).
 
 ```
 -- 1. Create a basic tablespace.

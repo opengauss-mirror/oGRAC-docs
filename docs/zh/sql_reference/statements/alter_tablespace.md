@@ -9,6 +9,7 @@
 - 执行者需要相应表空间管理权限。
 - 增加数据文件、修改自动扩展属性和重命名表空间时，数据库需处于 `OPEN` 状态。
 - `AUTOOFFLINE` 只对用户表空间有效。
+- 当前版本不支持通过 `DROP DATAFILE`、`RENAME DATAFILE` 或 `OFFLINE DATAFILE` 删除、重命名或离线单个数据文件。
 
 ## 语法
 
@@ -33,7 +34,7 @@ ALTER TABLESPACE tablespace_name
 
 ### ADD DATAFILE
 
-向表空间增加一个或多个数据文件。相对路径保存在数据目录中。集群模式下必须使用共享存储路径。增加数据文件后，表空间可用空间随之增加。
+向表空间增加一个或多个数据文件。单节点使用本地文件系统时，相对路径保存在数据目录中。多节点集群必须使用共享存储路径。使用 DSS 时，请将示例中的 `+vg1` 替换为实际共享卷组名。增加数据文件后，表空间可用空间随之增加。
 
 ### RENAME TO
 
@@ -62,12 +63,12 @@ DROP TABLESPACE ts_aol INCLUDING CONTENTS AND DATAFILES;
 
 ### SHRINK SPACE KEEP
 
-收缩表空间，并保留指定大小的空闲空间。可收缩量取决于各数据文件从高水位开始的连续空闲空间。如果用户指定的 `KEEP` 小于实际可保留空间，以用户指定值为准；否则以实际可保留空间为准。
+收缩表空间。`KEEP` 指定收缩后希望保留的表空间总大小。实际可回收的空间取决于各数据文件高水位线以上的连续空闲空间和各文件的最小保留大小。
 
-收缩表空间要求 `ENABLE_HWN_CHANGE` 为 `TRUE`。该参数可以从 `DV_PARAMETERS` 读取。
+收缩表空间要求 `ENABLE_HWN_CHANGE` 的运行值为 `TRUE`。该参数只读，默认为 `FALSE`，不能通过 `ALTER SYSTEM SET` 修改。请在实例启动前配置，启动后查询 `DV_PARAMETERS` 确认运行值。
 
 ```sql
-SELECT NAME, VALUE FROM DV_PARAMETERS WHERE NAME = 'ENABLE_HWN_CHANGE';
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'ENABLE_HWN_CHANGE';
 ```
 
 `ENABLE_HWN_CHANGE` 为 `TRUE` 时，可以收缩表空间：

@@ -14,7 +14,7 @@ By the number of columns an index occupies, indexes can be divided into single-c
 CREATE INDEX INDEX_NAME ON [Schema.]TABLE_NAME ({COLUMN_NAME | (COLUMN_NAME1, COLUMN_NAME2, ...) | EXPRESSION | FUNCTION}) [TABLESPACE TABLESPACE_NAME];
 ```
 
-- `INDEX_NAME`: the name of the index, user-defined, and must be unique within a table.
+- `INDEX_NAME`: The index name must be unique within its schema, even across different tables.
 
 - `Schema`: an optional parameter that specifies the schema to which the index belongs. If not specified, the schema of the current user is used by default.
 
@@ -86,10 +86,12 @@ CREATE INDEX idx_region_upper ON orders(UPPER(region));
 
 ## Index Rebuild
 
+Each section below uses the original index names in an independent example. In `ALTER INDEX`, the operation must immediately follow the index name. The `ON table_name` clause is invalid.
+
 When a table undergoes frequent `INSERT`, `UPDATE`, and `DELETE` operations, the index is dynamically adjusted accordingly, resulting in space fragmentation in the physical files on disk. The logical order of index entries becomes inconsistent with their physical storage order, which affects sequential scan performance. Index rebuild refers to the process of deleting the old index structure and recreating a new, clean index according to the original definition. This process reorganizes the data pages of the index, eliminates fragmentation, and optimizes the storage structure. Users can rebuild an index using the following command:
 
 ```sql
-ALTER INDEX INDEX_NAME ON TABLE_NAME REBUILD;
+ALTER INDEX INDEX_NAME REBUILD;
 ```
 
 Index rebuild is not supported during database restart recovery.
@@ -99,9 +101,9 @@ Index rebuild is not supported during database restart recovery.
 `oGRAC` allows renaming an existing index, but does not support altering its structure.
 
 ```sql
-ALTER INDEX AGE_IDX ON USERS RENAME TO AGE_IDX_NEW;
+ALTER INDEX AGE_IDX RENAME TO AGE_IDX_NEW;
 
-ALTER INDEX idx_order_date ON orders RENAME TO idx_order_date_new;
+ALTER INDEX idx_order_date RENAME TO idx_order_date_new;
 ```
 
 ## Index Deletion
@@ -149,11 +151,11 @@ Succeed.
 Users can invalidate an index by using the `UNUSABLE` command. After an index is invalidated, the database will not maintain the index structure while performing operations such as insert, delete, and update on the table. If users want to re-enable the index later, they must rebuild the index through a command (the index takes effect automatically after the index rebuild) or delete the index and re-create it.
 
 ```sql
-ALTER INDEX AGE_IDX ON USERS UNUSABLE; -- Invalidate the index.
-ALTER INDEX AGE_IDX ON USERS REBUILD;  -- Rebuild the index.
+ALTER INDEX AGE_IDX UNUSABLE; -- Invalidate the index.
+ALTER INDEX AGE_IDX REBUILD;  -- Rebuild the index.
 
-ALTER INDEX idx_order_date ON orders UNUSABLE; -- Invalidate the index on a partitioned table.
-ALTER INDEX idx_order_date ON orders REBUILD;  -- Rebuild the index on the partitioned table.
+ALTER INDEX idx_order_date UNUSABLE; -- Invalidate the index on a partitioned table.
+ALTER INDEX idx_order_date REBUILD;  -- Rebuild the index on the partitioned table.
 ```
 
 ## Index Information View
