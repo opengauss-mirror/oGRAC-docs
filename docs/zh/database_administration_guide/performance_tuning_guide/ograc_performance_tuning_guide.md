@@ -21,7 +21,7 @@
     |资源名称|版本|
     |:--|:--|
     |数据库|oGRAC 8.0.0 LTS |
-    |TPCC客户端|[适用于oGRAC的benchmarksql工具](https://gitcode.com/opengauss/oGRAC-common-tools)|
+    |TPCC客户端|[BenchmarkSQL 的 oGRAC 适配补丁及使用说明](https://gitcode.com/opengauss/oGRAC-common-tools/tree/master/tools/benchmarksql-ograc)|
     |OS|openEuler 24.03-LTS SP1|
     |网卡驱动|华为技术支持社区发布的与OS配套的最新版本|
 
@@ -70,10 +70,18 @@
 
 ## 磁盘IO队列调度机制设置
     
-1. 针对磁盘IO队列调度机制设置，此处的sd*表示使用的磁阵的LUN映射在主机侧的块设备盘符。
+1. 以 root 用户对用于数据库的磁阵 LUN 逐盘设置。先用 `lsblk` 确认主机侧块设备盘符，只列出目标设备。下面与后文 NoF 示例保持一致；使用 iSCSI/FC 时应替换为实际的 `sdX` 等盘符。先查看各设备支持的调度器，仅当列表包含 `none` 时设置。
     
     ```bash
-    echo none > /sys/block/sd*/queue/scheduler
+    devices=(nvme2n1 nvme2n2 nvme2n3 nvme2n4 nvme2n5)
+    for device in "${devices[@]}"; do
+        scheduler="/sys/block/${device}/queue/scheduler"
+        cat "$scheduler"
+        if grep -qw none "$scheduler"; then
+            echo none > "$scheduler"
+            cat "$scheduler"
+        fi
+    done
     ```
     
 ## 网卡中断绑核
@@ -114,43 +122,30 @@
     [root@localhost]# yum install -y git ant java-11-openjdk
     ```
 
-2. 下载适配 oGRAC 的 TPCC 测试工具。
-    
-    ```bash
-    [root@localhost]# git clone https://gitcode.com/opengauss/oGRAC-common-tools.git
-    ```
+2. 按 [适配补丁说明](https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/tools/benchmarksql-ograc/README.md) 获取 BenchmarkSQL 上游源码并应用 oGRAC 补丁，源码目录以 `/home/benchmarksql_ograc` 为例。
 
-3. 在BenchmarkSQL所在目录下输入ant命令进行编译，编译成功后会生成build和dist两目录。
+3. 按补丁说明准备编译依赖，将 log4j jar 放入源码目录下的 `lib/`。
+
+4. 获取与 oGRAC 版本匹配的 JDBC 驱动（以 `8.0.0-RC1` 为例）：从 [官方测试包目录](https://download-opengauss.osinfra.cn/archive_test/8.0.0-RC1/) 按操作系统和架构下载 JDBC 包并解压。将 `opengauss-jdbc-8.0.0-RC1.jar` 放入 `lib/postgres/`，移除上游自带的旧 PostgreSQL JDBC 驱动，并将 `ograc_run.og` 的 `driver` 改为 `org.opengauss.Driver`。
+
+5. 在 BenchmarkSQL 所在目录下输入 ant 命令进行编译，编译成功后会生成 build 和 dist 两目录。
     
     ```bash
-    [root@localhost]# cd /home/oGRAC-common-tools/benchmarksql_ograc
+    [root@localhost]# cd /home/benchmarksql_ograc
     [root@localhost]# ant
-    Buildfile: /home/oGRAC-common-tools/benchmarksql_ograc/build.xml
+    Buildfile: /home/benchmarksql_ograc/build.xml
     ...
     BUILD SUCCESSFUL
     Total time: 1 second
     ```
 
-4. [下载对应的JDBC驱动](https://opengauss.org/zh/download/)至BenchmarkSQL目的lib/postgresql文件夹，并解压，删除自带的JDBC驱动。
-    
-    ```bash
-    [root@localhost]# pwd
-    /home/oGRAC-common-tools/benchmarksql_ograc/lib/postgres
-    [root@localhost]# ls
-    openGauss-JDBC-7.0.0-RC3.tar.gz  postgresql-9.3-1102.jdbc41.jar
-    [root@localhost]# rm -f postgresql-9.3-1102.jdbc41.jar
-    [root@localhost]# tar -xf openGauss-JDBC-7.0.0-RC3.tar.gz
-    [root@localhost]# ls
-    openGauss-JDBC-7.0.0-RC3.tar.gz  postgresql.jar
-    ```
-
-5. 调整性能测试相关配置
-- 工具已经提供了配置示例`/home/oGRAC-common-tools/benchmarksql_ograc/run/ograc_run.og`，修改其中连接串的IP和端口即可。其中nodeId表示压测节点的ID，nodeCnt表示压测节点的数量。
+6. 调整性能测试相关配置
+- 编辑配置示例 `/home/benchmarksql_ograc/run/ograc_run.og`，修改连接 IP、端口、用户名和密码；端口与 `config_params_lun.json` 的 `ograc_port` 一致，本文使用 `1611`。`db=postgres` 为工具方言配置，nodeId为压测节点ID，nodeCnt为压测节点数量。
 - 如果要同时压测两个节点，可以同时起两个压测客户端，一个压测客户端使用的测试配置中nodeId配置为0，另一个压测客户端使用的测试配置中nodeId配置为1。
     ```bash
     db=postgres
-    driver=org.postgresql.Driver
-    conn=jdbc:oGRAC://x.x.x.x:1661
+    driver=org.opengauss.Driver
+    conn=jdbc:oGRAC://x.x.x.x:1611
     nodeId=0
     nodeCnt=2
     user=TPCC
@@ -272,9 +267,9 @@
     cms res -start db -node 1
    ```
 
-## 创建测试数据库和用户
+## 创建测试用户
     
-1. 在节点0创建数据库tpcc及用户tpcc。
+1. 在节点0的已有数据库中创建测试用户 TPCC 并授权。oGRAC 在安装时建库，此处无需执行 `CREATE DATABASE`；该用户及其对象供两个节点共享访问。
     ```sql
     #连接数据库
     ogsql / as sysdba -q
@@ -309,14 +304,14 @@
 
 ## 修改测试客户端配置
     
-1. 进入BenchmarkSQL目录下的run文件夹，编辑benchmarksql配置文件，修改测试参数，包括数据库用户名、密码、IP、端口、数据库。
+1. 进入工具的 `run/` 目录，编辑 `ograc_run.og` 中的用户名、密码、IP和端口，`db` 保持为 `postgres`。
     
     ```bash
-    [root@localhost]# cd /home/oGRAC-common-tools/benchmarksql_ograc/run/
+    [root@localhost]# cd /home/benchmarksql_ograc/run/
     [root@localhost]# vim ograc_run.og
     db=postgres
-    driver=org.postgresql.Driver
-    conn=jdbc:oGRAC://x.x.x.x:1661 ## oGRAC节点与客户端节点连通的IP
+    driver=org.opengauss.Driver
+    conn=jdbc:oGRAC://x.x.x.x:1611 ## oGRAC节点与客户端节点连通的IP，端口与ograc_port一致
     nodeId=0 ## 节点ID
     nodeCnt=2 ## 总节点数量
     user=TPCC
