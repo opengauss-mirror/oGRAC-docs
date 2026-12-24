@@ -35,6 +35,8 @@ sections:
         href: ./issues_during_the_running_phase/index.md
       - label: oGRAC Runtime Failure Due to Insufficient System Memory
         href: ./issues_during_the_running_phase/running_failure_due_to_insufficient_memory.md
+      - label: Storage NIC Not Auto-Connected After Node Restart Causing iSCSI Sessions and Shared LUNs Not to Recover
+        href: ./issues_during_the_running_phase/running_failure_storage_nic_not_autoconnect_after_reboot.md
   - label: Uninstallation Issues
     sections:
       - label: Overview
