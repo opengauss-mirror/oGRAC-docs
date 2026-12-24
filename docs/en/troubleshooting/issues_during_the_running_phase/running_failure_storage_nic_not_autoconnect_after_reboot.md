@@ -54,11 +54,11 @@ The storage NIC is configured with `ONBOOT=no`, and the NetworkManager connectio
 
 ```text
 Storage NIC has no IP
-¡ú iSCSI target is unreachable
-¡ú No active iSCSI sessions
-¡ú Shared LUNs are not visible
-¡ú CMS fails to initialize the shared disk lock
-¡ú DSS/DB fail to start
+â†’ iSCSI target is unreachable
+â†’ No active iSCSI sessions
+â†’ Shared LUNs are not visible
+â†’ CMS fails to initialize the shared disk lock
+â†’ DSS/DB fail to start
 ```
 
 ## 4. Solution
