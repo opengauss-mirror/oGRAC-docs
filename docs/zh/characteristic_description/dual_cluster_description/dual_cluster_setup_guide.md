@@ -193,7 +193,7 @@ ALTER SYSTEM SET ARCHIVE_DEST_2='service=<S0_IP>:19700';
 ALTER SYSTEM SET ARCHIVE_DEST_STATE_3='DEFER';
 ```
 
-`DEFER` 保留地址并暂停发送，`ENABLE` 启用该目标的日志传输。`DEST_3` 保持 `DEFER`，需要接管时手工启用。
+`DEFER` 保留地址并暂停发送，`ENABLE` 启用该目的端的日志传输。首次 BUILD 期间 `DEST_3` 保持 `DEFER`，完成后按第 6.1 节配置候选路由。
 
 分别在两个主节点核对运行值，并确认实际端口在监听：
 
@@ -322,7 +322,7 @@ ALTER SYSTEM SET ARCHIVE_DEST_3='service=<S0_IP>:19700';
 ALTER SYSTEM SET ARCHIVE_DEST_STATE_3='ALTERNATE';
 ```
 
-配置后确认 `DEST_3` 为 `ALTERNATE`，每个源保持一个活动目的端。
+配置后确认 `DEST_3` 为 `ALTERNATE`，每个源保持一个活动接收者。自动接管与重平衡条件见[操作说明第 6.3 节](dual_cluster_operations_guide.md#63-备用目的端-dest_3)。
 
 ### 7. 验证复制状态
 
