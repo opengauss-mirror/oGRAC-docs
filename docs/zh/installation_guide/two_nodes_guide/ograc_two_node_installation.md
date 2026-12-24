@@ -20,7 +20,9 @@ oGRAC 两节点部署至少需要两台服务器，推荐硬件规格如下：
 * 共享盘要求：
   * 需要至少 4 块裸 LUN 盘（且不能为分区 LUN），所在存储节点需与两台主机处于同一组网，并可直接访问。
 
-> **说明**：资源不足可能导致安装阶段失败，尤其是在共享存储和 CM 组件初始化时。
+> [!NOTE]说明
+>
+> 资源不足可能导致安装阶段失败，尤其是在共享存储和 CM 组件初始化时。
 
 ---
 
@@ -148,7 +150,9 @@ lsblk -d -o NAME,SIZE,TYPE,WWN,MODEL
 | dss-disk2 | Redo 盘 | vg2     | 2T   |
 | dss-disk3 | 归档盘    | vg3     | 2T   |
 
-> **说明**：`gcc` 为 CM 组件内部名称，与编译器无关。
+> [!NOTE]说明
+>
+> `gcc` 为 CM 组件内部名称，与编译器无关。
 
 为避免系统重启或设备重新发现后 `/dev` 下的软链接和权限丢失，使用 udev 规则为四块共享盘创建固定别名并设置访问权限。在两台节点上分别创建 `/etc/udev/rules.d/99-ograc-disks.rules`，将占位符替换为实际 WWN 值：
 ```shell
@@ -165,7 +169,8 @@ SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<归档�
 SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<仲裁盘WWN>", SYMLINK+="gcc-disk", OWNER="ograc", GROUP="ograc", MODE="0660"
 ```
 
-> **说明**：
+> [!NOTE]说明
+>
 > - `<...WWN>` 为占位符，不要直接复制尖括号；匹配值取 `/dev/disk/by-id/` 下 `wwn-0x...` 链接名去掉 `wwn-` 前缀后的值。
 > - `OWNER="ograc"`、`GROUP="ograc"`、`MODE="0660"` 使设备节点仅对数据库用户 `ograc` 可读写，满足 DSS/CM 组件访问共享盘的要求。
 > - `ograc` 用户在 7.1 节 `appctl.sh pre_install` 时创建；本节加载规则时该用户尚不存在，udev 会忽略 `OWNER/GROUP`，仅创建共享盘别名，属主/权限在 7.1 节 `pre_install` 后重新加载规则生效。
@@ -371,7 +376,9 @@ https://gitcode.com/opengauss/oGRAC-common-tools/blob/master/skills/ograc-deploy
 ```shell
 chmod 0666 /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
 ```
-> **说明**：pre_install` 前，`ograc` 用户尚未创建，udev 规则中的 `OWNER/GROUP` 还未生效，共享盘属主仍为 `root:disk`。`pre_install` 的共享盘检查会按 `ograc` 用户检查读写权限，因此先临时放开四块共享盘权限
+> [!NOTE]说明
+>
+> `pre_install` 前，`ograc` 用户尚未创建，udev 规则中的 `OWNER/GROUP` 还未生效，共享盘属主仍为 `root:disk`。`pre_install` 的共享盘检查会按 `ograc` 用户检查读写权限，因此先临时放开四块共享盘权限
 
 2）执行预安装：
 

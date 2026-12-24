@@ -350,7 +350,7 @@ Sets the maximum number of concurrent sessions in a database instance. The numbe
 
 - **Take effect immediately**: The new value ≥ the initial value `init_count` and ≤ `1.5 × init_count`
 
-- **Take effect after a restart**: The new value < `init_count` or > `1.5 × init_count` (but ≤ 16320)
+- **Take effect after a restart**: The new value < `init_count` or > `1.5 × init_count` (but ≤ 19380)
 
   > `init_count` is the `SESSIONS` value at database startup. The system reserves 50% of the expansion space by default for dynamic adjustment, so real-time adjustment supports only expansion, not reduction.
 
@@ -360,11 +360,11 @@ Sets the maximum number of concurrent sessions in a database instance. The numbe
 
 2. Before adjusting `SESSIONS`, ensure that `_MAX_RM_COUNT` satisfies the constraint conditions.
 
-3. If `SESSIONS > 13600`, `_MAX_RM_COUNT` must be a multiple of 64 and greater than `SESSIONS`. It is recommended to set it to 16320.
+3. When `_MAX_RM_COUNT` is 0, its value is calculated automatically by the system. If it is explicitly set to a non-zero value, it must be a multiple of 64 and must not be less than the smaller of `SESSIONS × 1.5` and 19380.
 
 **Value range**: integer
 Lower limit = `33 + PARALLEL_MAX_THREADS + SUPER_USER_RESERVED_SESSIONS`
-Upper limit = `16320`  
+Upper limit = `19380`  
 **Default value**: `200`
 
 ## **USE_RBP**

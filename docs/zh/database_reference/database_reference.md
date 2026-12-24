@@ -1787,18 +1787,18 @@ ALTER SYSTEM SET MES_SSL_SWITCH = TRUE;    -- 持久化（默认 SCOPE=BOTH）
 ### 修改生效方式
 
 - **立即生效**：新值 ≥ 初始值 `init_count` 且 ≤ `1.5 × init_count`
-- **需重启生效**：新值 < `init_count` 或 > `1.5 × init_count`（但 ≤ 16320）  
+- **需重启生效**：新值 < `init_count` 或 > `1.5 × init_count`（但 ≤ 19380）  
   > 其中 `init_count` 为数据库启动时的 `SESSIONS` 值。系统默认预留 50% 的扩容空间用于动态调整，因此实时调整仅支持扩容，不支持缩容。
 
 ### 注意事项
 
 1. 修改 `SUPER_USER_RESERVED_SESSIONS` 后需重启生效。
-2. 调整 `SESSIONS` 前，请确保 `_MAX_RM_COUNT` 满足约束条件。
-3. 若 `SESSIONS > 13600`，则 `_MAX_RM_COUNT` 必须为 64 的倍数、大于 `SESSIONS`，建议设为 16320。
+2. 调整 `SESSIONS` 前，请确认 `_MAX_RM_COUNT` 满足约束条件。
+3. `_MAX_RM_COUNT` 为 0 时由系统自动计算；显式设置为非 0 值时，须为 64 的倍数，且不小于 `SESSIONS × 1.5` 与 19380 中的较小值。
 
 **取值范围**：整数，  
 下限 = `33 + PARALLEL_MAX_THREADS + SUPER_USER_RESERVED_SESSIONS`，  
-上限 = 16320  
+上限 = 19380  
 **默认值**：200  
 
 ## **SUPER_USER_RESERVED_SESSIONS**

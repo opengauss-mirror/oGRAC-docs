@@ -22,7 +22,9 @@ A minimum of two servers is required for oGRAC two-node deployment. The recommen
 * Shared disk requirements:
   * At least 4 raw LUN disks are required and they must not be partitioned LUNs. The storage node where they reside must be on the same network as both hosts and be directly accessible.
 
-> **NOTE**: Insufficient resources may cause installation failures, especially during the initialization of shared storage and CM components.
+> [!NOTE]
+>
+> Insufficient resources may cause installation failures, especially during the initialization of shared storage and CM components.
 
 ---
 
@@ -156,7 +158,9 @@ The purposes of the four disks are described in the following table:
 | dss-disk2     | Redo disk    | vg2          | 2 TB                |
 | dss-disk3     | Archive disk | vg3          | 2 TB                |
 
-> **NOTE**: `gcc` is the internal name of the CM component and is unrelated to the compiler.
+> [!NOTE]
+>
+> `gcc` is the internal name of the CM component and is unrelated to the compiler.
 
 To avoid losing symbolic links and permissions under `/dev` after a system restart or device rediscovery, use udev rules to create fixed aliases and set access permissions for the four shared disks. On both nodes, create `/etc/udev/rules.d/99-ograc-disks.rules` and replace the placeholders with the actual WWN values:
 
@@ -174,7 +178,8 @@ SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<archive 
 SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_WWN_WITH_EXTENSION}=="<quorum disk WWN>", SYMLINK+="gcc-disk", OWNER="ograc", GROUP="ograc", MODE="0660"
 ```
 
-> **NOTE**:
+> [!NOTE]
+>
 > - The `<...WWN>` placeholders are not literal values; do not copy the angle brackets. For `ID_WWN_WITH_EXTENSION`, use the value obtained by removing the `wwn-` prefix from the corresponding `wwn-0x...` link under `/dev/disk/by-id/`.
 > - `OWNER="ograc"`, `GROUP="ograc"`, and `MODE="0660"` make the device node readable and writable only by the database user `ograc`, satisfying the DSS/CM components' requirement to access shared disks.
 > - The `ograc` user is created during `appctl.sh pre_install` in section 7.1. When the rules are loaded in this section, this user does not exist yet; udev will ignore `OWNER/GROUP` and only create the shared disk aliases. The owner and permissions take effect after the rules are reloaded following `pre_install` in section 7.1.
@@ -378,7 +383,9 @@ Perform the following steps on both nodes sequentially. It is recommended to wai
 ```shell
 chmod 0666 /dev/dss-disk1 /dev/dss-disk2 /dev/dss-disk3 /dev/gcc-disk
 ```
-> **NOTE**: Before `pre_install`, the `ograc` user has not been created, so the `OWNER/GROUP` settings in the udev rules are not yet in effect and the shared disks are still owned by `root:disk`. The shared disk check in `pre_install` checks read/write permissions for the `ograc` user, so temporarily grant permissions on the four shared disks first.
+> [!NOTE]
+>
+> Before `pre_install`, the `ograc` user has not been created, so the `OWNER/GROUP` settings in the udev rules are not yet in effect and the shared disks are still owned by `root:disk`. The shared disk check in `pre_install` checks read/write permissions for the `ograc` user, so temporarily grant permissions on the four shared disks first.
 
 2) Perform pre-installation:
 
