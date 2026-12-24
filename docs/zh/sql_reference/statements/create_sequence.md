@@ -37,7 +37,7 @@ CREATE SEQUENCE [schema.]sequence_name
 
 ### MINVALUE / NOMINVALUE
 
-指定最小值。省略或指定 `NOMINVALUE` 时，递增序列默认最小值为 1，递减序列默认最小值为 `-2^63+1`。
+指定最小值。省略或指定 `NOMINVALUE` 时，递增序列默认最小值为 1，递减序列默认最小值为 `-2^63`。
 
 ### MAXVALUE / NOMAXVALUE
 
