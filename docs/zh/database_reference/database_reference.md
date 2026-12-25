@@ -2205,7 +2205,7 @@ OG-00203, ARCHIVE_CONFIG is a readonly parameter
 
 ## **ARCHIVE_DEST_1**
 
-**参数说明**：设置归档目标 1，取值格式为 `location=<目录>`。本次验证实例中该目标已由部署写入并被归档功能占用；**当归档已启用且该目标在用，修改本参数会被拒绝**（`OG-00857`，见边界证据）；未启用归档时的行为本次未验证。
+**参数说明**：设置归档目标 1，取值格式为 `location=<目录>`。
 
 **取值范围**：字符串，格式为 `location=<目录>`；参数视图未提供范围。
 
@@ -2224,6 +2224,8 @@ OG-00857, ARCHIVE_DEST is in use, please disable it firstly
 
 **参数说明**：设置归档目标 2，取值格式为 `location=<目录>`；当前未配置（空）。
 
+**当前限制**：实例启动时（源码 `arch_init_single_proc_ctx`）对编号大于 1 的归档目标逐一检查；同时满足“路径非空 + 对应 `ARCHIVE_DEST_STATE_n=ENABLE`（默认 ENABLE）”即判定启动失败；状态为 `DEFER`/`ALTERNATE` 的目标不触发该检查。该检查只针对编号大于 1 的目标，`ARCHIVE_DEST_1` 不参与该判定。失败时运行日志为 `Multiple ARCHIVE_DEST not supported`；启动过程报 `OG-00130 : Operation Set multiple ARCHIVE_DEST is not supported on the situation when ARCHIVE_DEST is set`。该检查发生在实例启动阶段。
+
 **取值范围**：字符串，格式为 `location=<目录>`；参数视图未提供范围。
 
 **默认值**：（空）。
@@ -2238,8 +2240,6 @@ OG-00202, The parameter value "ARCHIVE_DEST_n" was invalid
 **配置建议**：
 
 - 取值须为 `location=<目录>` 形式；目录应已存在并具备写权限。
-- 临时验证可用 `SCOPE=MEMORY`（不写入配置文件），持久化请省略 scope。
-- 参数视图未提供范围；单节点部署下归档目标的实际消费行为未验证，请在目标部署形态下确认后再用于生产。
 
 **示例**：
 
@@ -2256,6 +2256,8 @@ ALTER SYSTEM SET ARCHIVE_DEST_2 = '' SCOPE=MEMORY;
 ## **ARCHIVE_DEST_3**
 
 **参数说明**：设置归档目标 3，取值格式为 `location=<目录>`；当前未配置（空）。
+
+**当前限制**：实例启动时（源码 `arch_init_single_proc_ctx`）对编号大于 1 的归档目标逐一检查；同时满足“路径非空 + 对应 `ARCHIVE_DEST_STATE_n=ENABLE`（默认 ENABLE）”即判定启动失败；状态为 `DEFER`/`ALTERNATE` 的目标不触发该检查。该检查只针对编号大于 1 的目标，`ARCHIVE_DEST_1` 不参与该判定。失败时运行日志为 `Multiple ARCHIVE_DEST not supported`；启动过程报 `OG-00130 : Operation Set multiple ARCHIVE_DEST is not supported on the situation when ARCHIVE_DEST is set`。该检查发生在实例启动阶段。
 
 **取值范围**：字符串，格式为 `location=<目录>`；参数视图未提供范围。
 
@@ -2275,6 +2277,7 @@ SELECT NAME, DATATYPE, RANGE, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME
 ALTER SYSTEM SET ARCHIVE_DEST_3 = '' SCOPE=MEMORY;   -- 置空
 ```
 
+<a id="ARCHIVE_DEST_4"></a>
 ## **ARCHIVE_DEST_4**
 
 **参数说明**：设置归档目标 4，取值格式为 `location=<目录>`；当前未配置（空）。
@@ -2417,7 +2420,9 @@ ALTER SYSTEM SET ARCHIVE_DEST_9 = '' SCOPE=MEMORY;   -- 置空
 
 ## **ARCHIVE_DEST_10**
 
-**参数说明**：设置归档目标 10，取值格式为 `location=<目录>`；当前未配置（空）。引擎注册了 `ARCHIVE_DEST_1` 至 `ARCHIVE_DEST_10` 共十个归档目标参数（master 源码 `srv_param.c:262-291`），编号连续；本 issue 的参数清单覆盖其中的 1、2、3、10 四个，其余编号不在本 issue 范围。
+**参数说明**：设置归档目标 10，取值格式为 `location=<目录>`；当前未配置（空）。当前支持 `ARCHIVE_DEST_1` 至 `ARCHIVE_DEST_10` 共十个归档目标参数，编号连续。当前版本仅 ARCHIVE_DEST_1 可作为实际归档目标，编号大于 1 的目标限制参考[ARCHIVE_DEST_4当前限制](#ARCHIVE_DEST_4)
+
+**当前限制**：实例启动时（源码 `arch_init_single_proc_ctx`）对编号大于 1 的归档目标逐一检查；同时满足“路径非空 + 对应 `ARCHIVE_DEST_STATE_n=ENABLE`（默认 ENABLE）”即判定启动失败；状态为 `DEFER`/`ALTERNATE` 的目标不触发该检查。该检查只针对编号大于 1 的目标，`ARCHIVE_DEST_1` 不参与该判定。失败时运行日志为 `Multiple ARCHIVE_DEST not supported`；启动过程报 `OG-00130 : Operation Set multiple ARCHIVE_DEST is not supported on the situation when ARCHIVE_DEST is set`。该检查发生在实例启动阶段。
 
 **取值范围**：字符串，格式为 `location=<目录>`；参数视图未提供范围。
 
@@ -2686,7 +2691,10 @@ ALTER SYSTEM SET ARCHIVE_FORMAT = 'v63fmt_%s.arc';
 OG-00842, Invalid parameter('v63fmt_%s.arc' does not contains asn[s], resetlog[r] or instance[t] option for ARCHIVE_FORMAT)
 ```
 
-**说明**：`DV_PARAMETERS.RUNTIME_VALUE` 对重启生效参数读取 `runtime_value`，`ALTER SYSTEM SET` 成功后仍显示重启前的值；内核归档格式串在 SET 成功时已由 notify（`arch_set_format`）更新。
+**说明**：
+- `DV_PARAMETERS.RUNTIME_VALUE` 对重启生效参数读取 `runtime_value`，`ALTER SYSTEM SET` 成功后仍显示重启前的值；内核归档格式串在 SET 成功时已由 notify（`arch_set_format`）更新。
+- 并行刷盘下归档文件名在 `ARCHIVE_FORMAT` 展开名后追加 `_g<组号>`；每个有redo数据的刷盘组各生成一个归档文件，空组不生成归档文件
+- 开启并行刷盘时，`DV_ARCHIVED_LOGS` 视图中每个ASN会同时显示多条记录，记录数量最大为并行刷盘的组数，具体的物理归档文件数量以物理清单（如 `dsscmd ls -p +vg3`）为准
 
 **配置建议**：调整归档文件命名格式前请确认归档目录的写权限与磁盘容量；本参数重启生效，请安排在维护窗口操作。file 模式不要使用含 `%d/%e` 的格式串（见取值范围）。
 
@@ -2715,7 +2723,10 @@ ALTER SYSTEM SET ARCHIVE_FORMAT_WITH_LSN = 'v63lsn_%e.arc';
 OG-00842, Invalid parameter('v63lsn_%e.arc' does not contains asn[s], resetlog[r] or instance[t] option for ARCHIVE_FORMAT)
 ```
 
-**说明**：`DV_PARAMETERS.RUNTIME_VALUE` 对重启生效参数读取 `runtime_value`，`ALTER SYSTEM SET` 成功后仍显示重启前的值；内核格式串在 SET 成功时已由 notify（`arch_set_format`）更新。本节 `%t_%r_%s_%d_%e` 测试值只验证参数设置/持久化/读回，不代表 file 模式落盘安全。
+**说明**：
+- `DV_PARAMETERS.RUNTIME_VALUE` 对重启生效参数读取 `runtime_value`，`ALTER SYSTEM SET` 成功后仍显示重启前的值；内核格式串在 SET 成功时已由 notify（`arch_set_format`）更新。本节 `%t_%r_%s_%d_%e` 测试值只验证参数设置/持久化/读回，不代表 file 模式落盘安全。
+- 并行刷盘下归档文件名在 `ARCHIVE_FORMAT` 展开名后追加 `_g<组号>`；每个有redo数据的刷盘组各生成一个归档文件，空组不生成归档文件
+- 开启并行刷盘时，`DV_ARCHIVED_LOGS` 视图中每个ASN会同时显示多条记录，记录数量最大为并行刷盘的组数，具体的物理归档文件数量以物理清单（如 `dsscmd ls -p +vg3`）为准
 
 **配置建议**：**file 模式风险**：本参数默认值 `arch_%t_%r_%s_%d_%e.arc` 含 `%d/%e`；在非 DBS（file）模式下执行 `SCOPE` 非 `DISK` 的 `ALTER SYSTEM SET` 会立即把该格式串写入内核归档格式字段，下一次 file 归档落盘时 `%d/%e` 无法展开，归档线程报 `ABORT INFO: ARCHIVE_FORMAT '<格式串>' has wrong format '<占位符>' for ARCHIVE_FORMAT`（`knl_archive.c:458`）并终止实例；file 模式请勿修改本参数。另：查询 `NAME='LOG_ARCHIVE_FORMAT'` 返回两行，是因为 `ARCHIVE_FORMAT` 与 `ARCHIVE_FORMAT_WITH_LSN` 都注册了别名 `LOG_ARCHIVE_FORMAT`（`srv_param.c:324/327`），别名查找分别命中两个配置项；两行不代表参数联动。
 
@@ -3945,7 +3956,7 @@ RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所�
 `FALSE`
 
 **生效方式**  
-安装时指定。
+安装时指定。运行期禁止通过`ALTER SYSTEM SET`修改当前redo刷盘的模式为与当前安装的数据库不匹配的模式。
 
 **配置建议**
 
