@@ -1,0 +1,469 @@
+label: 函数
+isManual: true
+sections:
+  - label: 函数
+    href: ./index.md
+  - label: 关于 SQL 函数
+    href: ./about_sql_functions.md
+  - label: 单行函数
+    href: ./single_row_functions.md
+  - label: 聚合函数
+    href: ./aggregate_functions.md
+  - label: 分析函数
+    href: ./analytic_functions.md
+  - label: 函数示例准备
+    href: ./setup_emp_func_demo.md
+  - label: ABS
+    href: ./abs.md
+  - label: ACOS
+    href: ./acos.md
+  - label: ADD_MONTHS
+    href: ./add_months.md
+  - label: APPROX_COUNT_DISTINCT
+    href: ./approx_count_distinct.md
+  - label: ARRAY_AGG
+    href: ./array_agg.md
+  - label: ARRAY_LENGTH
+    href: ./array_length.md
+  - label: ASCII
+    href: ./ascii.md
+  - label: ASCIISTR
+    href: ./asciistr.md
+  - label: ASIN
+    href: ./asin.md
+  - label: ATAN
+    href: ./atan.md
+  - label: ATAN2
+    href: ./atan2.md
+  - label: AVG
+    href: ./avg.md
+  - label: BIN2HEX
+    href: ./bin2hex.md
+  - label: BITAND
+    href: ./bitand.md
+  - label: BITOR
+    href: ./bitor.md
+  - label: BITXOR
+    href: ./bitxor.md
+  - label: CAST
+    href: ./cast.md
+  - label: CEIL
+    href: ./ceil.md
+  - label: CHAR
+    href: ./char.md
+  - label: CHARTOROWID
+    href: ./chartorowid.md
+  - label: CHAR_LENGTH
+    href: ./char_length.md
+  - label: CHR
+    href: ./chr.md
+  - label: COALESCE
+    href: ./coalesce.md
+  - label: CONCAT
+    href: ./concat.md
+  - label: CONCAT_WS
+    href: ./concat_ws.md
+  - label: CONNECTION_ID
+    href: ./connection_id.md
+  - label: CONVERT
+    href: ./convert.md
+  - label: CORR
+    href: ./corr.md
+  - label: COS
+    href: ./cos.md
+  - label: COSH
+    href: ./cosh.md
+  - label: COUNT
+    href: ./count.md
+  - label: COVAR_POP
+    href: ./covar_pop.md
+  - label: COVAR_SAMP
+    href: ./covar_samp.md
+  - label: CUME_DIST
+    href: ./cume_dist.md
+  - label: CURDATE
+    href: ./curdate.md
+  - label: CURRENT_DATE
+    href: ./current_date.md
+  - label: CURRENT_TIMESTAMP
+    href: ./current_timestamp.md
+  - label: DBTIMEZONE
+    href: ./dbtimezone.md
+  - label: DECODE
+    href: ./decode.md
+  - label: DELETING
+    href: ./deleting.md
+  - label: DENSE_RANK
+    href: ./dense_rank.md
+  - label: EMPTY_BLOB, EMPTY_CLOB
+    href: ./empty_blob_empty_clob.md
+  - label: EXP
+    href: ./exp.md
+  - label: EXTRACT (datetime)
+    href: ./extract_datetime.md
+  - label: FIND_IN_SET
+    href: ./find_in_set.md
+  - label: FIRST_VALUE
+    href: ./first_value.md
+  - label: FLOOR
+    href: ./floor.md
+  - label: FOUND_ROWS
+    href: ./found_rows.md
+  - label: FROM_TZ
+    href: ./from_tz.md
+  - label: FROM_UNIXTIME
+    href: ./from_unixtime.md
+  - label: GETUTCDATE
+    href: ./getutcdate.md
+  - label: GET_LOCK
+    href: ./get_lock.md
+  - label: GET_SHARED_LOCK
+    href: ./get_shared_lock.md
+  - label: GET_XACT_LOCK
+    href: ./get_xact_lock.md
+  - label: GET_XACT_SHARED_LOCK
+    href: ./get_xact_shared_lock.md
+  - label: GREATEST
+    href: ./greatest.md
+  - label: GROUPING
+    href: ./grouping.md
+  - label: GROUPING_ID
+    href: ./grouping_id.md
+  - label: GROUP_CONCAT
+    href: ./group_concat.md
+  - label: GSCN2DATE
+    href: ./gscn2date.md
+  - label: HASH
+    href: ./hash.md
+  - label: HEX
+    href: ./hex.md
+  - label: HEX2BIN
+    href: ./hex2bin.md
+  - label: HEXTORAW
+    href: ./hextoraw.md
+  - label: IF
+    href: ./if.md
+  - label: IFNULL
+    href: ./ifnull.md
+  - label: INET_ATON
+    href: ./inet_aton.md
+  - label: INET_NTOA
+    href: ./inet_ntoa.md
+  - label: INITCAP
+    href: ./initcap.md
+  - label: INSERT
+    href: ./insert.md
+  - label: INSERTING
+    href: ./inserting.md
+  - label: INSTR
+    href: ./instr.md
+  - label: INSTRB
+    href: ./instrb.md
+  - label: ISNUMERIC
+    href: ./isnumeric.md
+  - label: JSONB_ARRAY_LENGTH
+    href: ./jsonb_array_length.md
+  - label: JSONB_EXISTS
+    href: ./jsonb_exists.md
+  - label: JSONB_MERGEPATCH
+    href: ./jsonb_mergepatch.md
+  - label: JSONB_QUERY
+    href: ./jsonb_query.md
+  - label: JSONB_SET
+    href: ./jsonb_set.md
+  - label: JSONB_TABLE
+    href: ./jsonb_table.md
+  - label: JSONB_VALUE
+    href: ./jsonb_value.md
+  - label: JSON_ARRAY
+    href: ./json_array.md
+  - label: JSON_ARRAY_LENGTH
+    href: ./json_array_length.md
+  - label: JSON_EXISTS
+    href: ./json_exists.md
+  - label: JSON_MERGEPATCH
+    href: ./json_mergepatch.md
+  - label: JSON_OBJECT
+    href: ./json_object.md
+  - label: JSON_QUERY
+    href: ./json_query.md
+  - label: JSON_SET
+    href: ./json_set.md
+  - label: JSON_TABLE
+    href: ./json_table.md
+  - label: JSON_VALUE
+    href: ./json_value.md
+  - label: LAG
+    href: ./lag.md
+  - label: LAST_DAY
+    href: ./last_day.md
+  - label: LAST_INSERT_ID
+    href: ./last_insert_id.md
+  - label: LAST_VALUE
+    href: ./last_value.md
+  - label: LEAD
+    href: ./lead.md
+  - label: LEAST
+    href: ./least.md
+  - label: LEFT
+    href: ./left.md
+  - label: LENGTH
+    href: ./length.md
+  - label: LENGTHB
+    href: ./lengthb.md
+  - label: LISTAGG
+    href: ./listagg.md
+  - label: LN
+    href: ./ln.md
+  - label: LNNVL
+    href: ./lnnvl.md
+  - label: LOCALTIMESTAMP
+    href: ./localtimestamp.md
+  - label: LOCATE
+    href: ./locate.md
+  - label: LOG
+    href: ./log.md
+  - label: LOWER
+    href: ./lower.md
+  - label: LPAD
+    href: ./lpad.md
+  - label: LTRIM
+    href: ./ltrim.md
+  - label: MAX
+    href: ./max.md
+  - label: MD5
+    href: ./md5.md
+  - label: MEDIAN
+    href: ./median.md
+  - label: MIN
+    href: ./min.md
+  - label: MOD
+    href: ./mod.md
+  - label: MONTHS_BETWEEN
+    href: ./months_between.md
+  - label: NANVL
+    href: ./nanvl.md
+  - label: NCHR
+    href: ./nchr.md
+  - label: NEXT_DAY
+    href: ./next_day.md
+  - label: NOW
+    href: ./now.md
+  - label: NTILE
+    href: ./ntile.md
+  - label: NULLIF
+    href: ./nullif.md
+  - label: NUMTODSINTERVAL
+    href: ./numtodsinterval.md
+  - label: NUMTOYMINTERVAL
+    href: ./numtoyminterval.md
+  - label: NVL
+    href: ./nvl.md
+  - label: NVL2
+    href: ./nvl2.md
+  - label: OBJECT_ID
+    href: ./object_id.md
+  - label: OG_HASH
+    href: ./og_hash.md
+  - label: PAGE_MASTERID
+    href: ./page_masterid.md
+  - label: PI
+    href: ./pi.md
+  - label: POWER
+    href: ./power.md
+  - label: RADIANS
+    href: ./radians.md
+  - label: RAND
+    href: ./rand.md
+  - label: RANK
+    href: ./rank.md
+  - label: RAWTOHEX
+    href: ./rawtohex.md
+  - label: REGEXP_COUNT
+    href: ./regexp_count.md
+  - label: REGEXP_INSTR
+    href: ./regexp_instr.md
+  - label: REGEXP_REPLACE
+    href: ./regexp_replace.md
+  - label: REGEXP_SUBSTR
+    href: ./regexp_substr.md
+  - label: RELEASE_LOCK
+    href: ./release_lock.md
+  - label: RELEASE_SHARED_LOCK
+    href: ./release_shared_lock.md
+  - label: REMAINDER
+    href: ./remainder.md
+  - label: REPEAT
+    href: ./repeat.md
+  - label: REPLACE
+    href: ./replace.md
+  - label: REVERSE
+    href: ./reverse.md
+  - label: RIGHT
+    href: ./right.md
+  - label: ROUND (date)
+    href: ./round_date.md
+  - label: ROUND (number)
+    href: ./round_number.md
+  - label: ROWIDTOCHAR
+    href: ./rowidtochar.md
+  - label: ROWIDTONCHAR
+    href: ./rowidtonchar.md
+  - label: ROW_NUMBER
+    href: ./row_number.md
+  - label: RPAD
+    href: ./rpad.md
+  - label: RTRIM
+    href: ./rtrim.md
+  - label: SCN2DATE
+    href: ./scn2date.md
+  - label: SERIAL_LASTVAL
+    href: ./serial_lastval.md
+  - label: SESSIONTIMEZONE
+    href: ./sessiontimezone.md
+  - label: SHA
+    href: ./sha.md
+  - label: SHA1
+    href: ./sha1.md
+  - label: SIGN
+    href: ./sign.md
+  - label: SIN
+    href: ./sin.md
+  - label: SINH
+    href: ./sinh.md
+  - label: SLEEP
+    href: ./sleep.md
+  - label: SOUNDEX
+    href: ./soundex.md
+  - label: SPACE
+    href: ./space.md
+  - label: SQRT
+    href: ./sqrt.md
+  - label: STDDEV
+    href: ./stddev.md
+  - label: STDDEV_POP
+    href: ./stddev_pop.md
+  - label: STDDEV_SAMP
+    href: ./stddev_samp.md
+  - label: SUBSTR
+    href: ./substr.md
+  - label: SUBSTRB
+    href: ./substrb.md
+  - label: SUBSTRING
+    href: ./substring.md
+  - label: SUBSTRING_INDEX
+    href: ./substring_index.md
+  - label: SUM
+    href: ./sum.md
+  - label: SYSDATE
+    href: ./sysdate.md
+  - label: SYSTIMESTAMP
+    href: ./systimestamp.md
+  - label: SYS_CONNECT_BY_PATH
+    href: ./sys_connect_by_path.md
+  - label: SYS_CONTEXT
+    href: ./sys_context.md
+  - label: SYS_EXTRACT_UTC
+    href: ./sys_extract_utc.md
+  - label: SYS_GUID
+    href: ./sys_guid.md
+  - label: TAN
+    href: ./tan.md
+  - label: TANH
+    href: ./tanh.md
+  - label: TIMESTAMPADD
+    href: ./timestampadd.md
+  - label: TIMESTAMPDIFF
+    href: ./timestampdiff.md
+  - label: TO_BIGINT
+    href: ./to_bigint.md
+  - label: TO_BINARY_DOUBLE
+    href: ./to_binary_double.md
+  - label: TO_BINARY_FLOAT
+    href: ./to_binary_float.md
+  - label: TO_BLOB
+    href: ./to_blob.md
+  - label: TO_CHAR (character)
+    href: ./to_char_character.md
+  - label: TO_CHAR (datetime)
+    href: ./to_char_datetime.md
+  - label: TO_CHAR (interval)
+    href: ./to_char_interval.md
+  - label: TO_CHAR (number)
+    href: ./to_char_number.md
+  - label: TO_CLOB
+    href: ./to_clob.md
+  - label: TO_DATE
+    href: ./to_date.md
+  - label: TO_DSINTERVAL
+    href: ./to_dsinterval.md
+  - label: TO_INT
+    href: ./to_int.md
+  - label: TO_MULTI_BYTE
+    href: ./to_multi_byte.md
+  - label: TO_NCHAR (character)
+    href: ./to_nchar_character.md
+  - label: TO_NCHAR (datetime)
+    href: ./to_nchar_datetime.md
+  - label: TO_NCHAR (interval)
+    href: ./to_nchar_interval.md
+  - label: TO_NCHAR (number)
+    href: ./to_nchar_number.md
+  - label: TO_NUMBER
+    href: ./to_number.md
+  - label: TO_SINGLE_BYTE
+    href: ./to_single_byte.md
+  - label: TO_TIMESTAMP
+    href: ./to_timestamp.md
+  - label: TO_YMINTERVAL
+    href: ./to_yminterval.md
+  - label: TRANSLATE
+    href: ./translate.md
+  - label: TRIM
+    href: ./trim.md
+  - label: TRUNC (date)
+    href: ./trunc_date.md
+  - label: TRUNC (number)
+    href: ./trunc_number.md
+  - label: TRY_GET_LOCK
+    href: ./try_get_lock.md
+  - label: TRY_GET_SHARED_LOCK
+    href: ./try_get_shared_lock.md
+  - label: TRY_GET_XACT_LOCK
+    href: ./try_get_xact_lock.md
+  - label: TRY_GET_XACT_SHARED_LOCK
+    href: ./try_get_xact_shared_lock.md
+  - label: TYPE_ID2NAME
+    href: ./type_id2name.md
+  - label: UNHEX
+    href: ./unhex.md
+  - label: UNIX_TIMESTAMP
+    href: ./unix_timestamp.md
+  - label: UPDATING
+    href: ./updating.md
+  - label: UPPER
+    href: ./upper.md
+  - label: USER
+    href: ./user.md
+  - label: USERENV
+    href: ./userenv.md
+  - label: UTC_DATE
+    href: ./utc_date.md
+  - label: UTC_TIMESTAMP
+    href: ./utc_timestamp.md
+  - label: UUID
+    href: ./uuid.md
+  - label: VALUES
+    href: ./values.md
+  - label: VARIANCE
+    href: ./variance.md
+  - label: VAR_POP
+    href: ./var_pop.md
+  - label: VAR_SAMP
+    href: ./var_samp.md
+  - label: VERSION
+    href: ./version.md
+  - label: VSIZE
+    href: ./vsize.md
+  - label: 关于用户定义函数
+    href: ./user_defined_functions.md

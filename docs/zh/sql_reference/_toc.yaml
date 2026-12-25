@@ -1,0 +1,13 @@
+label: SQL参考
+isManual: true
+sections:
+    - href: ./introduction/_toc.yaml
+    - href: ./basic_elements/_toc.yaml
+    - href: ./pseudocolumns/_toc.yaml
+    - href: ./operators/_toc.yaml
+    - href: ./expressions/_toc.yaml
+    - href: ./conditions/_toc.yaml
+    - href: ./functions/_toc.yaml
+    - href: ./common_ddl_clauses/_toc.yaml
+    - href: ./queries/_toc.yaml
+    - href: ./statements/_toc.yaml

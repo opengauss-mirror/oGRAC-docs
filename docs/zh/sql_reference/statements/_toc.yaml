@@ -1,0 +1,165 @@
+label: SQL语句
+isManual: true
+sections:
+  - label: SQL 语句
+    href: ./statements.md
+  - label: 语句类型
+    href: ./types_of_sql_statements.md
+  - label: 语句章的组织方式
+    href: ./statement_chapter_organization.md
+  - label: ALTER DATABASE
+    href: ./alter_database.md
+  - label: ALTER INDEX
+    href: ./alter_index.md
+  - label: ALTER PROFILE
+    href: ./alter_profile.md
+  - label: ALTER SEQUENCE
+    href: ./alter_sequence.md
+  - label: ALTER SESSION
+    href: ./alter_session.md
+  - label: ALTER SYSTEM
+    href: ./alter_system.md
+  - label: ALTER SYSTEM KILL SESSION
+    href: ./alter_system_kill_session.md
+  - label: ALTER TABLE
+    href: ./alter_table.md
+  - label: ALTER TABLESPACE
+    href: ./alter_tablespace.md
+  - label: ALTER TENANT
+    href: ./alter_tenant.md
+  - label: ALTER TRIGGER
+    href: ./alter_trigger.md
+  - label: ALTER USER
+    href: ./alter_user.md
+  - label: ANALYZE
+    href: ./analyze.md
+  - label: BACKUP
+    href: ./backup.md
+  - label: BUILD
+    href: ./build.md
+  - label: CALL
+    href: ./call.md
+  - label: COMMENT
+    href: ./comment_on.md
+  - label: COMMIT
+    href: ./commit.md
+  - label: CREATE CTRLFILE
+    href: ./create_ctrlfile.md
+  - label: CREATE DATABASE
+    href: ./create_database.md
+  - label: CREATE DIRECTORY
+    href: ./create_directory.md
+  - label: CREATE FUNCTION
+    href: ./create_function.md
+  - label: CREATE INDEX
+    href: ./create_index.md
+  - label: CREATE INDEXCLUSTER
+    href: ./create_indexcluster.md
+  - label: CREATE LIBRARY
+    href: ./create_library.md
+  - label: CREATE PACKAGE
+    href: ./create_package.md
+  - label: CREATE PACKAGE BODY
+    href: ./create_package_body.md
+  - label: CREATE PROCEDURE
+    href: ./create_procedure.md
+  - label: CREATE PROFILE
+    href: ./create_profile.md
+  - label: CREATE ROLE
+    href: ./create_role.md
+  - label: CREATE SEQUENCE
+    href: ./create_sequence.md
+  - label: CREATE SYNONYM
+    href: ./create_synonym.md
+  - label: CREATE TABLE
+    href: ./create_table.md
+  - label: CREATE TABLESPACE
+    href: ./create_tablespace.md
+  - label: CREATE TENANT
+    href: ./create_tenant.md
+  - label: CREATE TRIGGER
+    href: ./create_trigger.md
+  - label: CREATE TYPE
+    href: ./create_type.md
+  - label: CREATE USER
+    href: ./create_user.md
+  - label: CREATE VIEW
+    href: ./create_view.md
+  - label: DELETE
+    href: ./delete.md
+  - label: DROP DIRECTORY
+    href: ./drop_directory.md
+  - label: DROP FUNCTION
+    href: ./drop_function.md
+  - label: DROP INDEX
+    href: ./drop_index.md
+  - label: DROP LIBRARY
+    href: ./drop_library.md
+  - label: DROP PACKAGE
+    href: ./drop_package.md
+  - label: DROP PACKAGE BODY
+    href: ./drop_package_body.md
+  - label: DROP PROCEDURE
+    href: ./drop_procedure.md
+  - label: DROP PROFILE
+    href: ./drop_profile.md
+  - label: DROP ROLE
+    href: ./drop_role.md
+  - label: DROP SEQUENCE
+    href: ./drop_sequence.md
+  - label: DROP SYNONYM
+    href: ./drop_synonym.md
+  - label: DROP TABLE
+    href: ./drop_table.md
+  - label: DROP TABLESPACE
+    href: ./drop_tablespace.md
+  - label: DROP TENANT
+    href: ./drop_tenant.md
+  - label: DROP TRIGGER
+    href: ./drop_trigger.md
+  - label: DROP TYPE
+    href: ./drop_type.md
+  - label: DROP USER
+    href: ./drop_user.md
+  - label: DROP VIEW
+    href: ./drop_view.md
+  - label: EXPLAIN PLAN
+    href: ./explain_plan.md
+  - label: FLASHBACK TABLE
+    href: ./flashback_table.md
+  - label: GRANT
+    href: ./grant.md
+  - label: INSERT
+    href: ./insert.md
+  - label: LOCK TABLE
+    href: ./lock_table.md
+  - label: MERGE
+    href: ./merge.md
+  - label: PREPARE TRANSACTION
+    href: ./prepare_transaction.md
+  - label: PURGE
+    href: ./purge.md
+  - label: RECOVER
+    href: ./recover.md
+  - label: REPLACE
+    href: ./replace.md
+  - label: RESTORE
+    href: ./restore.md
+  - label: REVOKE
+    href: ./revoke.md
+  - label: ROLLBACK
+    href: ./rollback.md
+  - label: SAVEPOINT
+    href: ./savepoint.md
+  - label: SELECT
+    href: ./select.md
+  - label: SET TRANSACTION
+    href: ./set_transaction.md
+  - label: SHUTDOWN
+    href: ./shutdown.md
+  - label: TRUNCATE TABLE
+    href: ./truncate_table.md
+  - label: UPDATE
+    href: ./update.md
+  - label: VALIDATE
+    href: ./validate.md

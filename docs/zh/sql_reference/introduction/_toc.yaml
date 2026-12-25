@@ -1,0 +1,13 @@
+label: SQL简介
+isManual: true
+sections:
+  - label: SQL 简介
+    href: ./introduction.md
+  - label: SQL的历史
+    href: ./history_of_sql.md
+  - label: SQL标准
+    href: ./sql_standards_overview.md
+  - label: 词法约定
+    href: ./lexical_conventions.md
+  - label: 巴科斯范式语法
+    href: ./sql_syntax_formats.md

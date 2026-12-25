@@ -1,0 +1,17 @@
+label: 操作符
+isManual: true
+sections:
+  - label: 操作符
+    href: ./operators.md
+  - label: 关于 SQL 操作符
+    href: ./about_sql_operators.md
+  - label: 算术操作符
+    href: ./arithmetic_operators.md
+  - label: 位操作符
+    href: ./bitwise_operators.md
+  - label: 连接操作符
+    href: ./concatenation_operator.md
+  - label: 层次查询操作符
+    href: ./hierarchical_query_operators.md
+  - label: 集合操作符
+    href: ./set_operators.md
