@@ -321,24 +321,40 @@ Sets the maximum number of concurrent sessions in a database instance. The numbe
 
 - **System-reserved sessions**:
 
-  - Fixed 32 sessions: used for internal tasks (such as resource reclamation, checkpoint, etc.)
+  - Fixed 32 sessions: used for internal tasks (such as resource reclamation and checkpoint)
 
   - `PARALLEL_MAX_THREADS` sessions: used for the SQL parallel execution framework
 
-- **EMERG user sessions**: the quantity is controlled by the `SUPER_USER_RESERVED_SESSIONS` parameter
+  - Additional internal reservations depend on the instance configuration:
 
-- **Regular user sessions**:
+    - Clustered deployment: `OGRAC_TASK_NUM`, `INTERCONNECT_CHANNEL_NUM`, and DTC SQL and background sessions (four in total in the current implementation)
+
+    - RBP: eight sessions when `USE_RBP` is enabled; clustered RBP real-time analysis can add parser, page-owner, and other worker sessions
+
+    - Recovery: `LOG_REPLAY_PROCESSES` and `REPLAY_PRELOAD_PROCESSES` when `LOG_REPLAY_PROCESSES > 1`, plus recovery sessions required by parallel log flushing, dual-cluster, and standby page-parallel recovery configurations
+
+- **Emergency UDS sessions**:
+
+  - These sessions use a separate emergency session pool controlled by `SUPER_USER_RESERVED_SESSIONS`.
+
+  - For regular users, the pool is further limited by `NORMAL_USER_RESERVED_SESSIONS_FACTOR`: at most `SUPER_USER_RESERVED_SESSIONS × NORMAL_USER_RESERVED_SESSIONS_FACTOR` (rounded down) emergency UDS sessions. This factor does not apply to regular TCP sessions.
+
+  - To test this factor as a regular user, use the emergency UDS connection in `ogsql` (replace `<OGDB_DATA>` with the actual data directory):
+
+    ```text
+    SET UDS_SERVER_PATH = <OGDB_DATA>/protect/uds_emerg.server
+    CONNECT user/password@uds
+    ```
+
+- **Regular TCP sessions**:
 
   - At least 1 must be configured; otherwise, the database cannot start.
 
-  - **When parallel replay is disabled**:
+  - Regular TCP sessions use the session pool remaining after all internal reservations. The general capacity calculation is: `Regular TCP session capacity = SESSIONS − 32 − PARALLEL_MAX_THREADS − actual emergency reservations − cluster/DTC reservations − RBP reservations − recovery and other internal reservations`
 
-    Number of regular user sessions = `SESSIONS − 32 − PARALLEL_MAX_THREADS − SUPER_USER_RESERVED_SESSIONS`
+  - Only a basic configuration without the additional reservations above can use the simplified formula: `SESSIONS − 32 − PARALLEL_MAX_THREADS − SUPER_USER_RESERVED_SESSIONS`
 
-  - **When parallel replay is enabled (standby only)**:
-
-    Available sessions = `SESSIONS − 32 − PARALLEL_MAX_THREADS − SUPER_USER_RESERVED_SESSIONS − LOG_REPLAY_PROCESSES − REPLAY_PRELOAD_PROCESSES`  
-    (The behavior on the primary is the same as when parallel replay is disabled.)
+Therefore, the simplified formula does not describe every deployment. Validate regular TCP sessions and emergency UDS sessions separately: `NORMAL_USER_RESERVED_SESSIONS_FACTOR` changes only the number of emergency UDS sessions available to regular users.
 
 ### Configuration Recommendation
 
@@ -362,9 +378,12 @@ Sets the maximum number of concurrent sessions in a database instance. The numbe
 
 3. When `_MAX_RM_COUNT` is 0, its value is calculated automatically by the system. If it is explicitly set to a non-zero value, it must be a multiple of 64 and must not be less than the smaller of `SESSIONS × 1.5` and 19380.
 
-**Value range**: integer
-Lower limit = `33 + PARALLEL_MAX_THREADS + SUPER_USER_RESERVED_SESSIONS`
-Upper limit = `19380`  
+**Value range**: integer.
+
+Lower limit = `32 + PARALLEL_MAX_THREADS + actual emergency reservations + all other internal reservations for the current configuration + 1`. The final `1` reserves at least one regular session. The lower limit varies with cluster/DTC, RBP, and recovery configurations; it is not fixed at `33 + PARALLEL_MAX_THREADS + SUPER_USER_RESERVED_SESSIONS`. If the configured value is too small, use the value reported after `at least` in the `OG-00209` error.
+
+Upper limit = `19380`.
+
 **Default value**: `200`
 
 ## **USE_RBP**
