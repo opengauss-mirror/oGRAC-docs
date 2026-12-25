@@ -13,7 +13,7 @@ Creating or replacing a profile requires the corresponding system permissions. I
 ## Syntax
 
 ```sql
-CREATE PROFILE profile_name [REPLACE] LIMIT
+CREATE [OR REPLACE] PROFILE profile_name LIMIT
 {
     parameter1 [ { UNLIMITED | DEFAULT | value } ]
     [ parameter2 [ { UNLIMITED | DEFAULT | value } ] ]
@@ -28,7 +28,7 @@ CREATE PROFILE profile_name [REPLACE] LIMIT
 | Name | Description |
 | ------ | ---- |
 | profile_name | Name of the profile |
-| REPLACE | Optional. If the specified profile already exists, replaces it. |
+| OR REPLACE | Optional clause between CREATE and PROFILE. Replaces the definition of an existing profile. |
 
 ### Parameter Value Options
 

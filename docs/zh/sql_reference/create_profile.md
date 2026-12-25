@@ -11,7 +11,7 @@ CREATE PROFILE 语句用于创建用户配置文件，用于管理数据库用�
 ## 语法格式
 
 ```sql
-CREATE PROFILE profile_name [REPLACE] LIMIT
+CREATE [OR REPLACE] PROFILE profile_name LIMIT
 {
     parameter1 [ { UNLIMITED | DEFAULT | value } ]
     [ parameter2 [ { UNLIMITED | DEFAULT | value } ] ]
@@ -26,7 +26,7 @@ CREATE PROFILE profile_name [REPLACE] LIMIT
 | 参数名 | 说明 |
 | ------ | ---- |
 | profile_name | 配置文件的名称 |
-| REPLACE | 可选参数，如果指定的配置文件已存在，则替换该配置文件 |
+| OR REPLACE | 可选子句，写在 CREATE 和 PROFILE 之间。指定的配置文件已存在时，替换其定义。 |
 
 ### 参数值选项
 
