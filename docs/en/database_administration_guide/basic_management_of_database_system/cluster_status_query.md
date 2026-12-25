@@ -90,36 +90,29 @@ View status of all resources:
 
 ```
 cms stat -res
-NODE_ID  RESOURCE_NAME  STAT   PRE_STAT  TARGET_STAT  WORK_STAT                      
-0           db                ONLINE  OFFLINE  ONLINE        1
-1           db                OFFLINE UNKNOWN  UNKNOWN       0
-LAST_CHECK            STAT_CHANGE
-2025-10-28 17:02:05.154    2025-10-28 16:30:10.262 
-2000-01-01 00:00:00.000    2025-10-22 16:33:36.612 
+NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
+0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:09:17.432    2026-12-14 11:25:15.438
+1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:09:16.963    2026-12-14 11:25:26.502
+0         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:09:18.158    2026-12-14 11:03:53.831
+1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:09:17.945    2026-12-14 11:08:10.156
 ```
 
 View specified db resource status:
 
 ```
 cms stat -res db
-NODE_ID  RESOURCE_NAME  STAT   PRE_STAT  TARGET_STAT  WORK_STAT                      
-0           db                ONLINE  OFFLINE  ONLINE        1
-1           db                OFFLINE UNKNOWN  UNKNOWN       0
-LAST_CHECK            STAT_CHANGE
-2025-10-28 17:05:01.083    2025-10-28 16:30:10.262 
-2000-01-01 00:00:00.000    2025-10-22 16:33:36.612 
+NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
+0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:23.409    2026-12-14 11:25:15.438
+1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:24.900    2026-12-14 11:25:26.502
 ```
 
 View specified dss resource status:
 
 ```
 cms stat -res dss
-NODE_ID  RESOURCE_NAME  STAT   PRE_STAT  TARGET_STAT  WORK_STAT
-0        dss            ONLINE  OFFLINE  ONLINE       1
-1        dss            OFFLINE UNKNOWN  UNKNOWN      0
-LAST_CHECK                 STAT_CHANGE
-2025-10-22 20:58:08.909    2025-10-22 19:57:58.712
-2025-10-22 19:26:49.315    2025-10-22 19:26:50.395
+NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
+0         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:21.843    2026-12-14 11:03:53.831
+1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:22.077    2026-12-14 11:08:10.156
 ```
 
 Result description:
