@@ -1,139 +1,224 @@
 # 实例启停
 
-在进行集群维护、故障排查和修复时，可以根据需要对集群和实例进行启停。
+使用 `cms` 命令可以启停本节点的 CMS 服务，以及集群中所有节点或指定节点上的资源。数据库实例（DB）通过分布式共享存储服务（DSS）访问数据文件和归档文件。启动时应先启动 DSS，再启动 DB。停止时应先停止 DB，再停止 DSS。
 
-cms的各个命令需要切换集群用户后才能执行，请执行以下命令切换用户：
+以集群用户身份执行 `cms` 命令。例如，以 root 用户登录后，可执行以下命令切换到集群用户 `ograc`。
 
-```
-# su -s /bin/bash - ograc
+```bash
+su -s /bin/bash - ograc
 ```
 
 ## 命令说明
 
-使用方法：
-
-```
-cms res -start RESOURCE_NAME
+```text
+cms server -start
+cms server -stop
+cms res -start RESOURCE_NAME [TIMEOUT]
 cms res -start RESOURCE_NAME -node NODE_ID
-cms res -start RESOURCE_NAME TIMEOUT
-cms res -stop RESOURCE_NAME
-cms res -stop RESOURCE_NAME -node NODE_ID
+cms res -stop RESOURCE_NAME [-node NODE_ID]
 ```
 
-选项参数：
+方括号表示可选参数。启停 DB 或 DSS 时，省略 `-node` 表示对集群中所有节点上的该资源执行操作。指定 `-node` 时，仅对指定节点上的该资源执行操作。
 
-| 参数            | 说明                        |
-| ------------- | ------------------------- |
-| RESOURCE_NAME | 资源名称，当前仅有db和dss资源         |
-| NODE_ID       | 节点id，可通过 `cms stat -node` 命令查询获取 |
-| TIMEOUT       | 启动超时阈值（启动时间超过阈值会返回，否则会等待，默认值为600秒） |
+| 参数 | 说明 |
+| --- | --- |
+| RESOURCE_NAME | 已注册的资源名称。执行 `cms res -list` 可查看资源名称，例如 `db` 和 `dss`。配置 VIP 或 SCAN VIP 后，资源列表中还可能包含 `vip0`、`scanvip0` 等。 |
+| NODE_ID | 节点 ID。可执行 `cms stat -node` 查询。 |
+| TIMEOUT | 启动命令的等待超时时间，单位为毫秒，默认为 `600000`（600 秒）。指定 `-node` 时使用默认值，不能另行指定 `TIMEOUT`。该参数不修改 `cms res -list` 中的资源属性 `START_TIMEOUT(ms)`。 |
 
-## 命令参考
+## 启动 CMS 服务
 
-1. 启动集群或实例
+在目标节点执行以下命令检查 CMS 进程。
 
-    **注意事项**
+```bash
+ps -ef | grep '[c]ms server'
+```
 
-    - 执行该命令前，检查待启动节点的CMS server是否存活（执行 `ps -ef|grep 'cms server'` 命令查看是否存在cms server进程来判断）。
+如果 CMS 已运行，无需重复启动。重复启动时，系统提示 `cms startup failed:Another cms server is running.`。
 
-    - 启动指定节点的资源，默认等待时间为600秒，600秒仍未成功启动，该命令超时报错退出。
+如果 CMS 未运行，可执行 `cms server -start &` 在后台启动。省略 `&` 时，CMS 在前台运行。以下为前台启动示例。请在另一终端执行后续命令。示例中的安装路径、GCC 设备和版本信息因部署环境而异。
 
-    启动cms资源（如需后台挂载，则使用 cms server -start &）：
+```bash
+cms server -start
+```
 
-    ```
-    cms server -start
-    start resource succeed.
-    NODE_ID     = 0
-    CMS_HOME    = /opt/oGRAC/data
-    GCC_HOME    = /opt/oGRAC/data/gcc_home/gcc_file
-    CMS GCC_TYPE:FILEVERSION     = oGRAC Debug 25.12 0d24758
-    cms startup...
-    MES: LSNR 127.0.0.1:23456
-    ```
+```text
+NODE_ID     = 0
+CMS_HOME    = /opt/ograc/cms
+GCC_HOME    = /dev/gcc-disk
+VERSION     = oGRAC Release 8.0.0-RC1 29699f3d build 2026-12-16 10:06:24
+cms startup...
+```
 
-    启动集群内所有db节点：
+执行 `cms stat -server`，确认目标节点的 `SRV_READY` 为 `TRUE` 后，再启动资源。字段说明请参见[集群状态查询](./cluster_status_query.md)。
 
-    ```
-    cms res -start db
-    start resource succeed.
-    ```
+## 启动资源
 
-    启动指定db节点：
+以下示例分别介绍如何启动所有节点或指定节点上的 DSS 和 DB。若配置了 VIP 或 SCAN VIP，请在启动 DB 前按[检查和恢复网络资源](#检查和恢复网络资源)中的步骤确认相关资源已就绪。
 
-    ```
-    cms res -start db -node 0
-    start resource succeed.
-    ```
+### 启动所有节点上的资源
 
-    启动集群内所有dss节点：
+启动 DSS。
 
-    ```
-    cms res -start dss
-    start resource succeed.
-    ```
+```bash
+cms res -start dss
+```
 
-    启动集群内指定dss节点：
+```text
+start resource succeed.
+```
 
-    ```
-    cms res -start dss -node 0
-    start resource succeed.
-    ```
+执行 `cms stat -res dss`，确认所有目标节点的 DSS 已在线（`STAT` 为 `ONLINE`）且已加入集群（`WORK_STAT` 为 `1`）后，启动 DB。
 
-    指定等待时间启动集群内节点：
+```bash
+cms res -start db
+```
 
-    ```
-    cms res -start db 120000
-    start resource succeed.
-    ```
+```text
+start resource succeed.
+```
 
-2. 停止集群或实例
+### 启动指定节点上的资源
 
-    **注意事项**
+以节点 0 为例，启动 DSS。
 
-    - 仅执行 `cms server -stop` 仍会被守护进程自动拉起。若只需停止 CMS，可先删除 `$CMS_HOME/cfg/cms_enable`，再执行 `cms server -stop`。维护结束后请重新创建该文件以恢复自动拉起。
+```bash
+cms res -start dss -node 0
+```
 
-    停止cms资源：
+```text
+start resource succeed.
+```
 
-    ```
-    cms server -stop
-    stop cms server succeed.
-    ```
+执行 `cms stat -res dss`，确认节点 0 的 DSS 已在线（`STAT` 为 `ONLINE`）且已加入集群（`WORK_STAT` 为 `1`）后，启动 DB。
 
-    停止集群内所有db节点：
+```bash
+cms res -start db -node 0
+```
 
-    ```
-    cms res -stop db
-    stop resource succeed.
-    ```
+```text
+start resource succeed.
+```
 
-    停止指定db节点：
+### 指定启动等待时间
 
-    ```
-    cms res -stop db -node 0
-    stop resource succeed.
-    ```
+例如，启动所有节点上的 DB，并指定本次启动操作的等待超时时间。
 
-    停止集群内所有dss节点：
+```bash
+cms res -start db 120000
+```
 
-    ```
-    cms res -stop dss
-    stop resource succeed.
-    ```
+```text
+start resource succeed.
+```
 
-    停止指定dss节点：
+`120000` 表示等待超时时间为 120 秒。若资源在超时前启动成功，命令随即返回。
 
-    ```
-    cms res -stop dss -node 0
-    stop resource succeed.
-    ```
-> [!WARNING]注意
->
-> * DSS 基本介绍
->
-> DSS（Distributed Storage Service）是 oGRAC 的分布式共享存储服务，负责管理共享磁盘卷组（VG）。它的核心职责是提供节点间共享存储的访问能力，管理 DSS 磁盘组（如 vg1、vg2），并为数据文件、日志文件提供底层 I/O 通路。DSS 通过 dssserver 等进程运行，其关键资源为裸设备或块设备映射的 DSS 卷组，可通过 dsscmd lsvg 查看。DSS 本身不解析 SQL，也不参与事务处理，仅提供块级或文件级的存储服务，属于基础设施层。
-> * DB 基本介绍
->
-> DB 即 oGRAC 数据库实例（ogracd），负责 SQL 解析、事务处理、缓存管理等核心数据库功能。它运行业务 SQL、管理 Buffer Pool、执行 DML/DDL 操作，并在 CM 管控下维护集群状态。DB 的进程主要为 ogracd，其关键资源包括表空间、数据文件和 WAL 日志。需要注意的是，DB 虽管理这些逻辑资源，但所有数据的实际落盘操作均由底层 DSS 完成。
-> * 两者的关系
->
-> DB 与 DSS 是底座与消费方的关系。DB 的数据文件、归档文件等均位于 DSS 管理的卷组中，DSS 是 DB 的存储底座，DB 是 DSS 的消费方。在启动顺序上，DB 启动时必须能正常访问 DSS 卷组，否则 DB 无法启动，因此须遵循"先 DSS，后 DB"的严格顺序。在通信层面，DB 通过 DSS 客户端库与 dssserver 交互，执行具体的 I/O 请求。在故障影响方面，一旦 DSS 故障，DB 会立即因 I/O 通路断开而失败或挂起；而 DB 故障通常不会直接影响 DSS 进程，但在停止操作时会触发级联行为。但若 CMS Server 进程仍存活，dssserver 进程会被自动拉起，因此建议在启动 DB 前使用`ps ux | grep dssserver | grep -v grep`确认 dssserver 进程是否存活。在功能定位层面，DSS 属于基础设施层，仅提供块级或文件级存储服务，完全不解析 SQL；DB 属于应用服务层，负责 SQL 处理、事务管理和缓存控制。
+命令超时后，资源可能仍在启动。若 `STAT` 为 `OFFLINE` 且 `TARGET_STAT` 为 `ONLINE`，请稍后再次执行 `cms stat -res db` 查看启动结果。
+
+### 重复启动时的返回信息
+
+以下以 DB 和 DSS 为例，说明重复执行启动命令时可能返回的信息。
+
+| 操作 | 返回信息 |
+| --- | --- |
+| 指定节点上的 DB 或 DSS 正在加入集群 | `resource is being started.` |
+| 指定节点上的 DB 或 DSS 已在线且已加入集群 | `resource has been started already.` |
+| 未指定节点，所有节点上的资源均已在线且命令执行成功 | `start resource succeed.` |
+
+## 停止资源
+
+直接停止 DSS 可能导致同一节点上的 DB 离线。计划停机时，请先停止 DB，确认 DB 离线后再停止 DSS。
+
+根据操作范围选择以下一组命令。
+
+### 停止所有节点上的资源
+
+停止 DB。
+
+```bash
+cms res -stop db
+```
+
+```text
+stop resource succeed.
+```
+
+执行 `cms stat -res db`，确认所有目标节点的 DB 已离线（`STAT` 为 `OFFLINE`）后，停止 DSS。
+
+```bash
+cms res -stop dss
+```
+
+```text
+stop resource succeed.
+```
+
+### 停止指定节点上的资源
+
+以节点 0 为例，停止 DB。
+
+```bash
+cms res -stop db -node 0
+```
+
+```text
+stop resource succeed.
+```
+
+执行 `cms stat -res db`，确认节点 0 的 DB 已离线（`STAT` 为 `OFFLINE`）后，停止 DSS。
+
+```bash
+cms res -stop dss -node 0
+```
+
+```text
+stop resource succeed.
+```
+
+### 确认停止结果
+
+停止命令返回成功后，资源的目标状态（`TARGET_STAT`）可能已变为 `OFFLINE`，而当前状态（`STAT`）仍为 `ONLINE`。执行 `cms stat`，确认目标资源的 `STAT` 已变为 `OFFLINE`。
+
+## 停止 CMS 服务
+
+仅执行 `cms server -stop` 仍会被守护进程自动拉起。若只需停止 CMS，可先删除 `$CMS_HOME/cfg/cms_enable`，再执行 `cms server -stop`。维护结束后请重新创建该文件以恢复自动拉起。
+
+```bash
+cms server -stop
+```
+
+```text
+stop cms server succeed.
+```
+
+## 维护后检查和恢复资源
+
+停止 DSS 或重启 CMS 后，即使 CMS 服务已就绪，仍需检查各资源的状态。以下以节点 0 为例，请将命令中的节点 ID 替换为目标节点的 ID。
+
+1. 执行 `cms stat -server`，确认目标节点的 `SRV_READY` 为 `TRUE`。
+2. 执行 `cms stat`，检查资源的当前状态和目标状态。已在线的资源无需重复启动。对于目标状态为 `ONLINE`、当前状态为 `OFFLINE` 的资源，先确认是否仍在启动。
+3. 如果需要恢复 DSS，执行 `cms res -start dss -node 0`。执行 `cms stat -res dss`，确认节点 0 上 DSS 的 `STAT` 为 `ONLINE` 且 `WORK_STAT` 为 `1`。
+4. 如果配置了 VIP 或 SCAN VIP，按照[检查和恢复网络资源](#检查和恢复网络资源)中的步骤检查并恢复网络资源。
+5. 如果需要恢复 DB，确认 DSS 和已配置的网络资源均已就绪后，执行 `cms res -start db -node 0`。执行 `cms stat -res db`，确认节点 0 上 DB 的 `STAT` 为 `ONLINE` 且 `WORK_STAT` 为 `1`。
+
+### 检查和恢复网络资源
+
+执行 `cms stat`，查看 VIP 和 SCAN VIP 的 `STAT` 和 `RUN_NODE`。如果资源已在其他节点上线，无需在归属节点重复启动。
+
+以下以 `vip0` 和 `scanvip0` 为例。请根据 `cms res -list` 的查询结果替换资源名称，仅对需要恢复且仍处于离线状态的资源执行启动命令。
+
+1. 启动节点 VIP，执行 `cms vip -status vip0` 确认其已在线。
+
+   ```bash
+   cms vip -start vip0
+   cms vip -status vip0
+   ```
+
+2. 如果配置了 SCAN VIP，在节点 VIP 上线后启动 SCAN VIP，并检查 SCAN VIP 和监听服务的状态。
+
+   ```bash
+   cms scan -start scanvip0
+   cms scan -status scanvip0
+   cms scan -listener -status
+   ```

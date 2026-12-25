@@ -1,93 +1,101 @@
 # 集群状态查询
 
-oGRAC可以通过cms工具查看整个集群、节点以及cms状态，通过查询结果确认其运行状态是否正常，查询的前提是需切换到集群用户下执行。
+以集群用户身份执行 `cms stat` 命令，查询集群中的资源状态、节点角色和 CMS 服务状态。
 
 ## 命令说明
 
-使用方法：
-
-```
+```text
 cms stat
 cms stat -node [NODE_ID]
 cms stat -res [RESOURCE_NAME]
 cms stat -server [SERVER_ID]
 ```
 
-选项参数：
+方括号表示可选参数。省略参数时，命令返回对应查询范围内的所有记录。
 
-| 参数            | 说明                |
-| ------------- | ----------------- |
-| NODE_ID       | 节点ID              |
-| RESOURCE_NAME | 资源名称，当前仅有db和dss资源 |
-| SERVER_ID     | cms节点ID           |
+| 参数 | 说明 |
+| --- | --- |
+| NODE_ID | 节点 ID。 |
+| RESOURCE_NAME | 已注册的资源名称。执行 `cms res -list` 可查看资源名称，例如 `db` 和 `dss`。配置 VIP 或 SCAN VIP 后，资源列表中还可能包含 `vip0`、`scanvip0` 等。 |
+| SERVER_ID | 运行 CMS 服务的节点 ID。 |
 
-## 命令参考
+## 查询集群状态
 
-1、查询集群状态
+执行以下命令查看各资源的状态。以下示例中，两个节点上的 DB 和 DSS 均已在线。
 
-```
+```bash
 cms stat
-NODE_ID  NAME      STAT    PRE_STAT    TARGET_STAT   WORK_STAT   SESSION_ID   INSTANCE_ID   ROLE     LAST_CHECK              HB_TIME                 STAT_CHANGE
-      0  db        ONLINE  OFFLINE     ONLINE                1            0             0   REFORMER 2025-10-28 11:19:44.427 2025-10-28 11:19:44.427 2025-10-27 20:57:51.886
-      1  db        ONLINE  OFFLINE     ONLINE                1            0             1            2025-10-28 11:19:46.179 2025-10-28 11:19:46.179 2025-10-27 20:58:33.151
-      0  dss       ONLINE  OFFLINE     ONLINE                1            1             0   REFORMER 2025-10-28 11:19:45.789 2025-10-28 11:19:45.789 2025-10-27 14:25:12.349
-      1  dss       ONLINE  OFFLINE     ONLINE                1            1             1            2025-10-28 11:19:45.444 2025-10-28 11:19:45.444 2025-10-27 17:19:20.978
 ```
 
-结果说明：
-
-| 字段          | 含义                  | 字段值                                                                                                  |
-| ----------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
-| NODE_ID     | 节点ID                | -                                                                                                    |
-| NAME        | 节点名称           | db<br />dss                                                                                          |
-| STAT        | 节点当前状态         | ONLINE：在线<br />OFFLINE：离线<br />UNKNOWN：状态未知                                                          |
-| PRE_STAT    | 节点上一次状态        | -                                                                                                    |
-| TARGET_STAT | 节点下一个目标状态      | -                                                                                                    |
-| WORK_STAT   | 节点工作状态         | RC_JOINING (0) ：正在加入集群<br />RC_JOINED (1) ：已加入集群<br />RC_LEAVING (2) ：正在离开集群<br />RC_LEFT (3) ：已离开集群 |
-| SESSION_ID  | 资源在 CMS 侧的注册会话 ID       | 只有一个资源时ID为0，当资源离线时为-1                                                                                |
-| INSTANCE_ID | 节点的实例id        | -                                                                                                    |
-| ROLE        | 节点的角色          | 包括REFORMER和非REFORMER（显示为空），一类资源在一个集群中有且仅会存在1个reformer。                                               |
-| LAST_CHECK  | 上一次检查节点的时间     | 等于HB_TIME，当节点离线时时间为2000-01-01 00:00:00.000。                                                   |
-| HB_TIME     | 上一次收到节点心跳消息的时间 | 当节点离线时时间为2000-01-01 00:00:00.000。                                                               |
-| STAT_CHANGE | 上一次节点状态变化的时间   | -                                                                                                    |
-
-备注：
-
-LAST_CHECK和HB_TIME作对比，一般可用于观察cms server进程是否正常。如果阵列故障或者阵列通信故障，会观察到LAST_CHECK更新，HB_TIME不会变化。
-
-2、查询节点状态
-
-查看所有节点状态：
-
+```text
+NODE_ID  NAME      STAT    PRE_STAT    TARGET_STAT   WORK_STAT   SESSION_ID   INSTANCE_ID   ROLE     HOME_NODE  RUN_NODE   LAST_CHECK              HB_TIME                 STAT_CHANGE
+      0  db        ONLINE  OFFLINE     ONLINE                1            0             0   REFORMER -          -          2025-10-28 11:19:44.427 2025-10-28 11:19:44.427 2025-10-27 20:57:51.886
+      1  db        ONLINE  OFFLINE     ONLINE                1            0             1            -          -          2025-10-28 11:19:46.179 2025-10-28 11:19:46.179 2025-10-27 20:58:33.151
+      0  dss       ONLINE  OFFLINE     ONLINE                1            1             0   REFORMER -          -          2025-10-28 11:19:45.789 2025-10-28 11:19:45.789 2025-10-27 14:25:12.349
+      1  dss       ONLINE  OFFLINE     ONLINE                1            1             1            -          -          2025-10-28 11:19:45.444 2025-10-28 11:19:45.444 2025-10-27 17:19:20.978
 ```
+
+| 字段 | 说明 |
+| --- | --- |
+| NODE_ID | 节点 ID。 |
+| NAME | 资源名称，例如 `db`、`dss` 或 `vip0`。 |
+| STAT | 资源当前状态。`ONLINE` 表示在线，`OFFLINE` 表示离线，`UNKNOWN` 表示状态未知。 |
+| PRE_STAT | 资源上一次的状态。 |
+| TARGET_STAT | 资源的目标状态。 |
+| WORK_STAT | 资源工作状态。<br />`0`（RC_JOINING）表示正在加入集群。<br />`1`（RC_JOINED）表示已加入集群。<br />`2`（RC_LEAVING）表示正在离开集群。<br />`3`（RC_LEFT）表示已离开集群。 |
+| SESSION_ID | 资源在 CMS 中注册的会话 ID。资源离线时为 `-1`。 |
+| INSTANCE_ID | 资源实例 ID。 |
+| ROLE | 资源实例的角色。承担 Reformer 角色时显示 `REFORMER`，否则为空。 |
+| HOME_NODE | 资源的归属节点 ID。未指定或不适用时显示 `-`。 |
+| RUN_NODE | 资源实际运行的节点 ID。未确定或不适用时显示 `-`。 |
+| LAST_CHECK | 上次检查资源状态的时间。 |
+| HB_TIME | 上次收到心跳消息的时间。 |
+| STAT_CHANGE | 资源状态上次发生变化的时间。 |
+
+判断资源是否已完成启停时，应查看 `STAT`。例如，`TARGET_STAT` 为 `OFFLINE` 且 `STAT` 为 `ONLINE`，表示资源尚未离线。VIP 漂移后，`RUN_NODE` 可能与 `HOME_NODE` 不同。
+
+如果多次查询发现 `LAST_CHECK` 持续更新而 `HB_TIME` 不变，请检查 CMS 服务、存储阵列及其通信状态。
+
+## 查询节点角色
+
+查询所有节点的角色。
+
+```bash
 cms stat -node
-NODE_ID   NODE_NAME                       ROLE          
-      0   node0                           server        
-      1   node1                           agent  
 ```
 
-查看指定节点状态：
-
+```text
+NODE_ID   NODE_NAME                       ROLE
+      0   node0                           server
+      1   node1                           agent
 ```
+
+查询节点 0 的角色。
+
+```bash
 cms stat -node 0
-NODE_ID   NODE_NAME                       ROLE          
-      0   node0                           server 
 ```
 
-结果说明：
-
-| 字段        | 含义                                                                                               |
-| --------- | ------------------------------------------------------------------------------------------------ |
-| NODE_ID   | 节点ID。                                                                                            |
-| NODE_NAME | 节点名称。                                                                                            |
-| ROLE      | 节点的类型：<br />当节点CMS为Master时，该节点类型为server，CMS Master负责控制脑裂仲裁等流程。<br />当节点CMS为非Master时，该节点类型为agent。 |
-
-3、查询资源状态
-
-查看所有资源状态：
-
+```text
+NODE_ID   NODE_NAME                       ROLE
+      0   node0                           server
 ```
+
+| 字段 | 说明 |
+| --- | --- |
+| NODE_ID | 节点 ID。 |
+| NODE_NAME | 节点名称。 |
+| ROLE | 节点的 CMS 角色。`server` 表示该节点为 CMS 主节点，负责脑裂仲裁等工作。`agent` 表示该节点为非主节点。 |
+
+## 查询资源状态
+
+查询所有已注册资源的状态。
+
+```bash
 cms stat -res
+```
+
+```text
 NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
 0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:15.408    2026-12-14 11:25:15.438
 1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:14.895    2026-12-14 11:25:26.502
@@ -95,66 +103,61 @@ NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   
 1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:15.218    2026-12-14 11:08:10.156
 ```
 
-查看指定db资源状态：
+查询各节点上的 DB 状态。
 
-```
+```bash
 cms stat -res db
+```
+
+```text
 NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
 0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:23.409    2026-12-14 11:25:15.438
 1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:24.900    2026-12-14 11:25:26.502
 ```
 
-查看指定dss资源状态：
+查询各节点上的 DSS 状态。
 
-```
+```bash
 cms stat -res dss
+```
+
+```text
 NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
 0         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:21.843    2026-12-14 11:03:53.831
 1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:22.077    2026-12-14 11:08:10.156
 ```
 
-结果说明：
+如果已注册 `vip0`，可执行 `cms stat -res vip0` 查询其状态。输出中的 `RESOURCE_NAME` 对应 `cms stat` 输出中的 `NAME`。其他字段的含义请参见[查询集群状态](#查询集群状态)。
 
-| 字段            | 含义                                                                                                                          |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| NODE_ID       | 节点ID。                                                                                                                       |
-| RESOURCE_NAME | 资源名称，当前仅有db和dss资源。                                                                                                            |
-| STAT          | 资源的状态，分为：<br><br>- ONLINE：在线<br>- OFFLINE：离线<br>- UNKNOWN：状态未知                                                              |
-| PRE_STAT      | 资源的上一个状态。                                                                                                                   |
-| TARGET_STAT   | 资源的下一个目标状态。                                                                                                                 |
-| WORK_STAT     | 资源的工作状态，分为：<br><br>- RC_JOINING (0) ：正在加入集群<br>- RC_JOINED (1) ：已经加入集群<br>- RC_LEAVING (2) ：正在离开集群<br>- RC_LEFT (3) ：已经离开集群 |
-| LAST_CHECK    | 上一次检查资源的时间，当资源离线时时间为2000-01-01 00:00:00.000。                                                                      |
-| STAT_CHANGE   | 上一次资源状态变化的时间。                                                                                                               |
+## 查询 CMS 服务状态
 
-4、查询CMS状态
+查询所有节点的 CMS 服务状态。
 
-查看所有CMS状态：
-
+```bash
+cms stat -server
 ```
 
-cms stat -server
+```text
 NODE_ID  SRV_READY  SEND_QUE  RECV_QUE  TIME_GAP(ms)
 0        TRUE       0         0         0
 1        TRUE       0         0         1
-
 ```
 
-查看指定节点CMS状态：
+查询节点 0 的 CMS 服务状态。
 
-```
-
+```bash
 cms stat -server 0
+```
+
+```text
 NODE_ID  SRV_READY   SEND_QUE  RECV_QUE  TIME_GAP(ms)
 0        TRUE        0         0         0
-
 ```
 
-结果说明：
-
-| 字段        | 含义                                                      |
-| --------- | ------------------------------------------------------- |
-| NODE ID   | 节点ID。                                                   |
-| SRV_READY | 节点CMS的工作状态：<br />TRUE：表示CMS正常工作。<br />FALSE：表示CMS为暂停工作。 |
-| SEND_QUE  | CMS消息发送队列中消息的数目。                                        |
-| RECV_QUE  | CMS消息接收队列中消息的数据。                                        |
-| TIME_GAP  | 该节点CMS与其他各节点CMS之间的时间跳变的最大值。                             |
+| 字段 | 说明 |
+| --- | --- |
+| NODE_ID | 节点 ID。 |
+| SRV_READY | CMS 服务是否就绪。`TRUE` 表示已就绪，`FALSE` 表示未就绪。 |
+| SEND_QUE | CMS 发送队列中的消息数。 |
+| RECV_QUE | CMS 接收队列中的消息数。 |
+| TIME_GAP(ms) | 本节点 CMS 与其他节点 CMS 之间的最大时间偏差，单位为毫秒。 |
