@@ -2,161 +2,164 @@
 
 <!-- md-trans-meta sourceCommit=unknown translatedAt=2026-08-14T11:00:00.907Z pushedAt=2026-08-19T03:49:57.781Z -->
 
-oGRAC allows you to view the status of the entire cluster, nodes, and cms through the cms utility, and confirm whether their running status is normal based on the query results. The prerequisite is to switch to the cluster user before execution.
+Run `cms stat` as the cluster user to check resource status, node roles, and CMS service status.
 
 ## Command Description
 
-Usage:
-
-```
+```text
 cms stat
 cms stat -node [NODE_ID]
 cms stat -res [RESOURCE_NAME]
 cms stat -server [SERVER_ID]
 ```
 
-Options:
+Brackets indicate optional arguments. Omit the argument to display all entries for the selected query.
 
-| Option          | Description                |
-| ------------- | ----------------- |
-| NODE_ID       | Node ID              |
-| RESOURCE_NAME | Resource name. Currently only db and dss resources are available. |
-| SERVER_ID     | CMS node ID           |
+| Parameter | Description |
+| --- | --- |
+| NODE_ID | Node ID. |
+| RESOURCE_NAME | Name of a registered resource. Run `cms res -list` to list resources such as `db` and `dss`. If VIPs or SCAN VIPs are configured, the list may also include `vip0` or `scanvip0`. |
+| SERVER_ID | ID of the node running the CMS service. |
 
-## Command Reference
+## Check Cluster Status
 
-1. Query the cluster status.
+Run the following command to view the status of each resource. In this example, DB and DSS are online on both nodes.
 
-```
+```bash
 cms stat
-NODE_ID  NAME      STAT    PRE_STAT    TARGET_STAT   WORK_STAT   SESSION_ID   INSTANCE_ID   ROLE     LAST_CHECK              HB_TIME                 STAT_CHANGE
-      0  db        ONLINE  OFFLINE     ONLINE                1            0             0   REFORMER 2025-10-28 11:19:44.427 2025-10-28 11:19:44.427 2025-10-27 20:57:51.886
-      1  db        ONLINE  OFFLINE     ONLINE                1            0             1            2025-10-28 11:19:46.179 2025-10-28 11:19:46.179 2025-10-27 20:58:33.151
-      0  dss       ONLINE  OFFLINE     ONLINE                1            1             0   REFORMER 2025-10-28 11:19:45.789 2025-10-28 11:19:45.789 2025-10-27 14:25:12.349
-      1  dss       ONLINE  OFFLINE     ONLINE                1            1             1            2025-10-28 11:19:45.444 2025-10-28 11:19:45.444 2025-10-27 17:19:20.978
 ```
 
-Result description:
-
-| Field       | Meaning                  | Field Value                                                                                                  |
-| ----------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
-| NODE_ID     | Node ID                | -                                                                                                    |
-| NAME        | Node name           | db<br />dss                                                                                          |
-| STAT        | Current node status         | ONLINE<br />OFFLINE<br />UNKNOWN                                                          |
-| PRE_STAT    | Previous node status        | -                                                                                                    |
-| TARGET_STAT | Next target status of the node      | -                                                                                                    |
-| WORK_STAT   | Node working status         | RC_JOINING (0): joining the cluster<br />RC_JOINED (1): joined the cluster<br />RC_LEAVING (2): leaving the cluster<br />RC_LEFT (3): left the cluster |
-| SESSION_ID  | Node ID           | When there is only one resource, the ID is 0; when the resource is offline, it is -1                                                                                |
-| INSTANCE_ID | Instance ID of the node        | -                                                                                                    |
-| ROLE        | Role of the node          | Can be REFORMER or non-REFORMER (shown as blank). Each resource type has exactly one reformer per cluster.                                               |
-| LAST_CHECK  | Time of the last check on the node     | Equal to HB_TIME. When the node is offline, the time is 2000-01-01 00:00:00.000.                                                   |
-| HB_TIME     | Time when the last heartbeat message from the node was received | When the node is offline, the time is 2000-01-01 00:00:00.000.                                                               |
-| STAT_CHANGE | Time of the last node status change   | -                                                                                                    |
-
-**NOTE**
-
-`LAST_CHECK` and `HB_TIME` are compared, which can generally be used to observe whether the cms server process is normal. If an array fault or array communication fault occurs, it can be observed that `LAST_CHECK` is updated while `HB_TIME` does not change.
-
-2. Query node status.
-
-View status of all nodes:
-
+```text
+NODE_ID  NAME      STAT    PRE_STAT    TARGET_STAT   WORK_STAT   SESSION_ID   INSTANCE_ID   ROLE     HOME_NODE  RUN_NODE   LAST_CHECK              HB_TIME                 STAT_CHANGE
+      0  db        ONLINE  OFFLINE     ONLINE                1            0             0   REFORMER -          -          2025-10-28 11:19:44.427 2025-10-28 11:19:44.427 2025-10-27 20:57:51.886
+      1  db        ONLINE  OFFLINE     ONLINE                1            0             1            -          -          2025-10-28 11:19:46.179 2025-10-28 11:19:46.179 2025-10-27 20:58:33.151
+      0  dss       ONLINE  OFFLINE     ONLINE                1            1             0   REFORMER -          -          2025-10-28 11:19:45.789 2025-10-28 11:19:45.789 2025-10-27 14:25:12.349
+      1  dss       ONLINE  OFFLINE     ONLINE                1            1             1            -          -          2025-10-28 11:19:45.444 2025-10-28 11:19:45.444 2025-10-27 17:19:20.978
 ```
+
+| Field | Description |
+| --- | --- |
+| NODE_ID | Node ID. |
+| NAME | Resource name, such as `db`, `dss`, or `vip0`. |
+| STAT | Current resource state (`ONLINE`, `OFFLINE`, or `UNKNOWN`). |
+| PRE_STAT | Previous resource state. |
+| TARGET_STAT | Target resource state. |
+| WORK_STAT | Resource membership status.<br />`0` (RC_JOINING) indicates that the resource is joining the cluster.<br />`1` (RC_JOINED) indicates that it has joined.<br />`2` (RC_LEAVING) indicates that it is leaving.<br />`3` (RC_LEFT) indicates that it has left. |
+| SESSION_ID | Session ID assigned by CMS when the resource registers. The value is `-1` when the resource is offline. |
+| INSTANCE_ID | Resource instance ID. |
+| ROLE | Role of the resource instance. The field displays `REFORMER` for the reformer and is blank otherwise. |
+| HOME_NODE | ID of the home node. A dash (`-`) indicates that the value is unspecified or inapplicable. |
+| RUN_NODE | ID of the node running the resource. A dash (`-`) indicates that the value is unknown or inapplicable. |
+| LAST_CHECK | Time of the last resource status check. |
+| HB_TIME | Time of the last heartbeat received. |
+| STAT_CHANGE | Time of the last resource state change. |
+
+Check `STAT` to determine the current state. For example, a resource with a `TARGET_STAT` of `OFFLINE` and a `STAT` of `ONLINE` is still online. After VIP failover, `RUN_NODE` may differ from `HOME_NODE`.
+
+If `LAST_CHECK` advances across queries while `HB_TIME` remains unchanged, check the CMS service, the storage array, and communication with the array.
+
+## Check Node Roles
+
+List the roles of all nodes.
+
+```bash
 cms stat -node
-NODE_ID   NODE_NAME                       ROLE          
-      0   node0                           server        
-      1   node1                           agent  
 ```
 
-View status of a specified node:
-
+```text
+NODE_ID   NODE_NAME                       ROLE
+      0   node0                           server
+      1   node1                           agent
 ```
+
+Check the role of node 0.
+
+```bash
 cms stat -node 0
-NODE_ID   NODE_NAME                       ROLE          
-      0   node0                           server 
 ```
 
-Result description:
-
-| Field       | Meaning                                                                                               |
-| --------- | ------------------------------------------------------------------------------------------------ |
-| NODE_ID   | Node ID                                                                                            |
-| NODE_NAME | Node name                                                                                            |
-| ROLE      | Node type: <br />When the node CMS is the Master, the node type is server, and the CMS Master is responsible for controlling processes such as split-brain arbitration.<br />When the node CMS is not the Master, the node type is agent. |
-
-3. Query resource status.
-
-View status of all resources:
-
+```text
+NODE_ID   NODE_NAME                       ROLE
+      0   node0                           server
 ```
+
+| Field | Description |
+| --- | --- |
+| NODE_ID | Node ID. |
+| NODE_NAME | Node name. |
+| ROLE | CMS role. The `server` node is the CMS master and handles split-brain arbitration. Other nodes have the `agent` role. |
+
+## Check Resource Status
+
+Check all registered resources.
+
+```bash
 cms stat -res
+```
+
+```text
 NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
-0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:09:17.432    2026-12-14 11:25:15.438
-1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:09:16.963    2026-12-14 11:25:26.502
-0         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:09:18.158    2026-12-14 11:03:53.831
-1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:09:17.945    2026-12-14 11:08:10.156
+0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:15.408    2026-12-14 11:25:15.438
+1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:14.895    2026-12-14 11:25:26.502
+0         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:14.879    2026-12-14 11:03:53.831
+1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:15.218    2026-12-14 11:08:10.156
 ```
 
-View specified db resource status:
+Check DB on each node.
 
-```
+```bash
 cms stat -res db
+```
+
+```text
 NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
 0         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:23.409    2026-12-14 11:25:15.438
 1         db                              ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:24.900    2026-12-14 11:25:26.502
 ```
 
-View specified dss resource status:
+Check DSS on each node.
 
-```
+```bash
 cms stat -res dss
+```
+
+```text
 NODE_ID   RESOURCE_NAME                   STAT        PRE_STAT    TARGET_STAT   WORK_STAT   LAST_CHECK                 STAT_CHANGE
 0         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:21.843    2026-12-14 11:03:53.831
 1         dss                             ONLINE      OFFLINE     ONLINE        1           2026-12-14 15:10:22.077    2026-12-14 11:08:10.156
 ```
 
-Result description:
+If `vip0` is registered, run `cms stat -res vip0` to check its status. The `RESOURCE_NAME` field corresponds to `NAME` in the output of `cms stat`. For the other fields, see [Check Cluster Status](#check-cluster-status).
 
-| Field          | Meaning                                                                                                                          |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| NODE_ID       | Node ID                                                                                                                       |
-| RESOURCE_NAME | Resource name. Currently only db and dss resources are available.                                                                                                            |
-| STAT          | Resource status, which can be:<br>- ONLINE<br>- OFFLINE<br>- UNKNOWN                                                              |
-| PRE_STAT      | Previous status of the resource                                                                                                                   |
-| TARGET_STAT   | Next target status of the resource                                                                                                                 |
-| WORK_STAT     | Working status of the resource, which can be:<br>- RC_JOINING (0): joining the cluster<br>- RC_JOINED (1): joined the cluster<br>- RC_LEAVING (2): leaving the cluster<br>- RC_LEFT (3): left the cluster |
-| LAST_CHECK    | Time of the last resource check. When the resource is offline, the time is 2000-01-01 00:00:00.000.                                                                      |
-| STAT_CHANGE   | Time of the last resource status change                                                                                                               |
+## Check CMS Service Status
 
-4. Query CMS status.
+Check CMS on all nodes.
 
-View the CMS status of all nodes:
-
+```bash
+cms stat -server
 ```
 
-cms stat -server
+```text
 NODE_ID  SRV_READY  SEND_QUE  RECV_QUE  TIME_GAP(ms)
 0        TRUE       0         0         0
 1        TRUE       0         0         1
-
 ```
 
-View the CMS status of a specified node:
+Check CMS on node 0.
 
-```
-
+```bash
 cms stat -server 0
+```
+
+```text
 NODE_ID  SRV_READY   SEND_QUE  RECV_QUE  TIME_GAP(ms)
 0        TRUE        0         0         0
-
 ```
 
-Result description:
-
-| Field     | Meaning                                                 |
-| --------- | ------------------------------------------------------- |
-| NODE ID   | Node ID                                                 |
-| SRV_READY | CMS working status:<br />TRUE: CMS is working normally.<br />FALSE: CMS is paused. |
-| SEND_QUE  | Number of messages in the CMS message sending queue                                |
-| RECV_QUE  | Number of messages in the CMS message receiving queue                                |
-| TIME_GAP  | Maximum time jump between the CMS on this node and the CMS on other nodes           |
+| Field | Description |
+| --- | --- |
+| NODE_ID | Node ID. |
+| SRV_READY | Whether CMS is ready (`TRUE`) or not ready (`FALSE`). |
+| SEND_QUE | Number of messages in the CMS send queue. |
+| RECV_QUE | Number of messages in the CMS receive queue. |
+| TIME_GAP(ms) | Maximum time difference between CMS on this node and CMS on the other nodes, in milliseconds. |
