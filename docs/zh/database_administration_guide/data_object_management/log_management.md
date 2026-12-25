@@ -15,7 +15,7 @@ CMS配置文件内的多个配置参数分别管理着CMS日志的路径、级�
 
 其中，`CMS_HOME` 是安装脚本设置的环境变量，可切换到数据库安装用户后执行 `echo "$CMS_HOME"` 查看，通常为 `<ograc_home>/cms`。
 
-本文 `<ograc_home>` 为安装配置文件 `config_params_lun.json` 中的 `module_config.ograc_home`，模板默认值为 `/opt/ograc`，可按需修改，见 [安装参数配置](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md#61-修改配置文件)。
+本文 `<ograc_home>` 为安装配置文件 `config_params_lun.json` 中的 `module_config.ograc_home`，模板默认值为 `/opt/ograc`，可按需修改，见 [安装参数配置](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md#修改配置文件)。
 
 #### CMS SERVER日志路径
 

@@ -1,35 +1,45 @@
-# oGRAC 两节点多写功能测试 DEMO 使用指南
+# 验证两节点多写功能（可选）
 
-本文旨在介绍完成 `oGRAC` 两节点集群的安装部署后，如何使用自带的测试 DEMO 脚本测试两节点的多写功能。
+完成[验证集群](./verify.md)中的集群状态检查和跨节点读写验证后，可使用 `multi_master_test.sh` 向两个节点持续写入数据，并核对两个节点在同一时间范围内查询到的记录数。此项测试仅适用于隔离的测试集群。
 
-- 执行该脚本需要输入安装时设置的 oGRAC 系统管理员密码，以及测试执行过程中需要创建的用户名（请不要使用数据库系统中已经存在的用户）。
-- 执行 `prepare` 后，在准备阶段，会在 oGRAC 数据库中自动创建测试用户和目标测试表，并在后台启动向两个节点同时向目标测试表执行 `insert` 的循环操作，具体操作为：每隔 0.25 秒向两个节点同时插入 25 条数据，即每秒向目标测试表插入 200 条数据。
-- 在 `prepare` 后执行 `runtest`，脚本会循环向两个节点同时查询目标测试表当前总条数，每隔 1 秒查询一次，查询范围为自当前查询时刻向前 4 秒，因此查询到的数量通常在 600 到 800 条之间。
-- 在测试完成后，需要执行 `stop` 停止测试，因为在 `prepare` 阶段启动了后台写的循环进程。
-- 无需自行输入节点 IP，脚本会自动获取当前节点 IP 和对端节点 IP。
-- 脚本使用默认端口 1611 进行数据库连接操作。
+## 1. 核对测试条件
 
----
+- 脚本自动获取两个节点的 IP，并使用数据库端口 `1611`。若实际端口不同，请勿直接使用此示例。
+- 在同一节点上，以 `module_config.user` 指定的运行用户执行全部测试操作。以下命令以运行用户 `ograc` 为例。若已切换至运行用户，无需重复执行 `su` 命令。脚本位于安装根目录下的 `ograc/server/admin/scripts/` 目录。以下示例采用[安装两节点集群](./ograc_two_node_installation.md)中的安装根目录 `/data/ograc_install/ograc`。若使用默认安装根目录，请将示例路径中的 `/data/ograc_install/ograc` 替换为 `/opt/ograc`。
+- 以下命令以 `/bin/sh` 指向 Bash 的 openEuler 环境为例。在 Ubuntu 24.04 LTS 上，请将 `sh multi_master_test.sh` 替换为 `bash multi_master_test.sh`。
 
-## 使用前须知
+> [!WARNING]警告
+>
+> `--prepare` 会级联删除同名数据库用户并重新创建测试用户，为其授予 DBA 权限，并使用传入的 SYS 密码作为测试用户密码。必须事先确认用户名未被占用，且不能使用系统账号。
+>
+> 请使用专用测试凭据。即使输入密码时终端不显示字符，脚本仍会通过命令行参数传递密码，并在 `--prepare` 成功后输出包含明文密码的读测试命令。请勿将该输出保存到日志或用于截图。
 
-- 已参考 [oGRAC 两节点安装](./ograc_two_node_installation.md)完成 oGRAC 两节点集群的安装。
-
-## 测试执行
-
-### 1. 登录集群中任意节点执行如下命令
-
-```shell
+```bash
 su -s /bin/bash ograc
-cd /opt/ograc/ograc/server/admin/scripts/
-# SYS_PASSWORD 是 oGRAC 安装时输入的系统管理员密码，TEST_USER_NAME 是运行该多写测试 DEMO 时新建的用户名，请不要使用数据库系统中已经存在的用户
-sh multi_master_test.sh <SYS_PASSWORD> <TEST_USER_NAME> --prepare
-sh multi_master_test.sh <SYS_PASSWORD> <TEST_USER_NAME> --runtest
+cd /data/ograc_install/ograc/ograc/server/admin/scripts/
+sh multi_master_test.sh --status
 ```
 
-执行上述测试后，屏幕会打印如下结果：
+## 2. 启动写入并核对结果
 
-```shell
+确认没有其他测试任务运行后，在同一 Bash 会话中输入新的测试用户名和测试集群的 `SYS` 用户密码。准备成功后，脚本在后台循环写入数据。每轮先向当前节点插入 25 条记录，再向对端节点插入 25 条记录，随后等待 0.25 秒。
+
+```bash
+read -r -p '新测试用户名: ' TEST_USER_NAME
+read -rs -p '测试集群 SYS 密码: ' SYS_PASSWORD
+echo
+sh multi_master_test.sh "$SYS_PASSWORD" "$TEST_USER_NAME" --prepare
+```
+
+确认 `--prepare` 执行成功且后台写入已启动后，在同一 Bash 会话中启动读测试。每轮查询以当前时间为结束时间，分别统计两个节点在此前 4 秒内的记录数。每轮查询结束后等待 1 秒，再开始下一轮。
+
+```bash
+sh multi_master_test.sh "$SYS_PASSWORD" "$TEST_USER_NAME" --runtest
+```
+
+输出示例：
+
+```text
 检查集群状态...
 ✓ 集群状态正常
 当前节点IP: x.x.x.1
@@ -50,16 +60,20 @@ sh multi_master_test.sh <SYS_PASSWORD> <TEST_USER_NAME> --runtest
 [2026-02-04 20:32:55] 当前节点: 650, 对端节点: 650, 时间范围: 2026-02-04 20:32:51 到 2026-02-04 20:32:55
 [2026-02-04 20:32:56] 当前节点: 625, 对端节点: 625, 时间范围: 2026-02-04 20:32:52 到 2026-02-04 20:32:56
 [2026-02-04 20:32:57] 当前节点: 650, 对端节点: 650, 时间范围: 2026-02-04 20:32:53 到 2026-02-04 20:32:57
-......
 ```
 
-表示当前集群中两个节点同时执行写入的情况下，两个节点查询到的数据实时一致。
+确认两个节点均持续写入数据，并比较同一时间窗口内的记录数。两个计数相同仅表示该时间窗口内的记录数一致。如果长时间没有写入或计数持续不一致，请检查数据库连接和测试日志。
 
-### 2. 停止测试
+## 3. 停止测试
 
-```shell
-# 如果不在 ograc 用户下，需要切换用户；如果当前已经在 ograc 用户下，不需要再切换
-su -s /bin/bash ograc
-cd /opt/ograc/ograc/server/admin/scripts/
+按 Ctrl+C 停止读测试后，后台写入进程仍会运行。请在启动测试的 Bash 会话中执行以下命令，停止写入并检查测试状态。若读测试启动失败，也需执行以下命令。
+
+```bash
+unset SYS_PASSWORD
 sh multi_master_test.sh --stop
+sh multi_master_test.sh --status
 ```
+
+确认测试进程已停止。`--stop` 不会删除测试账号和测试表。请核对并清理本次测试创建的账号和对象，按测试环境的管理要求更换测试凭据。
+
+完成测试清理后，集群可继续使用。仅在需要移除集群时执行[卸载集群](./uninstall.md)中的操作。

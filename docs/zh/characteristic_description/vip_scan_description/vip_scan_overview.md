@@ -45,4 +45,4 @@ oGRAC 提供两类浮动地址能力：
 
 - 安装配置：[VIP / SCAN 搭建指南](./vip_scan_setup_guide.md)
 - 运维与客户端：[VIP / SCAN 操作说明](./vip_scan_operations_guide.md)
-- 两节点安装：[oGRAC 两节点部署指南](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md)
+- 两节点部署：[安装两节点集群](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md)

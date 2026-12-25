@@ -1,6 +1,6 @@
 # 数据库参数配置说明
 
-本文“默认值”指引擎默认值，“安装默认值”指 [两节点部署](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md#61-修改配置文件) 写入的值；实际配置和运行值以 `DV_PARAMETERS` 为准。
+本文“默认值”指引擎默认值，“安装默认值”指 [两节点部署](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md#修改配置文件) 写入的值；实际配置和运行值以 `DV_PARAMETERS` 为准。
 
 ## 审计与安全
 

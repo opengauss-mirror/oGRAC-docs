@@ -1,130 +1,87 @@
-# 容器化单节点安装 oGRAC
+# 容器化安装
 
-请注意，单节点仅用于个人开发验证，不建议用于生产环境。本文档提供一种基于 Docker 的安装方式，操作系统为 openEuler 22.03 LTS。
+本节介绍如何在 openEuler 22.03 LTS aarch64 容器中安装单节点 oGRAC。可在容器内编译源码，也可使用已有的单节点编译产物。该方式仅用于开发验证。宿主机需具备与镜像架构匹配的 Docker 环境，并满足[单节点安装准备](../requirements.md)中的内存和磁盘空间要求。
 
-## 1. 下载 docker 镜像
+## 1. 在宿主机加载镜像
 
-```shell
+在宿主机上，以具有 Docker 操作权限的用户执行以下命令，并记录新加载镜像的 `IMAGE ID`。
+
+```bash
 wget https://repo.openeuler.org/openEuler-22.03-LTS/docker_img/aarch64/openEuler-docker.aarch64.tar.xz
-
 docker load < ./openEuler-docker.aarch64.tar.xz
-```
-
-## 2. 查看镜像文件
-
-在 root 用户下输入：
-
-```shell
 docker images
 ```
 
-正常情况下会回显如下信息：
+## 2. 创建并进入容器
 
-```shell
-REPOSITORY            TAG        IMAGE ID        CREATED                 SIZE
-openeuler-22.03-lts   lastest    xxxx            About a minute ago      3.71GB
-```
+> [!WARNING]注意
+>
+> 示例容器使用特权模式和宿主机网络，仅适用于隔离的开发环境。容器内的 `/home` 映射至宿主机目录，安装和清理操作会影响该目录中的数据。请挂载专用空目录，禁止挂载宿主机的整个 `/home` 目录。
 
-## 3. 创建并启动 docker
+将 `IMAGE_ID` 替换为镜像 ID，将 `/home/user_name/docker/data` 替换为专用目录。示例容器名为 `mirror_name`，共享内存上限设置为 128 GB，建议不低于此值。
 
-```shell
+```bash
 docker run --name mirror_name -itd -v /home/user_name/docker/data:/home --privileged=true --network=host --shm-size=128g IMAGE_ID tail -f /dev/null
-```
-
-- mirror_name 是 docker 的容器名，可以自定义
-- -v 是 docker 的挂载，将宿主机的 `/home/user_name/docker/data` 目录挂载到容器内的 `/home` 目录下
-- --shm-size 是 docker 的共享内存大小，这里设置为 128g，建议不要小于 128g
-- IMAGE_ID 是 docker 镜像的 ID，可以通过 `docker images` 查看
-
-## 4. 查看并进入 docker
-
-4.1 查看 docker
-
-```shell
 docker ps
-```
-
-正常情况下会回显如下信息：
-
-```shell
-CONTAINER ID        IMAGE               COMMAND               CREATED             STATUS              PORTS               NAMES
-f862ea8687aa        70802bc91797        "tail -f /dev/null"   33 minutes ago      Up 33 minutes                           mirror_name
-```
-
-4.2 进入 docker
-
-```shell
 docker exec -it mirror_name /bin/bash
 ```
 
-## 5. Docker 镜像内配置
+## 3. 准备容器内的安装环境
 
-需要配置 http 代理、git 代理（非编译安装不需要），此处不做详细说明，详情参考 git 官网等。
+在容器内以 root 用户创建并进入工作目录 `/home/build`。该目录对应宿主机挂载目录下的 `build` 子目录。
 
-5.1 若为编译安装则还需安装依赖：
-
-```shell
-yum install -y libaio-devel openssl openssl-devel ndctl-devel \
-ncurses ncurses-devel libtirpc-devel expect ant bison iputils \
-iproute wget make gcc gcc-c++ gdb gdb-gdbserver python3 python3-devel \
-git net-tools cmake automake byacc libtool unzip vim lz4 lz4-devel patch \
-xz flex unixODBC-devel unixODBC --skip-broken
+```bash
+mkdir -p /home/build
+cd /home/build
 ```
 
-要求：
-cmake 版本在 3.12 及以上；
-lz4 版本在 1.8.3 及以上。
+确认容器可以访问 yum 软件源后，根据安装方式选择以下一组命令。如需通过代理访问软件源或 GitCode，请在容器内配置相应的代理。
 
-5.2 若为安装包安装则还需安装依赖：
+从源码编译时，请确认容器可以访问 GitCode，并安装编译依赖。
+
+```bash
+yum install -y git wget unzip vim lz4 lz4-devel patch xz flex unixODBC-devel unixODBC numactl numactl-devel cmake
+```
+
+编译前，请按[检查环境](../../compilation_guide/setting_up_the_compilation_environment.md#3-检查环境)中的要求核对 CMake 版本，并确认 lz4 版本不低于 1.8.3。
+
+使用已有的单节点编译产物时，请安装运行依赖。
 
 ```bash
 yum install -y wget git python3 python3-devel iputils iproute --skip-broken
 ```
 
-## 6. 编译 oGRAC
+## 4. 在容器内编译并安装
 
-经过上述步骤已完成从创建镜像到进入容器的过程，接下来在容器内编译安装 oGRAC。
+> [!WARNING]注意
+>
+> 安装脚本会清理旧进程和数据。执行前请确认容器及挂载目录中没有需要保留的实例或数据。
 
-6.1 下载文件
+以下步骤均在容器内以 root 用户执行。引用文档中的编译用户为容器内的 root 用户，`[compile_path]` 为 `/home/build`。将 `[user_name]` 替换为数据库运行用户名。
 
-下载地址为
+在容器内编译源码时，请依次执行步骤 1～3。若使用已有的单节点编译产物，请按以下要求准备文件，然后执行步骤 3。
 
-```shell
-git clone https://gitcode.com/opengauss/oGRAC.git
+- 选用与容器操作系统和 CPU 架构匹配的[单节点本地编译产物](../../compilation_guide/single_node_build.md#本地编译)。两节点集群安装包不适用于此流程。
+- 确认容器内的 `/home/build/oGRAC/build/local_install.sh` 与编译产物来自同一版本的源码。若缺少该脚本，请按[获取源码](../../compilation_guide/compiling_the_version.md#1-获取源码)中的步骤在 `/home/build` 下获取对应版本的源码。
+- 将编译机上 `oGRAC` 源码根目录下完整的 `oGRAC-DATABASE-*-64bit` 目录复制到容器内的 `/home/build/oGRAC/` 下。若使用该目录的 tar 压缩包，请将其解压到同一位置。
+
+1. **获取源码并准备依赖**。按[获取源码及第三方依赖库](../../compilation_guide/compiling_the_version.md)第 1 节获取源码，根据目标版本选择分支。进入 `/home/build/oGRAC/build` 目录后，执行该文档第 2 节的单节点准备命令。无需准备两节点第三方依赖库。
+2. **编译源码**。在 `/home/build/oGRAC/build` 目录中，按[单节点编译](../../compilation_guide/single_node_build.md#本地编译)中的“本地编译”步骤编译源码。本示例使用 Debug 版本。确认 `/home/build/oGRAC` 下已生成 `oGRAC-DATABASE-*-64bit` 安装目录。
+3. **安装数据库**。在 `/home/build/oGRAC/build` 目录下执行[本地安装](./local_installation_on_a_single_node.md#2-安装数据库)中的安装命令。安装完成后，在容器内按“验证安装”中的步骤验证数据库连接。
+
+## 5. 验证安装
+
+在容器内切换到数据库运行用户并连接数据库。将 `user_name` 替换为安装时指定的用户名。
+
+```bash
+su - user_name
+ogsql / as sysdba
 ```
 
-6.2 修改 Makefile.sh
+连接成功后，执行以下 SQL 语句。
 
-进入 `oGRAC/build` 目录下，执行以下命令替换文件里的 `USE_PROTECT_VM=ON` 为 `USE_PROTECT_VM=OFF`
-
-```shell
-sed -i 's+USE_PROTECT_VM=ON+USE_PROTECT_VM=OFF+' Makefile.sh
+```sql
+SELECT 1;
 ```
 
-6.3 编译安装 oGRAC
-
-进入 `oGRAC/build` 目录下，执行以下命令进行编译安装。示例为编译 debug 版本，不指定 `-b` 时默认编译 release 版本；`-u` 指定安装用户名；`-c` 指定兼容性，支持指定 A/B/C 兼容性，不指定时默认为 A 兼容性
-
-```shell
-sh local_install.sh prepare
-
-sh local_install.sh compile -b debug
-
-sh local_install.sh install -u user_name
-
-# sh local_install.sh install -u [user_name] -c A  # 新建兼容性为A的数据库
-```
-
-至此容器内已编译安装好 oGRAC，后续可以根据需要进行配置和使用。
-
-## 7. 其他补充
-
-在 docker 容器内除上述编译安装 oGRAC 外，还可以使用安装包进行安装。
-
-可以在 [openGauss 官网](https://docs.opengauss.org/zh/)的 `下载` 页面获取安装包。
-
-下载安装包后，使用 tar 解压安装包，然后进入 `oGRAC/build` 目录下，执行如下命令即可：
-
-```shell
-sh local_install.sh install -u user_name
-```
+查询返回 `1`，表示数据库连接和 SQL 执行正常。

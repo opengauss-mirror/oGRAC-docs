@@ -1,146 +1,106 @@
-# 版本编译
+# 获取源码及第三方依赖库
 
-搭建好编译环境后，可按照以下步骤进行版本编译，支持编译 debug 和 release 版本。
+## 1. 获取源码
 
-## 获取源码
+按[搭建编译环境](./setting_up_the_compilation_environment.md)中的步骤配置编译机。`[compile_path]` 表示编译工作目录。若已获取目标版本的源码，请进入 `[compile_path]/oGRAC` 目录，按编译目标准备依赖。
 
-```shell
-chmod 755 -R compile_path
-cd compile_path
+### 克隆源码仓库
+
+在 openEuler 或 Ubuntu 主机上，请以编译用户执行以下命令。若当前用户为 root，可执行 `su - [build_user]` 切换至编译用户。若在容器内编译，请继续使用容器内的 root 用户。
+
+```bash
+cd [compile_path]
 git clone https://gitcode.com/opengauss/oGRAC.git
+cd oGRAC
 ```
 
-## 配置修改
+### 选择源码版本
 
-如需关闭保护虚拟内存选项（编译安装 debug 版本时建议关闭）：
+根据目标版本和操作系统选择源码。使用仓库默认分支时，无需执行切换命令。
 
-```shell
-cd oGRAC/build
-sed -i 's/DUSE_PROTECT_VM=ON/DUSE_PROTECT_VM=OFF/g' Makefile.sh
+**openEuler**
+
+如需编译 `7.0.0` 版本，请在源码根目录执行以下命令。
+
+```bash
+git checkout 7.0.0
 ```
 
-## 编译
+**Ubuntu 24.04 LTS（x86_64）**
 
-### 单节点编译
+`7.0.0` 分支的 `local_install.sh prepare` 使用 yum 安装依赖。Ubuntu 24.04 需使用支持 apt 的源码版本，例如 `master` 分支。可参考[提交 `30f81356`](https://gitcode.com/opengauss/oGRAC/tree/30f8135605ec6c776f23f60c32bd4fc637ecbc48) 的依赖安装脚本。
 
-单节点支持本地编译调试。单节点 RPM 编译打包和 RPM 部署**仅支持 Ubuntu 24.04 LTS x86**。
+### 选择编译目标
 
-```shell
-cd build
+- 单节点本地编译或 RPM 打包前，请按第 2 节的步骤准备依赖。
+- 编译两节点安装包时，按第 3 节准备第三方依赖库，无需执行第 2 节的操作。
+
+## 2. 单节点本地安装或 RPM 打包
+
+以 root 用户进入 `[compile_path]/oGRAC/build` 目录。单节点 RPM 打包仅适用于 Ubuntu 24.04 LTS（x86_64）。
+
+以下命令以 openEuler（`/bin/sh` 指向 Bash）为例。在 Ubuntu 24.04 LTS 上，请执行 `bash local_install.sh prepare`。
+
+```bash
 sh local_install.sh prepare
-sh local_install.sh compile -b debug
-# 首次全量 Debug 编译完成后，可执行增量编译
-sh local_install.sh compile -b debug --incremental
 ```
 
-- `-b, --build_type=<type>`：指定编译类型（release/debug，默认release）
-- `--incremental`：启用增量编译，仅支持 debug；首次使用前必须完成一次全量 Debug 编译
+依赖安装完成后，请切换至编译用户。若在容器内安装，请继续以 root 用户执行后续操作。
 
-针对 Ubuntu 24.04 LTS x86，要使用 `bash local_install.sh`，不要使用 `sh local_install.sh`，以免 `/bin/sh` 指向 `dash` 导致执行失败。完整环境准备和安装步骤请参考 [oGRAC Ubuntu 24.04 单节点安装指南](../installation_guide/single_node_guide/ubuntu_installation_on_a_single_node.md)。
+在 Ubuntu 上，脚本通过 apt 依次安装依赖包并准备 Bison。若部分软件包安装失败，脚本会输出 `WARNING` 并继续执行。请根据告警信息补装缺失的软件包，确认依赖完整后再编译。
 
-#### 生成目录
+在 openEuler 24.03 上，如果自行安装了 CMake，请以编译用户执行 `cmake --version`，确认版本符合要求。
 
-本地编译输出包位于：`oGRAC/oGRAC-DATABASE-*-64bit`
+准备完成后，根据安装方式执行[单节点编译](./single_node_build.md)中的本地编译或 RPM 打包步骤。
 
-### Ubuntu 24.04 单节点 RPM 编译出包
+## 3. 准备两节点编译所需的第三方依赖库
 
-本方式适用于 Ubuntu 24.04 LTS x86，RPM 部署仅支持单节点。构建环境需已安装编译依赖和 `rpmbuild`；如果缺少 `rpmbuild`，可执行 `apt-get install -y rpm`。
+使用 `master` 分支编译两节点安装包时，请先按[检查环境](./setting_up_the_compilation_environment.md#3-检查环境)中的要求确认 Bison 版本。
 
-在 `oGRAC/build` 目录执行：
+选择与操作系统版本和 CPU 架构匹配的第三方依赖库，解压到 `oGRAC` 源码目录中。
+
+### openEuler
+
+解压后保留原目录名。编译脚本根据系统版本和 CPU 架构匹配目录。aarch64 架构对应的 `<arch>` 为 `arm`，x86_64 架构对应的 `<arch>` 为 `x86_64`。下表仅用于核对目录名，安装包的可用范围以相应版本的发布信息为准。
+
+| 系统版本 | 解压后的目录名 |
+| --- | --- |
+| 20.03 | `openGauss-third_party_binarylibs_openEuler_<arch>` 或 `openGauss-third_party_binarylibs_openEuler_2003_<arch>` |
+| 22.03 | `openGauss-third_party_binarylibs_openEuler_2203_<arch>` |
+| 24.03 | `openGauss-third_party_binarylibs_openEuler_2403_<arch>` |
+
+以下以 openEuler 24.03（aarch64）为例。以编译用户进入 `[compile_path]/oGRAC` 目录。若在编译 CMake 时已下载同一版本和架构的压缩包，可将该文件复制到当前目录，直接执行解压命令。
 
 ```bash
-cd oGRAC/build
-# 构建 Release RPM
-bash build_ograc_rpm.sh -b release
+wget \
+https://opengauss.obs.cn-south-1.myhuaweicloud.com/latest/binarylibs/gcc10.3/openGauss-third_party_binarylibs_openEuler_2403_arm.tar.gz
 
-# 构建 Debug RPM
-bash build_ograc_rpm.sh -b debug
+tar -zxf openGauss-third_party_binarylibs_openEuler_2403_arm.tar.gz
 ```
 
-`-b` 可指定 `release` 或 `debug`，默认为 `release`。`build_ograc_rpm.sh` 会自动执行 oGRAC 编译和 RPM 打包，无需提前执行 `local_install.sh compile`、`build.sh` 或 `build_ograc.sh`。
+### Ubuntu 24.04 LTS x86_64
 
-#### 生成目录
+Ubuntu 24.04 LTS x86_64 使用 x86_64 架构的 `openGauss-third_party_binarylibs`。
 
-产物位于 `oGRAC/output/rpm/RPMS/x86_64/`：
-
-```text
-ograc_all_in_one-1.0.0-00.release.x86_64.rpm
-ograc_all_in_one-1.0.0-00.debug.x86_64.rpm
-```
-
-在 `oGRAC/build` 目录可执行以下命令确认 release 产物：
+以下命令以 x86_64 依赖包为例。请选择与源码版本匹配的依赖包。
 
 ```bash
-ls -l ../output/rpm/RPMS/x86_64/ograc_all_in_one-1.0.0-00.release.x86_64.rpm
+cd [compile_path]/oGRAC
+
+wget \
+https://opengauss.obs.cn-south-1.myhuaweicloud.com/latest/binarylibs/gcc10.3/openGauss-third_party_binarylibs_openEuler_x86_64.tar.gz
+
+tar -zxf openGauss-third_party_binarylibs_openEuler_x86_64.tar.gz
 ```
 
-RPM 的配置、安装、验证和卸载方法请参考 [oGRAC Ubuntu 24.04 单节点安装指南](../installation_guide/single_node_guide/ubuntu_installation_on_a_single_node.md)。
+在非 openEuler 系统上，构建脚本检查目录名中的架构后缀，不严格匹配操作系统版本。x86_64 主机上的解压目录名应以 `_x86_64` 结尾，请勿使用 `_arm` 包。
 
-### 两节点编译出包
+### CentOS 7.6（x86_64）
 
-针对 Ubuntu 24.04 LTS x86，oGRAC 支持两节点非 RPM 源码编译出包部署，编译及部署脚本应使用 `bash` 执行；不支持 RPM 部署双节点。完整步骤请参考 [oGRAC Ubuntu 24.04 两节点安装指南](../installation_guide/two_nodes_guide/ubuntu_two_node_installation.md)。
+若使用原有的 CentOS 7.6 依赖包，请确认依赖库与目标源码版本匹配。在 `[compile_path]/oGRAC` 目录下执行 `tar -zxf openGauss-third_party_binarylibs_Centos7.6_x86_64.tar.gz`，保留解压后的目录名。
 
-#### 下载第三方依赖并解压
+### 后续操作
 
-- ARM 环境：
+如果第三方依赖库未直接解压到 `oGRAC` 根目录，请在编译时通过 `--third-party-path <path>` 指定依赖库目录的父目录。该路径必须位于 `oGRAC` 目录内。
 
-```bash
-cd oGRAC/
-wget --no-check-certificate https://opengauss.obs.cn-south-1.myhuaweicloud.com/6.0.0/binarylibs/gcc10.3/openGauss-third_party_binarylibs_openEuler_2203_arm.tar.gz
-tar -zxf openGauss-third_party_binarylibs_openEuler_2203_arm.tar.gz
-```
-
-- CentOS 环境：
-
-```bash
-cd oGRAC/
-wget --no-check-certificate https://opengauss.obs.cn-south-1.myhuaweicloud.com/6.0.0/binarylibs/gcc10.3/openGauss-third_party_binarylibs_Centos7.6_x86_64.tar.gz
-tar -zxf openGauss-third_party_binarylibs_Centos7.6_x86_64.tar.gz
-```
-
-#### 执行编译脚本
-
-```bash
-cd oGRAC/build
-# 基本用法（三方库解压在 oGRAC 目录内）
-sh build_ograc.sh [release|debug] --with-dss
-
-# 指定三方库所在目录（路径必须在 oGRAC 目录内，指向包含三方库文件夹的父目录即可）
-sh build_ograc.sh [release|debug] --with-dss --third-party-path <path>
-
-# 首次双节点全量 Debug 编译完成后，可执行增量编译
-sh build_ograc.sh debug --with-dss --incremental
-```
-
-参数说明：
-
-| 参数 | 说明 |
-|------|------|
-| `release` / `debug` | 指定编译类型（release：发布版本；debug：调试版本） |
-| `--with-dss` | 启用 DSS 相关组件编译（两节点及以上部署必须） |
-| `--incremental` | 启用增量编译，仅支持 debug；双节点场景必须与 `--with-dss` 一起使用并先完成一次全量 Debug 编译 |
-| `--third-party-path <path>` | 指定三方库依赖的查找路径，指向包含 `openGauss-third_party_binarylibs_*` 文件夹的父目录即可，**路径必须在 oGRAC 目录内**；不指定时默认在 oGRAC 目录根目录查找 |
-| `-h`, `--help` | 显示帮助信息 |
-
-> **编译前环境检查**
->
-> 编译脚本已内置环境预检功能，会在编译前自动检查三方库依赖、OS 版本兼容性等。如三方库已解压到 oGRAC 目录内，脚本会自动查找，无需额外指定。
->
-> 如需提前验证环境配置是否正确，也可单独运行环境检查（不执行编译）：
-> ```bash
-> cd oGRAC/build
-> sh build_dss.sh [release|debug] --check-only
-> ```
->
-> 如果三方库不在默认路径，可指定路径（非必填）：
-> ```bash
-> sh build_dss.sh [release|debug] <path> --check-only
-> ```
->
-> `--check-only` 仅执行编译前环境检查，不执行实际编译流程。
->
-> 双节点增量编译会复用已有 Debug DSS/CBB 产物，并重新生成完整安装包。如果 DSS/CBB 源码或三方依赖发生变化，请执行全量编译。
-
-#### 生成目录
-
-输出包位于：`oGRAC/package/` 目录下
+准备完成后，参见[两节点编译](../installation_guide/two_nodes_guide/compiling_the_version_two_node.md)。

@@ -101,7 +101,7 @@ oGRAC（openGauss Real Application Cluster）7.0.0(LTS) 是 openGauss 社区 202
 ## 版本使用注意事项
 
 - 版本技术规格可以参照《关于oGRAC》中的[规格](../about_ograc/specification/specification.md#表相关规格)。
-- 可参照《安装指南》中的[单节点安装](../installation_guide/single_node_guide/local_installation_on_a_single_node.md)或[双节点安装](../installation_guide/two_nodes_guide/ograc_two_node_installation.md) ，选择业务需要的部署架构，保证数据库集群的可靠性和可用性。
+- 可参照《安装指南》中的[本地安装](../installation_guide/single_node_guide/local_installation_on_a_single_node.md)或[安装两节点集群](../installation_guide/two_nodes_guide/ograc_two_node_installation.md)，选择业务需要的部署架构，保证数据库集群的可靠性和可用性。
 
 ## 源代码
 

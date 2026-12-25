@@ -8,7 +8,7 @@
 
 - 特性概述：[Node VIP / SCAN VIP 特性说明](./vip_scan_overview.md)
 - 运维与客户端：[VIP / SCAN 操作说明](./vip_scan_operations_guide.md)
-- 基础安装：[oGRAC 两节点部署指南](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md)
+- 基础安装：[安装两节点集群](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md)
 
 ## 2. 部署入参（`config_params_lun.json`）
 
@@ -130,7 +130,7 @@
 
 ### 5.1 安装步骤
 
-除在 `config_params_lun.json` 中按上文追加 VIP / SCAN 相关配置外，其余安装步骤与两节点部署相同，请参见 [oGRAC 两节点部署指南](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md)。
+除在 `config_params_lun.json` 中按上文追加 VIP / SCAN 相关配置外，其余安装步骤与两节点部署相同，请参见 [安装两节点集群](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md)。
 
 ### 5.2 安装后验证
 

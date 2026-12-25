@@ -89,14 +89,14 @@
 建议对oGRAC节点间连通的网口、客户端节点与oGRAC节点间连通的网口、oGRAC节点与磁阵连通的网口进行绑核操作，具体参考如下：
 
 1. 设置网卡的队列数量为最大
-    ```
+    ```bash
     ethtool -l enp4s0
 
     ## combined数量设置为Pre-set maximums显示支持的最大
     ethtool -L enp4s0 combined 64
     ```
 2. 获取网卡对应的中断号
-    ```
+    ```console
     [root@localhost]# cat /proc/interrupts | grep enp4s0 | awk '{print $1$NF}'
     405:enp4s0_qp0
     406:enp4s0_qp1
@@ -105,7 +105,7 @@
     ...
     ```
 3. 绑定对应的CPU核，用网卡最大支持的combined数量除以服务器的numa个数，得到每个numa中选多少CPU进行绑定。这里推荐绑定到每个numa对应的CPU范围的后n个。比如网卡最大支持的combined数量为64，服务器的numa个数为4，则每个numa中选16个CPU进行绑定。4个numa对应的CPU范围依次为：0-95，96-191，192-287，288-383，那么绑定的CPU范围为80-95，176-191，272-287，368-383
-    ```
+    ```console
     [root@localhost]# echo 80 >  /proc/irq/405/smp_affinity_list
     [root@localhost]# echo 81 >  /proc/irq/406/smp_affinity_list
     [root@localhost]# echo 82 >  /proc/irq/407/smp_affinity_list
@@ -209,7 +209,7 @@
         "install_type": "override"
     }
     ```
-3. 安装两节点oGRAC集群环境。参考[oGRAC 两节点部署指南](https://docs.opengauss.org/zh/docs/latest/ograc/installation_guide/two_nodes_guide/ograc_two_node_installation.html)。
+3. 部署 oGRAC 两节点集群，操作步骤参见[安装两节点集群](https://docs.opengauss.org/zh/docs/latest/ograc/installation_guide/two_nodes_guide/ograc_two_node_installation.html)。
 
 
 ## 设置性能测试使用的数据库参数（极限性能测试使用）

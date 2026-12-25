@@ -1,192 +1,72 @@
-# oGRAC 单节点本地安装
+# 本地安装
 
-## 概述
+单节点本地安装适用于功能验证、源码调试和开发联调，不适用于生产环境。单节点模式仅支持单实例运行，不提供 DMS、DSS 等分布式组件的功能，不支持多写，也不能直接扩展为两节点集群。
 
-本文档用于指导开发者在**本地环境**中完成 oGRAC 的**单节点编译、安装与调试**。该部署方式主要面向功能验证、源码调试和开发联调场景，不适用于生产环境。
+## 1. 安装前检查
 
-对于Ubuntu 24.04 LTS x86 的源码安装及 RPM 单节点部署，请参考 [oGRAC Ubuntu 24.04 单节点安装指南](./ubuntu_installation_on_a_single_node.md)。
+确认主机满足[单节点安装准备](../requirements.md)中的要求。按[单节点编译](../../compilation_guide/single_node_build.md)中的“编译准备”和“本地编译”依次完成操作，确认已生成 `[compile_path]/oGRAC/oGRAC-DATABASE-*-64bit` 目录。`[compile_path]` 表示编译工作目录。
+
+使用 openEuler 时，系统初始化步骤参见[搭建编译环境](../../compilation_guide/setting_up_the_compilation_environment.md)中的“系统初始化（可选）”。使用 Ubuntu 时，请按安全策略配置防火墙。
+
+## 2. 安装数据库
+
+> [!WARNING]注意
+>
+> 安装脚本在安装前按进程名终止主机上的 `ogracd` 和 `cms` 进程，并删除编译工作目录下的 `ograc_data/*`、指定用户的安装目录和数据目录以及 `/data/data/*`。清理操作可能影响其他实例。禁止在同时运行其他 oGRAC 实例的共享主机上直接执行该脚本。重复安装前必须核对受影响的进程和目录，并备份数据。
+
+以 root 用户进入 `[compile_path]/oGRAC/build` 目录。将 `[user_name]` 替换为 oGRAC 专用的非 root 运行用户名。用户不存在时，安装脚本会创建该用户。
+
+使用已有用户时，请在执行安装命令前确认其主用户组与用户名相同，家目录为 `/home/[user_name]`。安装脚本会递归修改该目录及其内容的属主和属组。请勿使用其他业务的运行用户。
 
 > [!NOTE]说明
 >
-> * 单节点模式仅支持单实例运行
-> * 不包含 `DMS`、`DSS` 等分布式组件能力
-> * 不支持多写场景，也无法在当前环境基础上平滑扩展为多节点集群
-> * 仅建议用于开发、调试和问题定位
+> 以下命令以 openEuler（`/bin/sh` 指向 Bash）为例。在 Ubuntu 24.04 LTS 上，请将 `sh local_install.sh` 替换为 `bash local_install.sh`，其余参数保持不变。
 
----
+安装命令的参数说明如下。
 
-## 环境准备
+- `-u`（`--user`）指定数据库运行用户，默认值为 `ogracdba`。
+- `-c`（`--compatibility`）指定数据库兼容性，取值为 `A`、`B` 或 `C`，默认值为 `A`。如需指定兼容性，请在以下命令末尾追加相应参数，例如 `-c B`。
 
-在开始安装前，请确保操作系统和运行环境满足以下前置条件：
-
-1. 当前安装目录限制为 /home/ 下，需保证有足够空间安装（至少 20580M）
-2. 操作系统仅支持英文语言环境，否则会影响数据库启动
-3. 数据库可独占内存需满足 16G
-
-### 系统初始化
-
-为了避免系统安全策略或防火墙规则对数据库进程、端口通信以及调试工具造成影响，需要提前关闭 SELinux 和防火墙服务。
-
-执行以下命令完成相关配置：
-
-```bash
-setenforce 0
-sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
-systemctl stop firewalld
-systemctl disable firewalld
-```
-
-> [!NOTE]说明
->
-> * `setenforce 0`：临时关闭 SELinux 强制策略
-> * 修改 `/etc/selinux/config` 可保证系统重启后仍保持关闭状态
-> * 防火墙关闭后，请确保当前环境为可信内网或本地环境
-
----
-
-### 创建目录与用户
-
-为了保证系统安全性和权限隔离，建议使用**独立的系统用户**进行 oGRAC 安装和运行。
-
-1. 创建源码编译及安装目录
-2. 创建专用系统用户
-3. 将目录权限授予对应用户
-
-示例如下：
-
-```bash
-mkdir -p [compile_path]
-useradd [user_name]
-passwd [user_name]
-# 建议进行权限设置，否则会出现 install 阶段权限不足的报错
-chmod -R 777 [compile_path]
-```
-
-> [!NOTE]说明
->
-> * `[compile_path]`：源码下载、编译及安装的统一工作目录
-> * `[user_name]`：建议专用于 oGRAC 的系统运行用户
-
----
-
-### 安装系统依赖
-
-oGRAC 的编译和运行依赖 Git、Python、网络工具及部分基础库，请提前安装以下软件包：
-
-```bash
-yum install -y wget git python3 python3-devel iputils iproute \
-unixODBC-devel unixODBC lz4 lz4-devel patch xz flex numactl numactl-devel --skip-broken
-```
-
-> [!NOTE]说明
->
-> * `git`：用于拉取 oGRAC 源码
-> * `python3 / python3-devel`：用于执行安装脚本和管理工具
-> * `iputils / iproute`：用于网络检测与 IP 配置
-> * `lz4`：用于数据压缩与解压，要求版本 >= 1.8.3
-> * `--skip-broken`：在依赖存在冲突时跳过异常包，避免中断安装
-
----
-
-## 源码获取与编译
-
-### 获取源码
-
-切换至前文创建的编译目录，拉取 oGRAC 官方源码仓库：
-
-```bash
-cd [compile_path]
-git clone https://gitcode.com/opengauss/oGRAC.git
-```
-
-下载完成后，目录结构中将包含 `build`、`src` 等核心子目录。
-
-然后进行 prepare 阶段准备，用于安装环境的依赖信息：
-
-```bash
-cd oGRAC/build
-sh local_install.sh prepare
-```
-
----
-
-### 编译参数调整
-
-在部分调试或开发场景下（尤其是 Debug 版本编译），需要关闭**虚拟内存保护机制**，否则可能影响调试工具的正常使用。
-
-进入编译配置目录并修改参数：
-
-```bash
-cd oGRAC/build
-sed -i 's/DUSE_PROTECT_VM=ON/DUSE_PROTECT_VM=OFF/g' Makefile.sh
-```
-
-### 进行编译
-
-在 `oGRAC/build` 目录下进行编译，用于后续二进制安装：
-
-```bash
-sh local_install.sh compile -b [release | debug]
-
-# 首次完成全量 Debug 编译后，可在同一源码及 build 目录下执行增量编译
-sh local_install.sh compile -b debug --incremental
-```
-
-> [!NOTE]说明
-> 
-> * `[release | debug]`：指定编译模式，`release` 为默认值，`debug` 为调试模式
-> * `--incremental`：启用增量编译，仅支持 `debug`；首次使用前必须先执行 `sh local_install.sh compile -b debug`
-> * 增量编译复用现有 CMake 缓存，只重新编译受源码修改影响的目标并重新生成安装目录；后续安装命令保持不变
-
----
-
-## 安装流程
-
-### 执行安装脚本
-
-1. 在 root 用户下，进入 `oGRAC/build` 目录
-2. 使用安装脚本进行部署，并指定安装用户或者兼容性
+确认参数后，执行以下命令安装数据库。安装命令只需执行一次。
 
 ```bash
 sh local_install.sh install -u [user_name]
-
-# sh local_install.sh install -u [user_name] -c A  # 新建兼容性为A的数据库
 ```
 
-该脚本将自动完成以下工作：
+`local_install.sh` 自动调用 `install.py` 初始化数据库，无需单独执行 `install.py`。安装日志文件为 `/home/[user_name]/logs/install.log`。若安装失败，请根据终端提示和安装日志排查故障。
 
-* 校验运行环境和用户权限
-* 创建安装用户及 home 目录（如不存在）
-* 停止并清理历史残留进程与数据
-* 创建数据目录和日志目录
+## 3. 验证安装
 
-
-当执行完成后，可以登录到 `-u` 指定的用户下，使用 `ogsql / as sysdba` 命令连接数据库，进行使用。
-
-当需要重启时，可以使用如下命令启动数据库：
-
-```shell
-/home/[user_name]/install/bin/ogracd -D /home/[user_name]/data &
-```
----
-
-### 卸载与清理
-
-如需重新部署或清理环境，可执行卸载脚本：
+切换到安装时指定的用户并连接数据库：
 
 ```bash
-sh local_install.sh clean -u [user_name]
+su - [user_name]
+ogsql / as sysdba
 ```
 
-该操作将停止服务，并删除数据目录、安装目录以及相关环境变量。
+进入数据库命令终端后，逐条执行以下 SQL 语句，验证基本读写功能。若 `install_check` 表已存在，请在以下语句中统一改用未占用的表名。若建表失败，请勿继续执行后续语句。
 
----
+```sql
+CREATE TABLE install_check(id INT);
+INSERT INTO install_check VALUES(1);
+COMMIT;
+SELECT * FROM install_check;
+DROP TABLE install_check;
+```
 
-## Debug 与调试建议
+查询返回 `1`，表示数据库基本读写功能正常。
 
-在单节点部署中，系统仍默认包含 `CM`（Cluster Manager）组件。在使用 `gdb` 进行断点调试时，`CM` 可能因心跳超时误判数据库异常并强制终止进程。
+### 手动启动数据库（可选）
 
-为避免该问题，建议在调试前调整 CM 的超时时间参数：
+若数据库已停止，请以数据库运行用户在操作系统命令行中执行以下命令启动数据库。
+
+```bash
+/home/[user_name]/install/bin/ogracd -D /home/[user_name]/data &
+```
+
+## 4. 开发调试（可选）
+
+单节点模式默认包含集群管理组件 CM（Cluster Manager）。使用 `gdb` 进行断点调试时，CM 可能因心跳超时误判数据库异常并终止进程。仅在调试环境中，可执行以下命令临时调整超时时间。
 
 ```bash
 su - [user_name]
@@ -194,15 +74,14 @@ cms res -edit db -attr HB_TIMEOUT=100000000
 cms res -edit db -attr CHECK_TIMEOUT=10000000
 ```
 
-> [!NOTE]说明
->
-> * 上述配置仅建议在调试环境中使用
-> * 调试完成后可恢复默认配置，避免影响系统行为
+调试完成后应恢复默认配置。
 
----
+## 5. 卸载与清理（可选）
 
-## 结语
+该操作会按进程名终止主机上的 `ogracd` 和 `cms` 进程，并删除编译工作目录下的 `ograc_data/*`、指定用户的安装和数据目录、`/data/data/*` 及相关环境变量。执行前必须确认没有其他实例受到影响，并备份需要保留的数据。
 
-至此，oGRAC 单节点本地环境已完成从源码获取、编译、安装到调试配置的完整流程。后续可根据具体需求进行参数调优、功能验证或源码级调试。
+以 root 用户进入 `[compile_path]/oGRAC/build` 目录，将 `[user_name]` 替换为安装时指定的数据库运行用户名，执行以下命令。
 
-如需部署多节点或生产环境，请参考两节点集群部署文档。
+```bash
+sh local_install.sh clean -u [user_name]
+```

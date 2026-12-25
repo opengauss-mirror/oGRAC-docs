@@ -27,7 +27,7 @@
 
 前置条件：
 
-四台物理机已完成 oGRAC 安装和基础集群配置，且分别达到以下状态（安装步骤可参考[《oGRAC 两节点部署指南》](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md)）：
+四台物理机已完成 oGRAC 安装和基础集群配置，且分别达到以下状态（安装步骤参见[安装两节点集群](../../installation_guide/two_nodes_guide/ograc_two_node_installation.md)）：
 
 - **P0**：主集群 node0 部署完成；DSS、CMS、GCC 正常；实例为 `PRIMARY / OPEN / READ WRITE`；数据库为 `ARCHIVELOG`。主集群可正常读写，不需要提前建立到备集群的复制关系。
 - **P1**：主集群 node1 部署完成；DSS、CMS、GCC 正常；实例为 `PRIMARY / OPEN / READ WRITE`；数据库为 `ARCHIVELOG`。与 P0 组成正常主集群。
