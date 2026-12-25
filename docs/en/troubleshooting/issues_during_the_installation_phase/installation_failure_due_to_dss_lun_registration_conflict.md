@@ -11,13 +11,13 @@ In two-node or multi-node deployment scenarios, an anomaly in the `DSS` shared d
 * Abnormal information appears in the following logs:
 
 ```text
-/opt/ograc/log/dss/run/instance.log
+<ograc_home>/log/dss/run/dssinstance.rlog
 ```
 
-When the DSS registration phase fails, a typical error in `/opt/ograc/log/dss/run/instance.log` is as follows:
+When the DSS registration phase fails, a typical error in `<ograc_home>/log/dss/run/dssinstance.rlog` is as follows:
 
 ```text
-ERROR [pid: 2127231] [MainThread] [tid:281460975927024] [dssctl.py:596] Reghl node cmd[source ~/.bashrc && /opt/ograc/dss/bin/dsscmd reghl -D /opt/ograc/dss] failed, details: Begin to register,
+ERROR [pid: 2127231] [MainThread] [tid:281460975927024] [dssctl.py:335] Reghl node cmd[source ~/.bashrc && /opt/ograc/dss/bin/dsscmd reghl -D /opt/ograc/dss] exec failed, details: Begin to register,
 Failed to get vg non entry info when reghl, errcode is -1.
  detail reason[2031]: The volume group has not been initialized.
 Failed to register.

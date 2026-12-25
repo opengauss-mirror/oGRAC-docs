@@ -80,7 +80,7 @@ If a third-party library of version 22.03 is used on openEuler 20.03 or 24.03 (f
 4. To check the environment only without performing compilation, execute the following command.
 
    ```bash
-   sh build_ograc.sh debug --check-only
+   sh build_dss.sh debug --check-only
    # Or specify the third-party library path
-   sh build_ograc.sh debug --third-party-path /path/to/third/party/parent --check-only 
+   sh build_dss.sh debug /path/to/third/party/parent --check-only
    ```

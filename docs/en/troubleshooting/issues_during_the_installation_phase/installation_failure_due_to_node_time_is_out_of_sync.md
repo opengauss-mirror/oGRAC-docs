@@ -31,9 +31,9 @@ ERROR>[RC] ABORT INFO: self abort, notified by CMS kick-out from cluster, versio
 From the above logs, it can be seen that node 0 was evicted from the cluster by CMS, causing the database process on node 0 to become nonexistent and transition to the offline state. Next, use the `cd` command to navigate to the `log/cms/run` directory on node 0 and view the `cms_srv.rlog` log file. The following log entries were found:
 
 ```shell
-INFO>cms node[0] vote time is 2026-06-24 20:55:53.275, curr round start time is = 2026-06-24 20:55:43.104, curr round end time is = 2026-06-24 20:55:47.104 [cms_vote.c:773]
+INFO>cms node[0] vote time is 2026-06-24 20:55:53.275, curr round start time is = 2026-06-24 20:55:43.104, end time is = 2026-06-24 20:55:47.104 [cms_vote.c:763]
 ......
-INFO>cms node[1] vote time is 2026-06-24 20:55:43.104, curr round start time is = 2026-06-24 20:55:43.104, curr round end time is = 2026-06-24 20:55:47.104 [cms_vote.c:773]
+INFO>cms node[1] vote time is 2026-06-24 20:55:43.104, curr round start time is = 2026-06-24 20:55:43.104, end time is = 2026-06-24 20:55:47.104 [cms_vote.c:763]
 ```
 
 From the above logs, it can be seen that the voting time of node 0 was 2026-06-24 20:55:53.275, while the voting time of node 1 was 2026-06-24 20:55:43.104. It was also found that the start and end times of the current voting round were from 2026-06-24 20:55:43.104 to 2026-06-24 20:55:47.104. The voting time of node 0 fell outside the voting round window and differed from that of node 1 by approximately 10 seconds. Therefore, it was suspected that the system time on node 0 was too fast, causing its voting time to fall outside the voting round and be deemed an invalid vote. As a result, node 0 was evicted from the cluster by CMS, causing the database process on node 0 to become nonexistent and transition to the offline state.
@@ -63,17 +63,18 @@ The system time of the two nodes was out of sync (with a difference of approxima
 
     ```shell
     sed -i "1i allow all" /etc/chrony.conf
-    systemctl restart chronyd
     sed -i 's/^#local stratum 10/local stratum 10/' /etc/chrony.conf
+    systemctl restart chronyd
     ss -unlp | grep chronyd
     ```
 
     **Node 1:**
 
     ```shell
-    sed -i "1i server [Node 1 IP address] iburst" /etc/chrony.conf
+    sed -i "1i server [Node 0 IP address] iburst" /etc/chrony.conf
     systemctl enable --now chronyd
     systemctl restart chronyd  #If the time deviation becomes excessive later due to other factors, use this command to quickly trigger a forced synchronization.
+    chronyc makestep
     chronyc tracking
     ```
 

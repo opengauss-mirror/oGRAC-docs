@@ -42,7 +42,11 @@ The Configure script of OpenSSL 3.0.9 depends on the IPC::Cmd module of Perl. Th
 1. Install the complete Perl development package.
 
    ```bash
-   yum install -y perl-core
+   yum install -y perl perl-IPC-Cmd perl-PathTools perl-Test-Simple
    ```
+
+   > [!NOTE]Note
+   >
+   > If Configure still reports `Can't locate xxx/yyy.pm` later, run `yum provides 'perl(xxx::yyy)'` (or `dnf provides`) to locate and install the actual package. Package names may vary across distributions.
 
 2. After installation, re-execute the oGRAC compilation.

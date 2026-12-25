@@ -9,13 +9,13 @@
 * 在以下日志中出现异常信息：
 
 ```text
-/opt/ograc/log/dss/run/instance.log
+<ograc_home>/log/dss/run/dssinstance.rlog
 ```
 
-`DSS` 注册阶段失败时，`/opt/ograc/log/dss/run/instance.log` 中典型报错如下：
+`DSS` 注册阶段失败时，`<ograc_home>/log/dss/run/dssinstance.rlog` 中典型报错如下：
 
 ```text
-ERROR [pid: 2127231] [MainThread] [tid:281460975927024] [dssctl.py:596] Reghl node cmd[source ~/.bashrc && /opt/ograc/dss/bin/dsscmd reghl -D /opt/ograc/dss] failed, details: Begin to register,
+ERROR [pid: 2127231] [MainThread] [tid:281460975927024] [dssctl.py:335] Reghl node cmd[source ~/.bashrc && /opt/ograc/dss/bin/dsscmd reghl -D /opt/ograc/dss] exec failed, details: Begin to register,
 Failed to get vg non entry info when reghl, errcode is -1.
  detail reason[2031]: The volume group has not been initialized.
 Failed to register.

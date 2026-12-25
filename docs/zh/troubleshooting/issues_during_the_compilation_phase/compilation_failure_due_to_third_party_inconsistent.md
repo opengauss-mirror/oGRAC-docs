@@ -78,7 +78,7 @@ oGRAC 增加编译前环境检查（相关逻辑位于 `build/build_dss.sh`）�
 4. 如需仅检查环境而不执行编译，可执行以下命令。
 
    ```bash
-   sh build_ograc.sh debug --check-only
+   sh build_dss.sh debug --check-only
    # 或指定三方库路径
-   sh build_ograc.sh debug --third-party-path /path/to/third/party/parent --check-only 
+   sh build_dss.sh debug /path/to/third/party/parent --check-only
    ```

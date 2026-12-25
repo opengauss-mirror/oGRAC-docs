@@ -23,13 +23,13 @@ See `config.log' for more details
 查看`config.log`可见核心报错：
 
 ```shell
-/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2203_arm/buildtools/gcc10.3/gcc/bin/../libexec/gcc/aarch64-unknown-linux-gnu/10.3.1/cc1: error while loading shared libraries: libisl.so.15: cannot open shared object file: No such file or directory
+/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2003_arm/buildtools/gcc10.3/gcc/bin/../libexec/gcc/aarch64-unknown-linux-gnu/10.3.1/cc1: error while loading shared libraries: libisl.so.15: cannot open shared object file: No such file or directory
 ```
 
 3. 尝试手动挂载依赖库路径时，因Shell语法错误触发导出异常：
 
 ```shell
-bash: export: `:/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2203_arm/buildtools/gcc10.3/isl/lib': not a valid identifier
+bash: export: `:/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2003_arm/buildtools/gcc10.3/isl/lib': not a valid identifier
 ```
 
 ## 二、定位方法
@@ -56,13 +56,18 @@ bash: export: `:/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2203_ar
 
 ```bash
 # 定义三方包根目录
-THIRD=/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2203_arm
+THIRD=/tmp/patchelf/openGauss-third_party_binarylibs_openEuler_2003_arm
 # 修正依赖库路径（注意反斜杠后无空格，路径指向gcc10.3子目录）
 export LD_LIBRARY_PATH=$THIRD/buildtools/gcc10.3/gcc/lib64\
 :$THIRD/buildtools/gcc10.3/isl/lib\
 :$THIRD/buildtools/gcc10.3/mpfr/lib\
 :$THIRD/buildtools/gcc10.3/gmp/lib\
 :$LD_LIBRARY_PATH
+# 切换编译器：优先使用三方包内 gcc 10.3.1（避免命中系统 gcc 7.3.0）
+export PATH=$THIRD/buildtools/gcc10.3/gcc/bin:$PATH
+export CC=$THIRD/buildtools/gcc10.3/gcc/bin/gcc
+export CXX=$THIRD/buildtools/gcc10.3/gcc/bin/g++
+gcc --version   # 确认已切换为 10.3.1
 # 彻底清理旧编译缓存
 cd /tmp/patchelf
 make clean

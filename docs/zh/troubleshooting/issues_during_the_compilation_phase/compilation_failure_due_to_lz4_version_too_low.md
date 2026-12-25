@@ -5,7 +5,7 @@
 执行 `sh local_install.sh compile -b debug` 或 `sh build_ograc.sh debug --with-dss` 编译 oGRAC 时，编译失败。会出现如下类似报错信息:
 
 ```text
-error: 'LZ$F_INIT_PREFERENCES' undeclared (first use in this function)；did you mean 'OG_PRIV_REFERENCES'?
+error: 'LZ4F_INIT_PREFERENCES' undeclared (first use in this function); did you mean 'OG_PRIV_REFERENCES'?
 ```
 
 ## 二、定位方法

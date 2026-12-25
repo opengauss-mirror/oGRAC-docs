@@ -24,9 +24,9 @@ ERROR>[RC] ABORT INFO: self abort, notified by CMS kick-out from cluster, versio
 ```
 从上述日志得知，节点 0 被CMS踢出集群，导致节点 0 数据库进程不存在，变为了 offline 状态。接着，使用使用`cd`命令进入节点 0的`log/cms/run`目录下，查看`cms_srv.rlog`日志，有以下日志：
 ```shell
-INFO>cms node[0] vote time is 2026-06-24 20:55:53.275, curr round start time is = 2026-06-24 20:55:43.104, curr round end time is = 2026-06-24 20:55:47.104 [cms_vote.c:773]
+INFO>cms node[0] vote time is 2026-06-24 20:55:53.275, curr round start time is = 2026-06-24 20:55:43.104, end time is = 2026-06-24 20:55:47.104 [cms_vote.c:763]
 ......
-INFO>cms node[1] vote time is 2026-06-24 20:55:43.104, curr round start time is = 2026-06-24 20:55:43.104, curr round end time is = 2026-06-24 20:55:47.104 [cms_vote.c:773]
+INFO>cms node[1] vote time is 2026-06-24 20:55:43.104, curr round start time is = 2026-06-24 20:55:43.104, end time is = 2026-06-24 20:55:47.104 [cms_vote.c:763]
 ```
 从上述日志得知，节点 0 的投票时间为2026-06-24 20:55:53.275，而节点 1 的投票时间为2026-06-24 20:55:43.104，并且发现当前投票轮的起止时间为2026-06-24 20:55:43.104至2026-06-24 20:55:47.104，发现节点 0 的投票时间未在投票轮时间内，且与节点 1 的投票时间相差约 10 秒，因此怀疑是 0 节点机器时间太快，导致投票时间未在投票轮内，被判定为无效投票，进而导致节点 0 被CMS踢出集群，导致节点 0 数据库进程不存在，变为了 offline 状态。
 
@@ -55,17 +55,18 @@ INFO>cms node[1] vote time is 2026-06-24 20:55:43.104, curr round start time is 
 
     ```shell
     sed -i "1i allow all" /etc/chrony.conf
-    systemctl restart chronyd
     sed -i 's/^#local stratum 10/local stratum 10/' /etc/chrony.conf
+    systemctl restart chronyd
     ss -unlp | grep chronyd
     ```
 
     **节点 1：**
 
     ```shell
-    sed -i "1i server [节点1 IP地址] iburst" /etc/chrony.conf
+    sed -i "1i server [节点0 IP地址] iburst" /etc/chrony.conf
     systemctl enable --now chronyd
     systemctl restart chronyd  #若后续由于其他因素导致时间偏差过大，可通过该命令快速触发强制同步
+    chronyc makestep
     chronyc tracking
     ```
 

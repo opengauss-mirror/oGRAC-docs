@@ -7,7 +7,7 @@
 When compiling oGRAC by running `sh local_install.sh compile -b debug` or `sh build_ograc.sh debug --with-dss`, the compilation fails. An error message similar to the following appears:
 
 ```text
-error: 'LZ$F_INIT_PREFERENCES' undeclared (first use in this function); did you mean 'OG_PRIV_REFERENCES'?
+error: 'LZ4F_INIT_PREFERENCES' undeclared (first use in this function); did you mean 'OG_PRIV_REFERENCES'?
 ```
 
 ## 2. Issue Locating

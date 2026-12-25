@@ -10,7 +10,7 @@ sh local_install.sh install -u ograc_user
 命令回显一直在刷屏 Instance startup in progress, please wait：
 
 ```
-用户id=1000(ogracadm) 组id=1000(ogracadm) 组=1000(ogracadm)
+用户id=1000(ogracdba) 组id=1000(ogracdba) 组=1000(ogracdba)
 Checking runner.
 Checking parameters.
 End check parameters.
@@ -73,3 +73,12 @@ System Locale: LANG=zh_CN.UTF-8
 ```
 export LANG=en_US.UTF-8
 ```
+
+> [!NOTE]说明
+>
+> 上述 `export` 仅对当前 shell 会话及其子进程生效，退出会话即失效，且不会传递给 ssh 新建的会话，不会写入系统配置。
+>
+> * 单节点 `local_install.sh` 流程在同一会话内执行，`export` 即可满足要求。
+> * 两节点 `appctl.sh` 流程中，脚本通过 ssh 到各节点执行，且 `storage_deploy/install.sh` 校验的是系统级 locale，需在每个节点执行 `localectl set-locale LANG=en_US.UTF-8` 修改系统级配置（重启后仍保留，安装完成后可按需改回）。
+>
+> 修改前可先确认 locale 数据已生成：`locale -a | grep -i en_US`；若不存在，需先执行 `localedef -c -f UTF-8 -i en_US en_US.UTF-8`，否则设置后仍会报 `cannot change locale`。

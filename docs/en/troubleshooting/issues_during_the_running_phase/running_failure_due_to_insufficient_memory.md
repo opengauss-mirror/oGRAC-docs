@@ -22,15 +22,19 @@ The above log clearly shows the top five processes with the highest memory usage
 
 ## 3. Root Cause
 
-The daemon process `ograc_daemon.sh` implements a memory pressure protection mechanism during runtime. When it detects that the memory usage exceeds 95% or the available memory drops below 5%, it prints the top five processes with the highest memory consumption, disables the CMS auto-start feature, stops the CMS, and records the corresponding log entries.
+The daemon process `ograc_daemon.sh` implements a memory pressure protection mechanism during runtime. When it detects that the memory usage exceeds 95% or the available memory drops below 5%, it prints the top five processes with the highest memory consumption, disables the CMS auto-start feature, stops the CMS, and records the corresponding log entries. When memory pressure protection is triggered, the daemon runs `cms_reg.sh disable` to delete the auto-start flag before stopping CMS, and it does not rebuild the flag automatically.
 
 ## 4. Solution
 
 After clearing memory to meet the required level, restart services:
 
 ```shell
+# Restore the CMS auto-start daemon (memory pressure protection disables cms_enable; <ograc_home> is the actual installation path, /opt/ograc by default).
+sh <ograc_home>/action/cms/cms_reg.sh enable
 # Start CMS
 cms server -start &
-# Start db
-cms res -start db
+# Start the dss resource first and wait until it is online.
+cms res -start dss -node <id>
+# Then start the db resource.
+cms res -start db -node <id>
 ```
