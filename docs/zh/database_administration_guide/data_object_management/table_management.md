@@ -1,6 +1,6 @@
 # 表管理
 
-表（`TABLE`）是数据库中最基本的数据存储逻辑单元，以行和列的形式组织并存储结构化数据，用户增删改查（[INSERT](../../sql_reference/dml/insert.md)、[DELETE](../../sql_reference/dml/delete.md)、[UPDATE](../../sql_reference/dml/update.md)、[SELECT](../../sql_reference/select.md)）直接操作的对象就是表，创建表时必须存在`TABLE_NAME`、`COLUMN_NAME`以及对应的`COLUMN_TYPE`，此外，每一列属性可以指定额外的列约束（如`DEFAULT`、`NOT NULL`、 `UNIQUE`等）。
+表（`TABLE`）是数据库中最基本的数据存储逻辑单元，以行和列的形式组织并存储结构化数据，用户增删改查（[INSERT](../../sql_reference/statements/insert.md)、[DELETE](../../sql_reference/statements/delete.md)、[UPDATE](../../sql_reference/statements/update.md)、[SELECT](../../sql_reference/statements/select.md)）直接操作的对象就是表，创建表时必须存在`TABLE_NAME`、`COLUMN_NAME`以及对应的`COLUMN_TYPE`，此外，每一列属性可以指定额外的列约束（如`DEFAULT`、`NOT NULL`、 `UNIQUE`等）。
 
 ## 普通表创建
 

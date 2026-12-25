@@ -1,0 +1,15 @@
+label: 伪列
+isManual: true
+sections:
+  - label: 伪列
+    href: ./pseudocolumns.md
+  - label: 层次查询伪列
+    href: ./hierarchical_query_pseudocolumns.md
+  - label: 序列伪列
+    href: ./sequence_pseudocolumns.md
+  - label: ROWID 伪列
+    href: ./rowid_pseudocolumn.md
+  - label: ROWNUM 伪列
+    href: ./rownum_pseudocolumn.md
+  - label: ROWSCN 伪列
+    href: ./rowscn_pseudocolumn.md

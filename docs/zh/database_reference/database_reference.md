@@ -2933,7 +2933,7 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABL
 
 **生效方式**
 
-立即生效。修改上限不会自动重新加载文件。下次加载 `pbl.conf` 时，数据库按新的上限检查文件大小。在线加载方式见 [ALTER SYSTEM](../sql_reference/alter_system.md) 中的 `RELOAD PBL CONFIG`。
+立即生效。修改上限不会自动重新加载文件。下次加载 `pbl.conf` 时，数据库按新的上限检查文件大小。在线加载方式见 [ALTER SYSTEM](../sql_reference/statements/alter_system.md) 中的 `RELOAD PBL CONFIG`。
 
 **配置建议**
 
@@ -2983,7 +2983,7 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABL
 
 根据单个会话需要同时使用的临时表数量确定取值。调大该参数会增加每个会话的内存开销，应结合并发会话数和 `SESSIONS` 评估内存需求。
 
-创建[本地临时表](../sql_reference/create_table.md)还需启用 `LOCAL_TEMPORARY_TABLE_ENABLED`，表名须以 `#` 开头。仅调大 `MAX_TEMP_TABLES` 无法开启本地临时表功能。
+创建[本地临时表](../sql_reference/statements/create_table.md)还需启用 `LOCAL_TEMPORARY_TABLE_ENABLED`，表名须以 `#` 开头。仅调大 `MAX_TEMP_TABLES` 无法开启本地临时表功能。
 
 ## **MERGE_SORT_BATCH_SIZE**
 

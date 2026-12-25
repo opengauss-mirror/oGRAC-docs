@@ -1,0 +1,19 @@
+label: 公共DDL子句
+isManual: true
+sections:
+  - label: 公共 DDL 子句
+    href: ./common_ddl_clauses.md
+  - label: 约束子句
+    href: ./ddl_constraint.md
+  - label: 文件说明子句
+    href: ./ddl_file_specification.md
+  - label: 日志子句
+    href: ./ddl_logging_clause.md
+  - label: 并行子句
+    href: ./ddl_parallel_clause.md
+  - label: 物理属性子句
+    href: ./ddl_physical_attributes_clause.md
+  - label: 大小子句
+    href: ./ddl_size_clause.md
+  - label: 存储子句
+    href: ./ddl_storage_clause.md

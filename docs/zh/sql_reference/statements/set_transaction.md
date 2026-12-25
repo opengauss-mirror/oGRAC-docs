@@ -1,0 +1,129 @@
+# SET TRANSACTION
+
+## 用途
+
+使用 `SET TRANSACTION` 设置当前事务的隔离级别。该语句只影响当前事务，不影响其他会话或其他事务。事务在 `COMMIT` 或 `ROLLBACK` 时结束。
+
+## 前提条件
+
+`SET TRANSACTION` 必须是当前事务的第一条语句。事务不一定需要先执行 `SET TRANSACTION`。
+
+## 语法
+
+```
+set_transaction ::=
+  SET TRANSACTION ISOLATION LEVEL
+    { SERIALIZABLE | READ COMMITTED | CURRENT COMMITTED }
+```
+
+## 语义
+
+### ISOLATION LEVEL
+
+#### SERIALIZABLE
+
+可串行化隔离级别。
+
+#### READ COMMITTED
+
+读已提交隔离级别。
+
+#### CURRENT COMMITTED
+
+当前已提交隔离级别。
+
+## 示例
+
+### 设置读已提交隔离级别
+
+下面的语句设置隔离级别后执行查询并提交：
+
+```sql
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+```
+
+### 设置可串行化隔离级别
+
+```sql
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+```
+
+### 设置当前已提交隔离级别
+
+```sql
+SET TRANSACTION ISOLATION LEVEL CURRENT COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+```
+
+## 使用限制
+
+- `SET TRANSACTION` 必须是当前事务的第一条语句。
+- 该语句只影响当前事务。
+- 事务在 `COMMIT` 或 `ROLLBACK` 时结束。
+
+### 设置隔离级别后回滚
+
+```sql
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+ROLLBACK;
+```
+
+设置隔离级别后，当前事务中的后续语句按该级别执行。事务结束后，下一次事务需要重新设置。
+
+### 三种隔离级别都可以在查询前设置
+
+```sql
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+SET TRANSACTION ISOLATION LEVEL CURRENT COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+```
+
+每种隔离级别都只影响当前事务。事务结束后，下一次事务需要重新设置。
+
+### 设置隔离级别后再次查询
+
+```sql
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+```
+
+### 三种隔离级别的差别
+
+`READ COMMITTED` 让当前事务中的每条语句看到语句开始前已经提交的数据。`SERIALIZABLE` 让当前事务按可串行化规则读取数据。`CURRENT COMMITTED` 让当前事务按当前已提交版本读取数据。三种级别都只影响当前事务。事务结束后，下一次事务需要重新设置。
+
+```sql
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+SET TRANSACTION ISOLATION LEVEL CURRENT COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+```
+
+### 隔离级别只作用于当前事务
+
+`SET TRANSACTION` 必须是当前事务的第一条语句。事务提交或回滚后，隔离级别设置失效。
+
+### 设置隔离级别后提交
+
+```sql
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+SELECT dummy FROM SYS_DUMMY;
+COMMIT;
+```

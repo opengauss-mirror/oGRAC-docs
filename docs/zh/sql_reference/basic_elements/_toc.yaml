@@ -1,0 +1,23 @@
+label: SQL基本要素
+isManual: true
+sections:
+  - label: SQL 基本要素
+    href: ./basic_elements.md
+  - label: 数据类型
+    href: ./data_types.md
+  - label: 数据类型比较规则
+    href: ./comparison_rules.md
+  - label: 字面量
+    href: ./literals.md
+  - label: 格式模型
+    href: ./format_models.md
+  - label: "NULL"
+    href: ./nulls.md
+  - label: 注释
+    href: ./comments.md
+  - label: 数据库对象
+    href: ./database_objects.md
+  - label: 数据库对象名和限定符
+    href: ./database_object_names.md
+  - label: SQL语句中模式对象及其部分的语法
+    href: ./schema_object_references.md
