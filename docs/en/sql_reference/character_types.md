@@ -57,7 +57,7 @@ SQL> INSERT INTO char_type_t1 VALUES ('good', 'good', 'good', 'good', 'good');
 
 SQL> SELECT char_length(a), char_length(b), char_length(c), char_length(d), char_length(e) from char_type_t1;
 
-CHAR_LENGTH(A)       CHAR_LENGTH(B)       CHAR_LENGTH(C)       CHAR_LENGTH(D)       CHAR_LENGTH(F)
+CHAR_LENGTH(A)       CHAR_LENGTH(B)       CHAR_LENGTH(C)       CHAR_LENGTH(D)       CHAR_LENGTH(E)
 -------------------- -------------------- -------------------- -------------------- --------------------
 5                    2                    10                   6                    6
 5                    4                    10                   4                    4
