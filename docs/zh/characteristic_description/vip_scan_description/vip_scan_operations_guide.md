@@ -26,10 +26,11 @@
 
 ```shell
 cms vip -status
-cms vip -config
 cms vip -start <vipN>
 cms vip -stop <vipN>
 ```
+
+VIP 地址、网卡、掩码等配置见 `$CMS_HOME/cfg/vip.conf`。
 
 也可用通用资源命令：`cms res -start/-stop vipN`。
 
@@ -77,11 +78,12 @@ SCAN 服务 --2.返回重定向地址--> 客户端
 
 | 参数 | 默认 | 含义 |
 | --- | --- | --- |
-| `enableScanRedirect` | `false` | 总开关：开启后才走 SCAN 解析与重定向 |
-| `scanRedirectTimeoutMs` | `2000` | SCAN 探测超时（毫秒） |
+| `enableScanRedirect` | `false` | 总开关：开启后才走 SCAN 解析与重定向。取值对齐 ODBC：`true/on/1/yes`、`false/off/0/no`；未知值回退默认 |
+| `scanRedirectTimeoutMs` | `2000` | SCAN 探测超时（毫秒），须为 `(0, 600000]` 的整数，非法值建连失败 |
 
 ```text
 jdbc:oGRAC://ograc-scan.example.com:1611?enableScanRedirect=true
+jdbc:oGRAC://ograc-scan.example.com:1611?enableScanRedirect=on&scanRedirectTimeoutMs=3000
 ```
 
 ### 6.2 ODBC
