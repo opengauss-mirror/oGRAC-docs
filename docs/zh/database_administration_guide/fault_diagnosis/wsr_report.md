@@ -8,7 +8,7 @@ WSR报告会定时产生快照（默认快照周期是30分钟，可以修改快
 
 ## 生成WSR报告步骤
 
-执行以下命令，可以查询生成WSR报告的相关操作
+执行 `WSR` 可以查看客户端帮助。下面列出适用于 oGRAC 共享存储架构的操作；部分旧版客户端帮助中的 `CREATE_GLOBAL_SNAPSHOT` 和 `shard` 属于 CN/分布式功能，不适用于 oGRAC。
 
     ```sql
 
@@ -50,19 +50,21 @@ WSR报告会定时产生快照（默认快照周期是30分钟，可以修改快
 
     含义：使用两个指定的快照ID（snap_id1 为开始，snap_id2 为结束）生成一份WSR性能报告。
 
-    报告文件名由系统自动生成，是最基础的生成报告命令，当不需要自定义报告文件名时使用。
+    默认文件名为 `wsrrpt_<snap_id1>_<snap_id2>.html`，保存到启动 `ogsql` 时的当前工作目录（不是固定的用户 home 目录）。报告在客户端本地生成，Linux 下文件权限为 `0400`（`-r--------`，仅所有者可读），目录需允许当前用户写入。
 
 2. WSR snap_id1 snap_id2 "FILENAME"
 
     含义：使用两个指定的快照ID生成一份WSR性能报告，并自定义报告的文件名和保存路径。
 
-    可指定路径（如 "e:\wsr.html"）将报告保存到特定位置。
+    可指定路径（如 Linux 下的 "/tmp/wsr.html"）将报告保存到特定位置；相对路径以 `ogsql` 当前工作目录为基准。
 
 3. WSR "starttime" "endtime"
 
     含义：直接指定一个时间范围（而不是快照ID）来生成性能报告。
 
     时间格式必须为 "yyyy-mm-dd hh24:mi:ss"，开始时间和结束时间都必须使用双引号包裹。当需要分析一个非常具体的时间段（如已知的应用卡顿时间段），但该时间段没有精确的快照对应时使用。
+
+    未指定文件名时，报告同样保存到 `ogsql` 当前工作目录，默认名称为 `wsrrpt_0_0.html`，权限同上。也可在两个时间参数后追加 `"FILENAME"` 指定文件名，建议为不同时间范围指定不同名称。
 
 ### 类别二：查看快照列表
 
@@ -102,4 +104,4 @@ WSR报告会定时产生快照（默认快照周期是30分钟，可以修改快
 | 异常日志的保留天数<br>默认值：30（单位：天）  | 取值范围: [1,1000] <br> 参数为整数 |  SELECT LOG_DAYS FROM WSR_CONTROL; |  call WSR$MODIFY_SETTING(I_IN_LOG_DAYS => 1000); |
 | 报告中Top SQL个数<br>默认值：200（单位：个）  | 取值范围: [1,1000] <br> 参数为整数 |  SELECT TOPNSQL FROM WSR_CONTROL; |  call WSR$MODIFY_SETTING(I_IN_TOPSQL => 1000); |
 | 是否开启准实时收集任务<br>默认值：Y  | Y：开启 <br> N：不开启 |  SELECT SESSION_STATUS FROM WSR_CONTROL; |  call WSR$MODIFY_SETTING(STR_IN_SESSION_STATUS => 'N'); |
-| 准实时收集任务的间隔<br>默认值：30（单位：秒）  | 取值范围: [1,1000] <br> 参数为整数 |  SELECT SESSION_INTERVAL FROM WSR_CONTROL; |  call WSR$MODIFY_SETTING(I_IN_SESSION_INTERVAL => 300);<br>开启准实时收集任务才能修改 |
+| 准实时收集任务的间隔<br>默认值：30（单位：秒）  | 取值范围: [1,1000] <br> 参数为整数 |  SELECT SESSION_INTERVAL FROM WSR_CONTROL; |  call WSR$MODIFY_SETTING(I_IN_SESSION_INTERVAL => 300);<br>SESSION_STATUS='N' 时也可修改，无需先开启准实时收集任务 |
