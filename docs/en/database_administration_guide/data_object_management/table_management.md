@@ -60,17 +60,18 @@ ALTER TABLE EMPLOYEES RENAME CONSTRAINT PRIMARY_KEY1 TO PRIMARY_KEY2;
 
 -- Delete the primary key constraint
 ALTER TABLE EMPLOYEES DROP CONSTRAINT PRIMARY_KEY2;
--- Delete the SALARY_MIN_CHECK constraint
-ALTER TABLE EMPLOYEES DROP CONSTRAINT SALARY_MIN_CHECK;
 ```
 
 ### Enabling and Disabling Constraints
 
-Users can use `ALTER TABLE ... DISABLE|ENABLE CONSTRAINT_NAME` to enable or disable constraints defined on table columns.
+Use `ALTER TABLE table_name { DISABLE | ENABLE } CONSTRAINT constraint_name` to disable or enable a `CHECK` or foreign key constraint. The `CONSTRAINT` keyword is required. This operation is not supported for primary key or unique constraints.
 
 ```sql
-ALTER TABLE EMPLOYEES DISABLE CONSTRAINT UNIQUE_NAME1;
-ALTER TABLE EMPLOYEES ENABLE CONSTRAINT UNIQUE_NAME1;
+ALTER TABLE EMPLOYEES DISABLE CONSTRAINT SALARY_MIN_CHECK;
+ALTER TABLE EMPLOYEES ENABLE CONSTRAINT SALARY_MIN_CHECK;
+
+-- Drop the check constraint.
+ALTER TABLE EMPLOYEES DROP CONSTRAINT SALARY_MIN_CHECK;
 ```
 
 ### Foreign Key Information
@@ -79,10 +80,10 @@ A foreign key (`Foreign Key`) is a column (or a set of columns) in one table tha
 
 ```sql
 -- Create tables
-DROP TABLE IF EXISTS departments;
 DROP TABLE IF EXISTS students;
+DROP TABLE IF EXISTS departments;
 
--- dept_id in the students table is the primary key of departments; dept_id can serve as the foreign key of the students table
+-- Create the parent table departments and the child table students.
 CREATE TABLE departments (
     dept_id   INT PRIMARY KEY,
     dept_name VARCHAR(100) NOT NULL UNIQUE
@@ -92,19 +93,25 @@ CREATE TABLE students (
     student_id INT PRIMARY KEY,
     name       VARCHAR(50) NOT NULL,
     dept_id    INT NOT NULL
-);
+) TABLESPACE OGRACSPACE;
 
--- Create foreign keys for the teachers and students tables, whose parent table is departments
+-- Reference the primary key of departments from students.
 ALTER TABLE students ADD CONSTRAINT FOR_KEY_1 FOREIGN KEY (dept_id) REFERENCES departments(dept_id);
 
 -- Rename the foreign key
 ALTER TABLE students RENAME CONSTRAINT FOR_KEY_1 TO FOR_KEY_ST;
 
+-- Disable and re-enable the foreign key.
+ALTER TABLE students DISABLE CONSTRAINT FOR_KEY_ST;
+ALTER TABLE students ENABLE CONSTRAINT FOR_KEY_ST;
+
 -- Drop the foreign key
 ALTER TABLE students DROP CONSTRAINT FOR_KEY_ST;
 ```
 
-### Viewing Foreign Key Information
+### Viewing the Table Structure
+
+The following output shows the table after `FOR_KEY_ST` has been dropped. The `STUDENT_ID` column was declared as `INT` and is displayed as `BINARY_INTEGER`.
 
 ```sql
 -- Users can use DESC to view table column information.
@@ -114,7 +121,7 @@ SQL> DESC STUDENTS
 
 Name                                Null?    Type                                
 ----------------------------------- -------- ------------------------------------
-STUDENT_ID                          NOT NULL BINARY_BIGINT                       
+STUDENT_ID                          NOT NULL BINARY_INTEGER
 NAME                                NOT NULL VARCHAR(50 BYTE)                    
 DEPT_ID                             NOT NULL BINARY_INTEGER                      
 
@@ -125,19 +132,16 @@ SQL> SHOW CREATE TABLE STUDENTS
 
 CREATE TABLE "STUDENTS"
 (
-  "STUDENT_ID" BINARY_BIGINT NOT NULL,
+  "STUDENT_ID" BINARY_INTEGER NOT NULL,
   "NAME" VARCHAR(50 BYTE) NOT NULL,
   "DEPT_ID" BINARY_INTEGER NOT NULL
 )
-TABLESPACE "SYSTEM"
+TABLESPACE "OGRACSPACE"
 INITRANS 2
 MAXTRANS 255
 PCTFREE 8
 FORMAT ASF;
-ALTER TABLE "STUDENTS" MODIFY "STUDENT_ID" AUTO_INCREMENT;
-ALTER TABLE "STUDENTS" AUTO_INCREMENT = 0;
 ALTER TABLE "STUDENTS" ADD PRIMARY KEY("STUDENT_ID");
-ALTER TABLE "STUDENTS" ADD CONSTRAINT "FOR_KEY_ST" FOREIGN KEY("DEPT_ID") REFERENCES "DEPARTMENTS"("DEPT_ID");
 ```
 
 ## Clearing Table Data and Dropping Tables

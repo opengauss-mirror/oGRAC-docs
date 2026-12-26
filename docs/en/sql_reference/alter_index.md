@@ -15,45 +15,47 @@ Only the index owner or users granted the `ALTER ANY INDEX` permission can execu
 - Rename a table index.
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        RENAME TO [ schema_name.]new_name;
+    ALTER INDEX [schema_name.]index_name
+        RENAME TO [schema_name.]new_name;
     ```
 
 - Rebuild a table index or index partition.
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        REBUILD [ PARTITION part_name[,...] | SUBPARTITION subpart_name[,...] ] 
-        [ PARALLEL n | PCTFREE n | TABLESPACE tablespace_name ] [,...] ;
+    ALTER INDEX [schema_name.]index_name
+        REBUILD [ PARTITION part_name | SUBPARTITION subpart_name ]
+            [ PCTFREE n ] [ PARALLEL n ];
     ```
+
+    Both parsers support `PCTFREE` and `PARALLEL`. With `USE_BISON_PARSER = TRUE`, specify at most one partition or subpartition. The native parser (`USE_BISON_PARSER = FALSE`) also accepts a comma-separated list of up to 32 partition or subpartition names and the `TABLESPACE tablespace_name` option.
 
 - Reclaim empty index pages.
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        COALESCE
+    ALTER INDEX [schema_name.]index_name
+        COALESCE;
     ```
 
 - Invalidate an index.
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        UNUSABLE
+    ALTER INDEX [schema_name.]index_name
+        UNUSABLE;
     ```
 
 - Modify the number of transaction slots on the initial data page of an index.
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        INITRANS integer
+    ALTER INDEX [schema_name.]index_name
+        INITRANS integer;
     ```
 
 - Modify a specified partition or subpartition of an index.
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        MODIFY [ PARTITION part_name { COALESCE | UNUSABLE | INITRANS integer }
-                 | SUBPARTITION subpart_name { COALESCE | UNUSABLE } ]
+    ALTER INDEX [schema_name.]index_name
+        MODIFY { PARTITION part_name { COALESCE | UNUSABLE | INITRANS integer }
+                 | SUBPARTITION subpart_name { COALESCE | UNUSABLE } };
     ```
 
 ## Parameter Description
@@ -61,8 +63,6 @@ Only the index owner or users granted the `ALTER ANY INDEX` permission can execu
 - `schema_name`: Specifies the schema name.
 
 - `index_name`: Specifies the name of the index to be modified.
-
-- `table_name`: Specifies the name of the table where the index is located.
 
 - `new_name`: Specifies the new index name.
 
@@ -100,19 +100,19 @@ SQL> CREATE TABLE alter_index_test(id INT) PARTITION BY RANGE(id)
 SQL> CREATE INDEX idx ON alter_index_test(id) LOCAL;
 
 -- Rename the index.
-SQL> ALTER INDEX idx ON alter_index_test RENAME TO new_idx;
+SQL> ALTER INDEX idx RENAME TO new_idx;
 
 -- Invalidate the index.
-SQL> ALTER INDEX new_idx ON alter_index_test UNUSABLE;
+SQL> ALTER INDEX new_idx UNUSABLE;
 
 -- Rebuild the index.
-SQL> ALTER INDEX new_idx ON alter_index_test REBUILD PCTFREE 50;
+SQL> ALTER INDEX new_idx REBUILD;
 
--- Rebuild an index partition with a specified degree of parallelism.
-SQL> ALTER INDEX new_idx ON alter_index_test REBUILD PARTITION p2 PARALLEL 2;
+-- Rebuild index partition p2.
+SQL> ALTER INDEX new_idx REBUILD PARTITION p2;
 
 -- Specify INITRANS for partition p1.
-SQL> ALTER INDEX new_idx ON alter_index_test MODIFY PARTITION p1 INITRANS 200;
+SQL> ALTER INDEX new_idx MODIFY PARTITION p1 INITRANS 200;
 
 SQL> DROP TABLE alter_index_test;
 ```

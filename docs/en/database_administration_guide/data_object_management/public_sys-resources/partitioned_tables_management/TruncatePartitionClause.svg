@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="741" height="71">
+<svg xmlns="http://www.w3.org/2000/svg" width="887" height="71">
    <defs>
       <style type="text/css">
     @namespace "http://www.w3.org/2000/svg";
@@ -61,16 +61,17 @@
       <rect x="409" y="1" width="178" height="32" class="nonterminal"/>
       <text class="nonterminal" x="419" y="21">TruncatePartitionStorage</text>
    </a>
-   <rect x="629" y="37" width="84" height="32" rx="10"/>
-   <rect x="627"
-         y="35"
-         width="84"
-         height="32"
-         class="terminal"
-         rx="10"/>
-   <text class="terminal" x="637" y="55">STORAGE</text>
+   <rect x="609" y="3" width="84" height="32" rx="10"/>
+   <rect x="607" y="1" width="84" height="32" class="terminal" rx="10"/>
+   <text class="terminal" x="617" y="21">STORAGE</text>
+   <rect x="763" y="3" width="66" height="32" rx="10"/>
+   <rect x="761" y="1" width="66" height="32" class="terminal" rx="10"/>
+   <text class="terminal" x="771" y="21">PURGE</text>
+   <path class="line" d="M17 51 H29 M121 51 H141 M239 51 H259 M369 51 H869"/>
    <path class="line"
-         d="m17 51 h2 m0 0 h10 m92 0 h10 m0 0 h10 m98 0 h10 m0 0 h10 m110 0 h10 m20 0 h10 m0 0 h188 m-218 0 l20 0 m-1 0 q-9 0 -9 -10 l0 -14 q0 -10 10 -10 m198 34 l20 0 m-20 0 q10 0 10 -10 l0 -14 q0 -10 -10 -10 m-198 0 h10 m178 0 h10 m20 34 h10 m84 0 h10 m3 0 h-3"/>
-   <polygon points="731 51 739 47 739 55"/>
-   <polygon points="731 51 723 47 723 55"/>
+         d="M379 51 Q389 51 389 41 V27 Q389 17 399 17 H409 M587 17 H607 M691 17 H701 Q711 17 711 27 V41 Q711 51 721 51"/>
+   <path class="line"
+         d="M731 51 Q741 51 741 41 V27 Q741 17 751 17 H761 M827 17 H837 Q847 17 847 27 V41 Q847 51 857 51"/>
+   <polygon points="877 51 885 47 885 55"/>
+   <polygon points="877 51 869 47 869 55"/>
 </svg>

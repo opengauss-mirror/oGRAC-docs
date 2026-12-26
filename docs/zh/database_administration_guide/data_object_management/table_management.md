@@ -58,17 +58,18 @@ ALTER TABLE EMPLOYEES RENAME CONSTRAINT PRIMARY_KEY1 TO PRIMARY_KEY2;
 
 -- 删除主键约束
 ALTER TABLE EMPLOYEES DROP CONSTRAINT PRIMARY_KEY2;
--- 删除SALARY_MIN_CHECK约束
-ALTER TABLE EMPLOYEES DROP CONSTRAINT SALARY_MIN_CHECK;
 ```
 
 ### 约束开启与禁用
 
-用户可以使用`ALTER TABLE ... DISABLE|ENABLE CONSTRAINT_NAME`对表属性列添加的约束可以选择开启或关闭
+使用 `ALTER TABLE table_name { DISABLE | ENABLE } CONSTRAINT constraint_name` 禁用或启用 `CHECK` 约束和外键约束。`CONSTRAINT` 关键字不能省略。主键约束和唯一约束不支持此操作。
 
 ```sql
-ALTER TABLE EMPLOYEES DISABLE CONSTRAINT UNIQUE_NAME1;
-ALTER TABLE EMPLOYEES ENABLE CONSTRAINT UNIQUE_NAME1;
+ALTER TABLE EMPLOYEES DISABLE CONSTRAINT SALARY_MIN_CHECK;
+ALTER TABLE EMPLOYEES ENABLE CONSTRAINT SALARY_MIN_CHECK;
+
+-- 删除检查约束
+ALTER TABLE EMPLOYEES DROP CONSTRAINT SALARY_MIN_CHECK;
 ```
 
 ### 外键信息
@@ -77,10 +78,10 @@ ALTER TABLE EMPLOYEES ENABLE CONSTRAINT UNIQUE_NAME1;
 
 ```sql
 -- 创建表
-DROP TABLE IF EXISTS departments;
 DROP TABLE IF EXISTS students;
+DROP TABLE IF EXISTS departments;
 
--- students表中的dept_id是departments的主键 dept_id可作为students表的外键
+-- 创建父表 departments 和子表 students
 CREATE TABLE departments (
     dept_id   INT PRIMARY KEY,
     dept_name VARCHAR(100) NOT NULL UNIQUE
@@ -90,19 +91,25 @@ CREATE TABLE students (
     student_id INT PRIMARY KEY,
     name       VARCHAR(50) NOT NULL,
     dept_id    INT NOT NULL
-);
+) TABLESPACE OGRACSPACE;
 
--- 为表teachers与students创建外键 其父表为departments
+-- 在 students 上创建引用 departments 主键的外键
 ALTER TABLE students ADD CONSTRAINT FOR_KEY_1 FOREIGN KEY (dept_id) REFERENCES departments(dept_id);
 
 -- 修改外键名称
 ALTER TABLE students RENAME CONSTRAINT FOR_KEY_1 TO FOR_KEY_ST;
 
+-- 禁用并重新启用外键
+ALTER TABLE students DISABLE CONSTRAINT FOR_KEY_ST;
+ALTER TABLE students ENABLE CONSTRAINT FOR_KEY_ST;
+
 -- 删除外键
 ALTER TABLE students DROP CONSTRAINT FOR_KEY_ST;
 ```
 
-### 外键信息查看
+### 查看表结构
+
+以下是删除外键 `FOR_KEY_ST` 后的表结构。`STUDENT_ID` 定义为 `INT`，显示为 `BINARY_INTEGER`。
 
 ```sql
 -- 用户可使用DESC查看表列信息 
@@ -112,7 +119,7 @@ SQL> DESC STUDENTS
 
 Name                                Null?    Type                                
 ----------------------------------- -------- ------------------------------------
-STUDENT_ID                          NOT NULL BINARY_BIGINT                       
+STUDENT_ID                          NOT NULL BINARY_INTEGER
 NAME                                NOT NULL VARCHAR(50 BYTE)                    
 DEPT_ID                             NOT NULL BINARY_INTEGER                      
 
@@ -123,19 +130,16 @@ SQL> SHOW CREATE TABLE STUDENTS
 
 CREATE TABLE "STUDENTS"
 (
-  "STUDENT_ID" BINARY_BIGINT NOT NULL,
+  "STUDENT_ID" BINARY_INTEGER NOT NULL,
   "NAME" VARCHAR(50 BYTE) NOT NULL,
   "DEPT_ID" BINARY_INTEGER NOT NULL
 )
-TABLESPACE "SYSTEM"
+TABLESPACE "OGRACSPACE"
 INITRANS 2
 MAXTRANS 255
 PCTFREE 8
 FORMAT ASF;
-ALTER TABLE "STUDENTS" MODIFY "STUDENT_ID" AUTO_INCREMENT;
-ALTER TABLE "STUDENTS" AUTO_INCREMENT = 0;
 ALTER TABLE "STUDENTS" ADD PRIMARY KEY("STUDENT_ID");
-ALTER TABLE "STUDENTS" ADD CONSTRAINT "FOR_KEY_ST" FOREIGN KEY("DEPT_ID") REFERENCES "DEPARTMENTS"("DEPT_ID");
 ```
 
 ## 表数据清空与表删除

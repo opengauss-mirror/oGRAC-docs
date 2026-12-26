@@ -9,7 +9,9 @@ A heap page is a physical storage structure used by oGRAC to store table data. D
 ## Segment-Page Structure
 
 The tablespace hierarchy of oGRAC can be divided into `TableSpace->Segment->Extent->Page->Row`.
-A tablespace (`TableSpace`) consists of multiple segments (`Segment`), and common segment types include data segments, index segments, and rollback segments. The next level below `Segment` is `Extent`, followed by `Page`, with the default being `1 extent = 8 pages`. A page is the smallest operation unit for database disk management, and the default page size of oGRAC is `8K`.  
+A tablespace contains segments such as data, index, and undo segments. Each segment consists of extents, and each extent consists of pages. A page is the smallest unit of disk management. The default page size is 8 KB.
+
+For a tablespace with fixed-size extents, `EXTENTS` specifies the number of pages per extent at creation time. If omitted, the database uses `DEFAULT_EXTENTS`. The engine default is 8 pages. The installer sets it to 128 pages by default. Check `ADM_TABLESPACES.EXTENT_PAGES` for the actual extent size.
 Query the page size of the current database:
 
 ```shell
@@ -28,7 +30,7 @@ A `Heap Page` mainly consists of `page_head`, `page_tail`, `itl`, `row_dir` (row
 
 - `freeBegin`, `freeEnd`, and `freeSize` are used together for free space management on the current page.
 
-- `table_id` and `user_id` identify the table and the user. In particular, a page belongs exclusively to one table, and data on a page never spans multiple tables. When page space is allocated to a table, it is allocated by `extent`, meaning that by default 8 pages are allocated to a table on a per operation basis.
+- `table_id` and `user_id` identify the table and user. Each heap page belongs to one table. The table requests additional space in extents.
 
 ## Heap Page Free Space
 
@@ -51,9 +53,9 @@ Space management of a single page is a local optimization, while at the global l
 
 - The free space of a heap page is maintained and managed through `Map Tree`.
 
-- Typically, after a table is created, no heap page is attached to it. When the first statement is inserted, an `extent` (8 heap pages by default) is allocated from the tablespace to the table, where the first page serves as the `segment`, the second page serves as the `map page` to manage heap pages, the `map_node` in the `map page` stores the `page_id` of all heap pages it manages, and the remaining pages are used for storing data.
+- A newly created table typically has no heap pages. The first insert allocates an extent. The first page is the segment header and the second is a map page. Each `map_node` on the map page stores the `page_id` of a heap page it manages.
 
-- In the initial state, a `Map Tree` contains only one map page and 6 heap pages.
+- For example, in a tablespace with 8 pages per extent, the segment header and map page leave 6 pages in the first extent for heap data.
 
 - When each map page is initialized, six `list` linked lists are initialized, with each `list` corresponding to a different space range (the range becomes progressively larger). Subsequently, each heap page mounts its corresponding `map_node` in the map page to the corresponding `list` according to its current `freeSize` (the list may be empty). Each `map_node` has a one-to-one correspondence with a heap page; that is, through this `list` linked list, the map page can clearly know the distribution of free space in the heap page it currently manages.
 

@@ -7,7 +7,9 @@ Heap Page（堆页）是 oGRAC 存储表数据的一种物理存储结构。Heap
 ## 段页式结构
 
 oGRAC 的表空间层级结构可以分为 `TableSpace->Segment->Extent->Page->Row`。
-表空间（`TableSpace`）由多个段（`Segment`）组成，常见的段类型有数据段、索引段、回滚段等。`Segment` 的下一层级为 `Extent`，然后是 `Page`，默认 `1 extent = 8 Page`。页是数据库磁盘管理的最小操作单元，oGRAC 默认页大小为 `8K`。
+表空间由多个段组成，常见的有数据段、索引段和回滚段。段由区（`Extent`）组成，区由页（`Page`）组成。页是数据库磁盘管理的最小操作单元，默认大小为 8 KB。
+
+对于固定区大小的表空间，创建时用 `EXTENTS` 指定每个区的页数。省略时使用 `DEFAULT_EXTENTS` 的值，该参数的引擎默认值为 8，安装默认值为 128。可查询 `ADM_TABLESPACES.EXTENT_PAGES` 确认表空间的实际区大小。
 查询当前数据库的 `page size`：
 
 ```shell
@@ -22,7 +24,7 @@ SHOW PARAMETER PAGE_SIZE;
 - `ITL` 列表：管理当前页面上的事务信息，用于事务的隔离性判断，初始数量为 2，随着一个页面上并发事务的增加可扩展（`itl` 在一个 `page` 上一旦扩充，其空间不会归还给页空间）。
 - `row_dir`：行数据的偏移地址字典，一个 `dir` 对应一个 `row`，`row` 被删除后其对应的 dir 也会消失，通过 `dir` 可以找到一个 `row` 在 `page` 中的位置。
 - `freeBegin`、`freeEnd`、`freeSize` 三者用于当前页面上的空闲空间管理。
-- `table_id`、`user_id` 标识表与用户，特别地，一个页专属于一个表，不会出现一个页上的数据跨表存在。在给表分配页空间时，按照 `extent` 进行分配，即默认一次分配给一个表 8 个 `page`。
+- `table_id` 和 `user_id` 分别标识表和用户。一个堆页只属于一张表。表需要更多空间时，按区申请空间。
 
 ## Heap Page 空闲空间
 
@@ -43,8 +45,8 @@ oGRAC 的 `Heap Page` 空闲空间管理机制实现了局部高效利用与全�
 单个页面的空间管理是局部优化，而整张表的全局层面通过 Map Tree 结构实现多页面间的智能路由。`Insert` 操作可根据待插入数据大小，快速定位最合适的 `Heap Page`，避免盲目遍历或负载不均。
 
 - Heap Page 的空闲空间通过 `Map Tree` 进行维护与管理。
-- 通常创表完成后，该表不会挂载任何 `heap page`，当第一条语句插入后，会从表空间中申请一个 `extent`（默认 `8 heap page`）的空间分配给该表，其中第一个页面作为 `segment`，第二个页面作为 `map page` 管理 `heap page`，`map page` 中的 `map_node` 存储其管理的所有 `heap page` 的 `page_id`，其余作为 `heap page` 存储数据使用。
-- 初始状态下，一个 `Map Tree` 上只有一个 `map page` 以及 6 个 `heap page`。
+- 通常，建表后还没有分配堆页。首次插入数据时，表从表空间申请一个区。第一页是段头页，第二页是管理堆页的 `map page`。其中的 `map_node` 记录所管理堆页的 `page_id`。
+- 以每个区包含 8 页的表空间为例，扣除段头页和一张 `map page` 后，首个区剩余 6 页可用作堆页。
 - 每个 `map page` 初始化时，会初始化 6 个 `list` 链表，每个 `list` 对应不同的空间范围（范围越来越大），后续每个 `heap page` 会根据其当前 `freeSize` 的大小，将其 `map page` 中对应的 `map_node` 挂载到对应的 `list` 中（list 可能为空），每一个 `map_node` 与 `heap page` 是一一对应的关系，也就是说，`map page` 通过这个 list 链表可以清楚地知晓当前所管理的 `heap page` 的空闲空间的分布情况。
 - 一个 `map page` 最多管理 `1014` 个 `heap page`，随着表插入数据的增加，`page` 页的数量增加，超过阈值后将重新申请新的 `map page` 进行管理，此时层高变为 2，`map page` 同样需要 `root` 节点的 `map page` 进行管理，此时 `map_node` 存储 `map page` 的 `page_id`，根节点的 `map page` 在 `segment page` 上。
 - 对于该 `Map Tree` 的结构，`heap page` 只出现在叶子节点，只有每一层的最后一个 `map page` 可以插入新的下层节点进行扩展，上层管理 `map page` 的 `map page` 的 list 中存储的是 `map page` 的 `map_node`。
