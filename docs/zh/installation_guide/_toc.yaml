@@ -1,5 +1,7 @@
 label: 安装指南
 isManual: true
 sections:
-    - href: ./single_node_guide/_toc.yaml
-    - href: ./two_nodes_guide/_toc.yaml
+  - label: 安装概述
+    href: ./overview.md
+  - href: ./single_node_guide/_toc.yaml
+  - href: ./two_nodes_guide/_toc.yaml

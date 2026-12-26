@@ -1,8 +1,6 @@
 # oGRAC 安装部署常见问题定位与解决
 
-本文汇总 oGRAC 在安装与部署过程中常见的稳定性问题。为统一管理各类问题，相关内容已整理至 **故障排查** 模块下的 **安装阶段问题** 目录。
-
-请通过以下链接跳转至对应内容：
+安装 oGRAC 时遇到问题，请根据故障现象选择相应的排查方法。
 
 - [安装阶段问题总览](../../troubleshooting/issues_during_the_installation_phase/index.md)
 - [`CM` 投票盘（`gcc-disk`）异常导致安装失败](../../troubleshooting/issues_during_the_installation_phase/installation_failure_due_to_cm_voting_disk_abnormal.md)

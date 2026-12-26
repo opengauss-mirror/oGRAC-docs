@@ -149,7 +149,7 @@ After the compilation environment is prepared, you can proceed with oGRAC versio
 
 oGRAC depends on the third-party binary libraries provided by openGauss. Download and extract them to the oGRAC source code directory first.
 
-Note that the current mainline branch contains two branches: `master` and `1.0.0`. The official documentation uses `1.0.0` as the baseline for installation and deployment guidance.
+Clone the oGRAC repository. To build a specific version, switch to the corresponding branch. The following example uses `7.0.0`.
 
 ```bash
 su - [user_name]
@@ -158,8 +158,8 @@ cd [compile_path]
 git clone https://gitcode.com/opengauss/oGRAC.git
 
 cd oGRAC
-# Switch to the desired branch as needed.
-# git reset --hard origin/1.0.0
+# Optional: To build version 7.0.0, run the following command.
+# git checkout 7.0.0
 wget --no-check-certificate \
 https://opengauss.obs.cn-south-1.myhuaweicloud.com/6.0.0/binarylibs/gcc10.3/openGauss-third_party_binarylibs_openEuler_2203_arm.tar.gz
 

@@ -3,6 +3,9 @@ isManual: true
 sections:
   - label: 搭建编译环境
     href: ./setting_up_the_compilation_environment.md
-  - label: 版本编译
+  - label: 获取源码及第三方依赖库
     href: ./compiling_the_version.md
-    
+  - label: 单节点编译
+    href: ./single_node_build.md
+  - label: 两节点编译
+    href: ../installation_guide/two_nodes_guide/compiling_the_version_two_node.md
