@@ -137,23 +137,23 @@ show parameter SQL_STAGE_THRESHOLD;
 | 0   | IDX                 | BINARY_UINT32 | 缓冲区资源索引                                              |
 | 1   | FILE_ID             | BINARY_UINT32 | 文件ID                                                 |
 | 2   | PAGE_ID             | BINARY_UINT32 | 页面ID                                                 |
-| 3   | CLAIMED_OWNER       | BINARY_UINT32 | owner持有节点id                                          |
-| 4   | LOCK                | BINARY_UINT32 | owner持有节点锁模式：<br/>0：NULL<br/>1：SHARE<br/>2：EXCLUSIVE |
+| 3   | OWNER_ID            | BINARY_UINT32 | owner持有节点id                                          |
+| 4   | OWNER_LOCK          | BINARY_UINT32 | owner持有节点锁模式：<br/>0：NULL<br/>1：SHARE<br/>2：EXCLUSIVE |
 | 5   | CONVERTING_INST     | BINARY_UINT32 | converting节点id                                       |
 | 6   | CONVERTING_CUR_LOCK | VARCHAR       | converting节点当前锁模式：<br/>NULL<br/>SHARE<br/>EXCLUSIVE  |
 | 7   | CONVERTING_REQ_LOCK | VARCHAR       | converting节点请求的锁模式：<br/>NULL<br/>SHARE<br/>EXCLUSIVE |
 | 8   | CONVERTQ_LEN        | BINARY_UINT32 | converting节点请求队列长度                                   |
 | 9   | EDP_MAP             | BINARY_BIGINT | EDP持有节点bitmap（无效值设为255）                              |
-| 10  | CONVERTING_SID      | BINARY_UINT32 | converting节点的会话ID                                    |
-| 11  | CONVERTING_RSN      | BINARY_UINT32 | converting节点的序列号                                     |
+| 10  | CONVERTING_REQ_SID  | BINARY_UINT32 | converting节点的会话ID                                    |
+| 11  | CONVERTING_REQ_RSN  | BINARY_UINT32 | converting节点的序列号                                     |
 | 12  | PART_ID             | BINARY_UINT32 | 所属的DRC分区链表ID                                         |
 | 13  | READONLY_COPIES     | BINARY_BIGINT | 只读副本bitmap                                           |
-| 14  | LATEST_EDP          | BINARY_UINT32 | 最近的早期脏页持有节点ID                                        |
+| 14  | LAST_EDP            | BINARY_UINT32 | 最近的早期脏页持有节点ID                                        |
 | 15  | IN_RECOVERY         | BINARY_UINT32 | 页面是否处于RECOVERY中                                      |
 | 16  | REFORM_PROMOTE      | BINARY_UINT32 | DRC是否在重构期间从副本提升为所有者                                  |
 | 17  | LSN                 | BINARY_BIGINT | 集群中本页面所有EDP中最大的LSN                                   |
 | 18  | RECOVERY_SKIP       | BINARY_UINT32 | REFORM期间DRC是否跳过回放，即是否需要脏页持久化刷盘                       |
-| 19  | IS_RECYCLING        | BINARY_UINT32 | 是否正在被回收                                              |
+| 19  | RECYCLING           | BINARY_UINT32 | 是否正在被回收                                              |
 | 20  | MASTER_ID           | BINARY_UINT32 | master节点ID                                           |
 
 ## DV_DRC_LOCAL_LOCK_INFO
