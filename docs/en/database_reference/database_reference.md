@@ -652,7 +652,7 @@ Takes effect immediately.
 
 **Default value**: `192M` (deployment settings may override it).
 
-**Value range**: Integer, `[136M,32T]` (bytes), as validated by SQL assignment and instance startup.
+**Value range**: Integer, `[164M,32T]` (bytes), as validated by SQL assignment and instance startup.
 
 **Effective**: After restart (`EFFECTIVE=reboot`).
 
