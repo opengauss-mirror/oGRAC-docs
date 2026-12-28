@@ -149,6 +149,300 @@ ALTER SYSTEM SET DTC_CKPT_NOTIFY_TASK_RATIO = 0.032 SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
 
+## **_ENABLE_GBP**
+
+**参数描述**
+
+GBP总开关。开启后才会将热页迁入共享池，并启用GBP页锁以及检查点刷盘前的协同准备；关闭时走普通集群缓冲路径，行为与原有DTC缓冲一致。完整说明请参见[基于内存语义的GBP参考](./gbp_reference/gbp_parameters.md)。
+
+需具备可用的UB/UBS共享内存环境，并成功加载UBS SDK。默认库路径为 `/usr/local/ubs_mem/lib/libubsm_sdk.so`；也可通过环境变量 `OGRAC_UB_SDK_LIB` 指定库路径。仅将 `_ENABLE_GBP` 设置为 `TRUE` 不会自动安装或启动UB/UBS环境。
+
+启用GBP前，使用 `root` 或 `ubse` 用户执行以下命令，检查当前节点是否支持UB Memory：
+
+```shell
+ubsectl display cluster
+ubsectl display memory -t borrow_detail
+```
+
+`ubsectl display cluster` 用于确认UBSE集群可查询。`ubsectl display memory -t borrow_detail` 用于确认UB Memory能力可用；若返回 `ERROR: Memory feature is not supported.`，则当前环境不支持UB Memory，此时即使设置 `_ENABLE_GBP=TRUE`，GBP也不会生效。账本为空只表示当前尚无借用记录，不能据此判断不支持UB Memory。
+
+**类型与取值范围**
+
+`OG_TYPE_BOOLEAN`；布尔值，`FALSE,TRUE`。视图 `RANGE` 为 `FALSE,TRUE`。
+
+**默认值**
+
+内核注册默认值为 `FALSE`。部署工具默认写入 `FALSE`（见 `ograc_ctl.py`）。实际以实例 `VALUE`、`DEFAULT_VALUE` 和配置文件为准。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。`SCOPE=MEMORY` 只改内存配置，`SCOPE=PFILE` 只写参数文件，`SCOPE=BOTH` 可持久化；重启前运行值保持原值。
+
+UB/UBS未就绪时，启动阶段会关闭本实例GBP，ogracd日志会出现 `UB shared memory is unavailable, disable GBP/SCN UB features for this instance`。参数设置成功只表示开关配置已写入。可通过ogracd日志，以及 `DV_GBP_BUFFER_CTRL`、`DV_GBP_LOCK_INFO` 是否有数据，判断GBP是否真正加载。GBP未生效时，这两个视图返回空结果。
+
+**配置建议与示例**
+
+先确认UB/UBS环境与UBS SDK可用，再开启本开关，并一并规划 `DTC_REMOTE_SGA_SIZE`、`DTC_REMOTE_DATA_BUF_SIZE`、`DTC_REMOTE_BUF_POOL_NUM` 和 `GBP_UBS_CLUSTER_HOSTS`。生产持久调整请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`，并安排重启后确认 `RUNTIME_VALUE`。修改前先查询当前实例原值；下方恢复为 `FALSE` 仅适用于原配置值为 `FALSE` 的实例。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE, DEFAULT_VALUE, RANGE, EFFECTIVE
+  FROM DV_PARAMETERS WHERE NAME = '_ENABLE_GBP';
+ALTER SYSTEM SET _ENABLE_GBP = TRUE SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = '_ENABLE_GBP';
+-- VALUE 立即为 TRUE，RUNTIME_VALUE 在重启前仍为旧值
+-- 仅当修改前配置值为 FALSE 时执行；否则改用记录的原值。
+ALTER SYSTEM SET _ENABLE_GBP = FALSE SCOPE=MEMORY;
+```
+
+## **DTC_REMOTE_SGA_SIZE**
+
+**参数描述**
+
+设置远程/GBP共享池总容量，对应远程SGA/UB共享内存的映射大小。数据区、分布式队列、页锁、刷盘LSN、SCN槽位以及Txn Hot等区域均从该池中布局。启动时按`128M`向上对齐后作为实际映射大小。完整说明请参见[基于内存语义的GBP参考](./gbp_reference/gbp_parameters.md)。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`；容量值，单位字节。视图 `RANGE` 为 `[1G, 200G]`。
+
+- 最小值：`1G`（1,073,741,824 字节）
+- 最大值：`200G`（214,748,364,800 字节）
+
+小于最小值会被拒绝，报错形如：
+
+```text
+OG-00601, size value is smaller than minimum(1073741824) required
+```
+
+大于最大值会被拒绝，报错形如：
+
+```text
+OG-00601, size value is bigger than maximum(214748364800) required
+```
+
+**默认值**
+
+内核注册默认值为 `8G`（8,589,934,592 字节）。安装器或管理员可能显式写入其他数值，实际以实例 `VALUE`、`DEFAULT_VALUE` 和配置文件为准。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。`SCOPE=MEMORY` 只改内存配置，`SCOPE=PFILE` 只写参数文件，`SCOPE=BOTH` 可持久化；重启前运行值保持原值。
+
+**配置建议与示例**
+
+与 `DTC_REMOTE_DATA_BUF_SIZE`、`DTC_REMOTE_BUF_POOL_NUM` 一起规划：总池容量需覆盖数据区，以及分布式队列、页锁、刷盘LSN、SCN槽位和Txn Hot等布局区域；布局超出总池大小时启动失败。`_ENABLE_GBP` 为 `FALSE` 时仍可设置本参数，写入成功后提示仅在 `_ENABLE_GBP` 为 `TRUE` 时生效。生产持久调整请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`，并安排重启后确认 `RUNTIME_VALUE`。修改前先查询当前实例的 `VALUE`、`RUNTIME_VALUE`，并核对原值；下方恢复为 `8G` 仅适用于原配置值为 `8G` 的实例。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE, DEFAULT_VALUE, RANGE, EFFECTIVE
+  FROM DV_PARAMETERS WHERE NAME = 'DTC_REMOTE_SGA_SIZE';
+ALTER SYSTEM SET DTC_REMOTE_SGA_SIZE = 16G SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'DTC_REMOTE_SGA_SIZE';
+-- VALUE 立即为 16G，RUNTIME_VALUE 在重启前仍为旧值
+-- 仅当修改前配置值为 8G 时执行；否则改用记录的原值。
+ALTER SYSTEM SET DTC_REMOTE_SGA_SIZE = 8G SCOPE=MEMORY;
+```
+
+## **DTC_REMOTE_DATA_BUF_SIZE**
+
+**参数描述**
+
+设置远程/GBP数据缓冲区域大小，决定共享池中可承载的数据页容量。启动时按本参数划分远程数据区。完整说明请参见[基于内存语义的GBP参考](./gbp_reference/gbp_parameters.md)。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`；容量值，单位字节。视图 `RANGE` 为 `[64M, 100G]`。
+
+- 最小值：`64M`（67,108,864 字节）
+- 最大值：`100G`（107,374,182,400 字节）
+
+小于最小值会被拒绝。8.0.0-RC1 实测 `DTC_REMOTE_DATA_BUF_SIZE=1M` 返回：
+
+```text
+OG-00601, size value is smaller than minimum(67108864) required
+```
+
+大于最大值会被拒绝，报错形如：
+
+```text
+OG-00601, size value is bigger than maximum(107374182400) required
+```
+
+**默认值**
+
+内核注册默认值为 `128M`（134,217,728 字节）。安装器或管理员可能显式写入其他数值，实际以实例 `VALUE`、`DEFAULT_VALUE` 和配置文件为准。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。`SCOPE=MEMORY` 只改内存配置，`SCOPE=PFILE` 只写参数文件，`SCOPE=BOTH` 可持久化；重启前运行值保持原值。
+
+**配置建议与示例**
+
+与 `DTC_REMOTE_SGA_SIZE`、`DTC_REMOTE_BUF_POOL_NUM` 一起规划。数据区需落入 `DTC_REMOTE_SGA_SIZE`，并容纳页元数据、页体、控制块与哈希桶；单个 pool 分区小于页开销，或布局超出总池大小时，启动失败。当 `DTC_REMOTE_BUF_POOL_NUM` 大于 `1`，且本参数小于 `1G` 乘以 pool 个数时，实际 pool 个数会下调。`_ENABLE_GBP` 为 `FALSE` 时仍可设置本参数，写入成功后提示仅在 `_ENABLE_GBP` 为 `TRUE` 时生效。生产持久调整请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`，并安排重启后确认 `RUNTIME_VALUE`。修改前先查询当前实例原值；下方恢复为 `128M` 仅适用于原配置值为 `128M` 的实例。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE, DEFAULT_VALUE, RANGE, EFFECTIVE
+  FROM DV_PARAMETERS WHERE NAME = 'DTC_REMOTE_DATA_BUF_SIZE';
+ALTER SYSTEM SET DTC_REMOTE_DATA_BUF_SIZE = 256M SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'DTC_REMOTE_DATA_BUF_SIZE';
+-- VALUE 立即为 256M，RUNTIME_VALUE 在重启前仍为旧值
+-- 仅当修改前配置值为 128M 时执行；否则改用记录的原值。
+ALTER SYSTEM SET DTC_REMOTE_DATA_BUF_SIZE = 128M SCOPE=MEMORY;
+```
+
+## **DTC_REMOTE_BUF_POOL_NUM**
+
+**参数描述**
+
+设置远程/GBP缓冲池（buf_set）个数，对应动态视图中的 `POOL#`。启动时若 `DTC_REMOTE_DATA_BUF_SIZE` 不足以让每个配置分区达到 `1G`，内核会降低实际分区数，因此参数配置值不一定等于最终创建的分区数。完整说明请参见[基于内存语义的GBP参考](./gbp_reference/gbp_parameters.md)。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`；整数 `[1, 128]`。视图 `RANGE` 为 `[1, 128]`。`0` 和 `129` 不属于合法值。
+
+8.0.0-RC1 实测 `DTC_REMOTE_BUF_POOL_NUM=0` 返回：
+
+```text
+OG-00211, The value of parameter "BUFFER_POOL_NUMBER" should be in [1, 128]
+```
+
+说明：越界报错中的参数名写作 `BUFFER_POOL_NUMBER`，因为本参数与本地缓冲池个数共用 `sql_verify_als_buf_pool_num` 校验。
+
+**默认值**
+
+内核注册默认值为 `1`。安装器或管理员可能显式写入同一个数值；即使 `VALUE`、`RUNTIME_VALUE` 和 `DEFAULT_VALUE` 都为 `1`，`ISDEFAULT` 也可能为 `FALSE`，应另查配置文件。
+
+**生效方式**
+
+重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。仅设置成功或 `VALUE` 改变，不能证明当前远程缓冲池数量已改变。`ALTER SYSTEM SET` 成功后 `VALUE` 立即变、`RUNTIME_VALUE` 仍为旧值，重启后两者才一致。`SCOPE=MEMORY` 只改内存配置，`SCOPE=PFILE` 只写参数文件，`SCOPE=BOTH` 可持久化；重启前运行值保持原值。
+
+**配置建议与示例**
+
+与 `DTC_REMOTE_DATA_BUF_SIZE` 和服务器可用共享内存一起规划。`_ENABLE_GBP` 开启，且本参数大于 `1`、同时 `DTC_REMOTE_DATA_BUF_SIZE` 小于 `1G` 乘以 pool 个数时，实际 pool 个数会下调，保证每个 pool 不小于 `1G`，并在 ogracd 日志中给出告警。生效后的 pool 编号对应 `DV_GBP_BUFFER_CTRL`、`DV_GBP_LOCK_INFO` 中的 `POOL#`。`_ENABLE_GBP` 为 `FALSE` 时仍可设置本参数，写入成功后提示仅在 `_ENABLE_GBP` 为 `TRUE` 时生效。生产持久调整请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`，并安排重启后确认 `RUNTIME_VALUE`。修改前先查询当前实例原值；下方恢复为 `1` 仅适用于原配置值为 `1` 的实例。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE, DEFAULT_VALUE, RANGE, EFFECTIVE
+  FROM DV_PARAMETERS WHERE NAME = 'DTC_REMOTE_BUF_POOL_NUM';
+ALTER SYSTEM SET DTC_REMOTE_BUF_POOL_NUM = 2 SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'DTC_REMOTE_BUF_POOL_NUM';
+-- VALUE 立即为 2，RUNTIME_VALUE 在重启前仍为旧值
+-- 仅当修改前配置值为 1 时执行；否则改用记录的原值。
+ALTER SYSTEM SET DTC_REMOTE_BUF_POOL_NUM = 1 SCOPE=MEMORY;
+```
+
+## **_GBP_PAGE_HOT_THRESHOLD**
+
+**参数描述**
+
+设置页升温进入GBP的热度阈值。页的owner变更次数超过该值后，才考虑将该页迁入共享池。完整说明请参见[基于内存语义的GBP参考](./gbp_reference/gbp_parameters.md)。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`；整数 `[1, 10000]`。视图 `RANGE` 为 `[1,10000]`。`0` 和 `10001` 不属于合法值。
+
+越界会被拒绝，报错形如：
+
+```text
+OG-00211, The value of parameter "_GBP_PAGE_HOT_THRESHOLD" should be in [1, 10000]
+```
+
+**默认值**
+
+内核注册默认值为 `100`。部署工具默认写入 `100`（见 `ograc_ctl.py`）。实际以实例 `VALUE`、`DEFAULT_VALUE` 和配置文件为准。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。修改后立即更新运行时阈值，后续热页判定按新值执行。`ALTER SYSTEM SET` 成功后 `VALUE` 与 `RUNTIME_VALUE` 同步更新。
+
+**配置建议与示例**
+
+`_ENABLE_GBP` 为 `FALSE` 时仍可设置本参数，写入成功后提示仅在 `_ENABLE_GBP` 为 `TRUE` 时生效。`_ENABLE_GBP` 开启时，页的owner变更次数超过本阈值，才会尝试将该页迁入共享池。GBP未真正加载时，本参数不参与热页迁入。生产持久调整请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。修改前先查询当前实例原值；下方恢复为 `100` 仅适用于原配置值为 `100` 的实例。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE, DEFAULT_VALUE, RANGE, EFFECTIVE
+  FROM DV_PARAMETERS WHERE NAME = '_GBP_PAGE_HOT_THRESHOLD';
+ALTER SYSTEM SET _GBP_PAGE_HOT_THRESHOLD = 200 SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = '_GBP_PAGE_HOT_THRESHOLD';
+-- 立即生效：VALUE 与 RUNTIME_VALUE 均为 200
+-- 仅当修改前配置值为 100 时执行；否则改用记录的原值。
+ALTER SYSTEM SET _GBP_PAGE_HOT_THRESHOLD = 100 SCOPE=MEMORY;
+```
+
+## **_GBP_PAGE_HOT_TIMEOUT**
+
+**参数描述**
+
+设置热度统计窗口超时时间。窗口超时后，才用窗口内owner变更次数与 `_GBP_PAGE_HOT_THRESHOLD` 比较，决定是否尝试迁入GBP。完整说明请参见[基于内存语义的GBP参考](./gbp_reference/gbp_parameters.md)。
+
+**类型与取值范围**
+
+`OG_TYPE_INTEGER`；整数 `[1, 1000]`，单位秒。视图 `RANGE` 为 `[1,1000]`。`0` 和 `1001` 不属于合法值。
+
+小于最小值会被拒绝，报错形如：
+
+```text
+OG-00209, The value of parameter "_GBP_PAGE_HOT_TIMEOUT" is too small, at least 1
+```
+
+大于最大值会被拒绝，报错形如：
+
+```text
+OG-00210, The value of parameter "_GBP_PAGE_HOT_TIMEOUT" is too large, at most 1000
+```
+
+**默认值**
+
+内核注册默认值为 `2`。部署工具默认写入 `2`（见 `ograc_ctl.py`）。实际以实例 `VALUE`、`DEFAULT_VALUE` 和配置文件为准。
+
+**生效方式**
+
+立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。修改后立即更新运行时窗口，后续热度统计按新值执行。`ALTER SYSTEM SET` 成功后 `VALUE` 与 `RUNTIME_VALUE` 同步更新。
+
+**配置建议与示例**
+
+`_ENABLE_GBP` 为 `FALSE` 时仍可设置本参数，写入成功后提示仅在 `_ENABLE_GBP` 为 `TRUE` 时生效。`_ENABLE_GBP` 开启时，热度统计窗口超过本超时时间后，才进行热页判定。GBP未真正加载时，本参数不参与热页迁入。生产持久调整请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。修改前先查询当前实例原值；下方恢复为 `2` 仅适用于原配置值为 `2` 的实例。
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE, DEFAULT_VALUE, RANGE, EFFECTIVE
+  FROM DV_PARAMETERS WHERE NAME = '_GBP_PAGE_HOT_TIMEOUT';
+ALTER SYSTEM SET _GBP_PAGE_HOT_TIMEOUT = 3 SCOPE=MEMORY;
+SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = '_GBP_PAGE_HOT_TIMEOUT';
+-- 立即生效：VALUE 与 RUNTIME_VALUE 均为 3
+-- 仅当修改前配置值为 2 时执行；否则改用记录的原值。
+ALTER SYSTEM SET _GBP_PAGE_HOT_TIMEOUT = 2 SCOPE=MEMORY;
+```
+
+## **GBP_UBS_CLUSTER_HOSTS**
+
+**参数描述**
+
+设置UB/UBS共享内存集群主机列表。仅在UB/UBS共享内存环境可用时，创建GBP共享池、连接UBS会使用该列表。列表中的主机名需与各节点实际主机名一致，并在集群各节点上均可解析。多个主机名使用英文逗号分隔。完整说明请参见[基于内存语义的GBP参考](./gbp_reference/gbp_parameters.md)。
+
+**类型与取值范围**
+
+`OG_TYPE_VARCHAR`；字符串。实例缓冲上限为 `1024` 字节（`OG_HOST_NAME_BUFFER_SIZE * 16`）。长度达到或超过该上限时，启动加载失败。空串可以写入配置，但按节点下标解析主机时会记录 `GBP_UBS_CLUSTER_HOSTS is not configured`；列表未覆盖对应节点下标时，会记录 `host index not found in GBP_UBS_CLUSTER_HOSTS`。
+
+**默认值**
+
+内核注册默认值为空串。部署工具默认写入 `node01,node02`（见 `ograc_ctl.py`，可通过部署参数 `gbp_ubs_cluster_hosts` 覆盖）。实际以实例 `VALUE`、`DEFAULT_VALUE` 和配置文件为准。
+
+**生效方式**
+
+只读参数（`MODIFIABLE=FALSE`、`EFFECTIVE=reboot`）。不能通过 `ALTER SYSTEM SET` 修改：
+
+```text
+OG-00203, GBP_UBS_CLUSTER_HOSTS is a readonly parameter
+```
+
+调整须通过配置文件完成，并重启数据库实例后生效。启动时按配置文件加载到实例。
+
+**配置建议与示例**
+
+依赖已部署并可用的UB/UBS共享内存环境，以及成功加载的UBS SDK。开启 `_ENABLE_GBP` 前，先在配置文件中写入与各节点实际主机名一致、且各节点均可解析的主机列表，再重启实例。查询当前值：
+
+```sql
+SELECT NAME, VALUE, RUNTIME_VALUE, DEFAULT_VALUE, RANGE, EFFECTIVE, MODIFIABLE
+  FROM DV_PARAMETERS WHERE NAME = 'GBP_UBS_CLUSTER_HOSTS';
+```
+
 ## **INT_SYSINDEX_TRANS**
 
 **参数描述**

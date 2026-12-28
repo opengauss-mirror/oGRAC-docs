@@ -71,6 +71,7 @@ ubsectl display memory -t borrow_detail
 **生效说明**
 
 - `_ENABLE_GBP`为`FALSE`时仍可设置本参数，参数写入成功后提示仅在`_ENABLE_GBP`为`TRUE`时生效。
+- `ALTER SYSTEM`可更新`VALUE`，`RUNTIME_VALUE`需重启实例后才更新。`SCOPE=MEMORY`只改内存配置，`SCOPE=PFILE`只写参数文件，`SCOPE=BOTH`可持久化；重启前运行值保持原值。
 - `DTC_REMOTE_SGA_SIZE`需覆盖`DTC_REMOTE_DATA_BUF_SIZE`对应的数据区，以及分布式队列、页锁、刷盘LSN、SCN槽位和Txn Hot等布局区域；布局超出总池大小时启动失败。
 
 ### **DTC_REMOTE_DATA_BUF_SIZE**
@@ -95,7 +96,7 @@ ubsectl display memory -t borrow_detail
 **生效说明**
 
 - `_ENABLE_GBP`为`FALSE`时仍可设置本参数，参数写入成功后提示仅在`_ENABLE_GBP`为`TRUE`时生效。
-- 修改后`VALUE`立即更新，远程数据区大小需重启后才按新值布局；`RUNTIME_VALUE`在重启前保持原值。
+- `ALTER SYSTEM`可更新`VALUE`，远程数据区大小需重启后才按新值布局；`RUNTIME_VALUE`在重启前保持原值。`SCOPE=MEMORY`只改内存配置，`SCOPE=PFILE`只写参数文件，`SCOPE=BOTH`可持久化。
 - `_ENABLE_GBP`开启时，启动阶段按本参数划分远程数据区。数据区需落入`DTC_REMOTE_SGA_SIZE`，并容纳页元数据、页体、控制块与哈希桶；单个pool分区小于页开销，或布局超出总池大小时，启动失败。
 
 ### **DTC_REMOTE_BUF_POOL_NUM**
@@ -120,7 +121,7 @@ ubsectl display memory -t borrow_detail
 **生效说明**
 
 - `_ENABLE_GBP`为`FALSE`时仍可设置本参数，参数写入成功后提示仅在`_ENABLE_GBP`为`TRUE`时生效。
-- 修改后`VALUE`立即更新，实际pool个数需重启后才生效。
+- `ALTER SYSTEM`可更新`VALUE`，实际pool个数需重启后才生效。`SCOPE=MEMORY`只改内存配置，`SCOPE=PFILE`只写参数文件，`SCOPE=BOTH`可持久化；重启前运行值保持原值。
 - `_ENABLE_GBP`开启时，启动阶段按本参数划分远程缓冲池。当`DTC_REMOTE_BUF_POOL_NUM`大于`1`，且`DTC_REMOTE_DATA_BUF_SIZE`小于`1G`乘以pool个数时，实际pool个数会下调，保证每个pool不小于`1G`，并在ogracd日志中给出告警。
 - 生效后的pool编号对应`DV_GBP_BUFFER_CTRL`、`DV_GBP_LOCK_INFO`中的`POOL#`。
 

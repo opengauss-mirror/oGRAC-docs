@@ -34,9 +34,11 @@ GBP页携带页面元数据与UB分布式原子读写锁。节点经映射加锁
 
 ### 容量与拓扑
 
-- `DTC_REMOTE_SGA_SIZE` / `DTC_REMOTE_DATA_BUF_SIZE`：共享池总容量与数据区大小。
-- `DTC_REMOTE_BUF_POOL_NUM`：GBP pool个数。
+- `DTC_REMOTE_SGA_SIZE`：共享池总容量，默认`8G`，范围`[1G, 200G]`，重启生效。运行时按`128M`向上对齐后作为远程共享池映射大小。
+- `DTC_REMOTE_DATA_BUF_SIZE`：数据区大小，默认`128M`，范围`[64M, 100G]`，重启生效。
+- `DTC_REMOTE_BUF_POOL_NUM`：GBP pool个数，默认`1`，范围`[1, 128]`，重启生效。当pool个数大于`1`且数据区小于`1G`乘以pool个数时，实际pool个数会下调，保证每个pool不小于`1G`。
 - `GBP_UBS_CLUSTER_HOSTS`：UB/UBS集群主机列表，用于建立共享内存。主机名需在各节点可解析。
+- 上述容量与pool参数的独立条目请参见[基于内存语义的GBP参考](../../database_reference/gbp_reference/gbp_parameters.md)和[GUC参数](../../database_reference/database_reference.md)。
 
 ### 运维与观测
 
