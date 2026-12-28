@@ -26,7 +26,6 @@
 
 ```shell
 cms vip -status
-cms vip -config
 cms vip -start <vipN>
 cms vip -stop <vipN>
 ```
@@ -129,7 +128,4 @@ cms vip -start vip0
 cms vip -stop vip0
 cms scan -start scanvip0
 cms scan -stop scanvip0
-
-cms vip -check
-cms scan -dns
 ```
