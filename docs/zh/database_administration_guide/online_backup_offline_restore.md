@@ -31,7 +31,9 @@
 
 工具会在该目录下创建`oGRAC`子目录，数据库将备份集头文件`backupset`和各备份分片写入该子目录。例如`--target-dir=/backup/ograc/full_20260901`时，备份集位于`/backup/ograc/full_20260901/oGRAC`。
 
-备份过程中如果`ogsql`连接被关闭（输出`tcp connection is closed, reason: 32`）且数据库仍在线，工具会清空`--target-dir`后重试一次。
+备份过程中，若`ogsql`输出`tcp connection is closed, reason: 32`并以非零退出码退出，且数据库仍在线，`ogbackup`会清空`--target-dir`后重试一次。若重试仍失败，`ogbackup`返回非零退出码。
+
+若`ogsql`进程被信号终止（例如执行`kill -9`），`ogbackup`会报告终止信号并返回非零退出码，不会自动重试或清空备份目录。
 
 ### 执行全量备份
 
@@ -99,6 +101,20 @@ ogbackup --backup --target-dir=/backup/ograc/full_encrypt --password-file=/backu
 备份成功后，应完整保留每次备份生成的`oGRAC`目录。离线恢复按增量备份集中记录的备份目录路径查找其依赖的全量和中间备份集，因此依赖的备份集必须保留在备份时的原始路径。复制或归档到其他介质时，应将目标备份集及其依赖的全部备份集一起保存；恢复前需将它们放回原始路径，否则离线恢复无法构建完整恢复链。
 
 建议定期将备份目录复制到独立介质或异地存储，并通过离线恢复演练验证备份可用性。
+
+### 备份中断后的处理
+
+服务端备份任务结束后，若`--target-dir`下的`oGRAC`子目录中仍缺少备份集头文件`backupset`，仅凭残留分片无法执行离线恢复。
+
+`ogsql`进程被信号终止后，`ogbackup`返回非零退出码，表示客户端命令未正常完成。此时服务端可能仍在执行备份，也可能已经成功完成备份，`ogbackup`不会自动删除备份文件。清理前，请在实例未重启、未启动其他备份或恢复任务的情况下，查询发起备份的实例状态：
+
+```sql
+SELECT TYPE, STATUS, TOTAL_PROC FROM SYS.DV_BACKUP_PROCESSES;
+```
+
+当`TYPE`为`backup`、`TOTAL_PROC`为`0`且`STATUS`为`success`或`failed`时，表示任务已结束。`STATUS`为`success`时，应保留备份；为`failed`时，可在决定放弃本次备份后清理文件。
+
+`backupset`文件存在不能单独保证备份完整，`SYS.SYS_BACKUP_SETS`中没有登记也不能单独证明备份文件损坏。可通过`--dry-run`执行离线恢复预检查，但预检查失败也可能由环境条件不满足引起，通过预检查仍不能代替实际恢复演练。具体用法见“离线恢复”。
 
 ## 离线恢复
 
