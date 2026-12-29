@@ -36,10 +36,13 @@ redo日志切换时会自动找到下一个，如果下一个redo处于active状
 添加日志文件的时候，也可以设置绝对路径。
 
 添加redo日志文件的命令如下：
+
+```sql
 ALTER DATABASE ADD LOGFILE
 ( { 'file_name' SIZE integer [ K | M | G | T | P | E ] 
  } [ , ... ] 
 );
+```
 
 例如：
 ```sql
@@ -52,7 +55,10 @@ ALTER DATABASE ADD LOGFILE ( '/mnt/dbdata/local/ograc/tmp/data/testfile2' SIZE 2
 可以在执行命令的数据库实例上删除 `Redo` 日志文件，一次只能删除一个日志文件。直接使用文件名时，会自动补齐默认日志文件路径。
 
 删除redo日志文件的命令如下：
+
+```sql
 ALTER DATABASE DROP LOGFILE ( 'file_name' );
+```
 
 例如：
 ```sql
