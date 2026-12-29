@@ -88,7 +88,7 @@ yum install -y protobuf-c protobuf-c-devel \
    wget https://opengauss.obs.cn-south-1.myhuaweicloud.com/latest/binarylibs/gcc10.3/openGauss-third_party_binarylibs_openEuler_2403_arm.tar.gz
    ```
 
-3. 解压第三方依赖库。示例中 GCC 的库目录为 `/home/user_name/openGauss-third_party_binarylibs_openEuler_2403_arm/buildtools/gcc10.3/gcc/lib`。
+3. 解压第三方依赖库。
 
    ```bash
    tar -zxvf openGauss-third_party_binarylibs_openEuler_2403_arm.tar.gz
@@ -116,6 +116,12 @@ yum install -y protobuf-c protobuf-c-devel \
 
    export LD_LIBRARY_PATH=/home/user_name/openGauss-third_party_binarylibs_openEuler_2403_arm/buildtools/gcc10.3/mpfr/lib:$LD_LIBRARY_PATH
 
+   export LD_LIBRARY_PATH=/home/user_name/openGauss-third_party_binarylibs_openEuler_2403_arm/buildtools/gcc10.3/gmp/lib:$LD_LIBRARY_PATH
+
+   export LD_LIBRARY_PATH=/home/user_name/openGauss-third_party_binarylibs_openEuler_2403_arm/buildtools/gcc10.3/mpc/lib:$LD_LIBRARY_PATH
+
+   export LD_LIBRARY_PATH=/home/user_name/openGauss-third_party_binarylibs_openEuler_2403_arm/buildtools/gcc10.3/gcc/lib64:$LD_LIBRARY_PATH
+
    # 配置
    ./bootstrap --prefix=/home/user_name/cmake-3.22.1 --parallel=$(nproc) --no-system-libs
 
@@ -132,7 +138,6 @@ yum install -y protobuf-c protobuf-c-devel \
    ```bash
    export PATH=/home/user_name/cmake-3.22.1/bin:$PATH
    export LD_LIBRARY_PATH=/home/user_name/cmake-3.22.1/lib:$LD_LIBRARY_PATH
-   export CMAKEROOT=/home/user_name/cmake-3.22.1
    ```
 
 ### Ubuntu 24.04 LTS x86_64
