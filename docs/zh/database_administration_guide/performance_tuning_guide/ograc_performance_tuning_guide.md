@@ -20,7 +20,7 @@
 - 软件环境要求：
     |资源名称|版本|
     |:--|:--|
-    |数据库|oGRAC 8.0.0 LTS |
+    |数据库|oGRAC|
     |TPCC客户端|[BenchmarkSQL 的 oGRAC 适配补丁及使用说明](https://gitcode.com/opengauss/oGRAC-common-tools/tree/master/tools/benchmarksql-ograc)|
     |OS|openEuler 24.03-LTS SP1|
     |网卡驱动|华为技术支持社区发布的与OS配套的最新版本|

@@ -2,9 +2,9 @@
 
 <!-- md-trans-meta sourceCommit=unknown translatedAt=2026-08-05T07:49:34.125Z pushedAt=2026-08-17T00:46:29.694Z -->
 
-## Version Introduction
+## Product Overview
 
-openGauss Real Application Cluster (oGRAC) 7.0.0-RC3 is a multi-primary database innovation version released by the openGauss community in March 2026, with a lifecycle of 0.5 years. This version is the first release of oGRAC.
+openGauss Real Application Cluster (oGRAC) is an open-source multi-primary database developed by the openGauss community.
 
 Key features:
 
@@ -24,11 +24,15 @@ Key features:
 
     Supports standard JDBC and ODBC drivers.
 
-### Resolved Issues
+- Online backup and offline restore
+
+    Full and incremental backups require a running database. When the database is stopped, you can restore physical files from a full backup or a complete incremental backup chain.
+
+## Resolved Issues
 
 For the complete list of issues, see [Issues](https://gitcode.com/opengauss/oGRAC/issues).
 
-For the complete kernel commit history, see [Commit History](https://gitcode.com/opengauss/oGRAC/tree/7.0.0-RC3).
+For the complete kernel commit history, see [Commit History](https://gitcode.com/opengauss/oGRAC/commits/master).
 
 See the table below for the resolved issues.
 
@@ -44,7 +48,7 @@ See the table below for the resolved issues.
 | [29](https://gitcode.com/opengauss/oGRAC/issues/29)  | oGRAC  | [Bug]: Core dump when executing GROUP_CONCAT test case |
 | [26](https://gitcode.com/opengauss/oGRAC/issues/26)  | oGRAC  | [Bug]: Core dump when executing tc_group_concat_bound_020 |
 
-### Inherited Features
+## Other Features
 
   - Basic features: [Basic SQL Capabilities](../about_ograc/product_description/sql_ability.md#basic-capabilities), [SQL Optimizer Capabilities](../about_ograc/product_description/sql_ability.md#sql-optimizer-capabilities), [Transaction Management](../about_ograc/product_architecture/transaction_mechanism.md#transaction-management), etc.
   - [Multi-Write Capability Overview](../about_ograc/product_architecture/technical_feature_overview_of_database_multi_write_capability.md#1-multi-write-capability)
@@ -59,13 +63,13 @@ See the table below for the resolved issues.
     - [JDBC Driver](../developer_guide/jdbc/jdbc_package_driver_class_and_environment_class.md#jdbc-packages-driver-classes-and-environment-classes). Java Database Connectivity (JDBC) is a Java API for executing SQL statements, providing a unified access interface for various relational databases, on which apps can operate data.
     - [ODBC Driver](../developer_guide/odbc/linux_configure_data_source.md#configuring-a-data-source-on-linux). Open Database Connectivity (ODBC) is a widely accepted API for database access. It is based on the Call-Level Interface (CLI) specifications for database APIs from the Open Group and ISO/IEC, using Structured Query Language (SQL) as its database access language.
 
-### CVE Vulnerabilities
+## CVE Information
 
-This version is an innovation release published in March 2026. The CVEs involved in this version can be found at [CVE](https://opengauss.org/en/cve).
+For CVEs that affect oGRAC, see the [openGauss CVE list](https://opengauss.org/en/cve).
 
-## Version Usage Notes
+## Usage Notes
 
-- For version technical specifications, refer to [Specifications](../about_ograc/specification/specification.md#table-specifications) in *About oGRAC*.
+- For oGRAC technical specifications, refer to [Specifications](../about_ograc/specification/specification.md#table-specifications) in *About oGRAC*.
 - Refer to [oGRAC Single-Node Local Installation](../installation_guide/single_node_guide/local_installation_on_a_single_node.md) or [oGRAC Two-Node Deployment](../installation_guide/two_nodes_guide/ograc_two_node_installation.md) in the *Installation Guide* to select the deployment architecture that meets your business needs, ensuring the reliability and availability of the database cluster.
 
 ## Source Code
@@ -82,12 +86,6 @@ oGRAC includes multiple code repositories, including patch code repositories for
 
 oGRAC is an open-source database that supports multi-read multi-write operations. It is licensed under the Mulan Permissive Software License (Mulan PSL V2), allowing users to freely copy, use, modify, and distribute the software, whether modified or not.
 
-The version number of oGRAC follows the *X.Y.0-RCx* format, designed to distinguish different types of version updates. Specifically:
-
- + LTS release (*X.0.0*): Released every two years, marking a version with long-term stable support, suitable for large-scale deployment and production environments. The community commits to providing three years of maintenance support for each LTS release, ensuring its continued stability and security.
- + Innovation release (*X.Y.0-RCx*): Released every six months, aimed at rapid iteration and providing the latest features and technology previews. These versions are primarily intended for user testing and innovation collaboration, with the community offering six months of maintenance support to encourage exploration and feedback.
- + Patch release (*X.Y.0*): Released as needed when critical issues arise, aimed at quickly fixing critical bugs to ensure stable system operation.
-
 ## Acknowledgments
 
-We sincerely thank all developers and partners who participated in and contributed to the release of oGRAC 7.0.0-RC3. It is your hard work that has enabled the smooth release of this version and paved the way for the continued growth of oGRAC.
+We sincerely thank all developers and partners who participated in and contributed to the release of oGRAC. It is your hard work that has enabled the smooth release and paved the way for the continued growth of oGRAC.

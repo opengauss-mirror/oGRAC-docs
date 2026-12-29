@@ -1,8 +1,8 @@
 # 发行说明
 
-## 版本介绍
+## 产品介绍
 
-oGRAC（openGauss Real Application Cluster）7.0.0(LTS) 是 openGauss 社区 2026 年 9 月发布的多主数据库LTS版本，该版本生命周期为 3 年。本版本为 oGRAC 的第一个长期稳定版本。
+oGRAC（openGauss Real Application Cluster）是 openGauss 社区的开源多主数据库。
 
 主要功能如下：
 
@@ -22,18 +22,14 @@ oGRAC（openGauss Real Application Cluster）7.0.0(LTS) 是 openGauss 社区 202
 
     支持标准 JDBC、ODBC 驱动。
 
-## 新增特性
-
-此处说明的是oGRAC 7.0.0(LTS)版本，在7.0.0-RC3版本功能的基础上，新增如下特性：
+## 主要特性
 
 - **高性能**：
   - 结合线程绑核动态配置、表锁优化、undo page预分配等优化性能。[#300](https://atomgit.com/opengauss/oGRAC/pull/300) [@hwworkholic](https://atomgit.com/hwworkholic)
 
-- **高可靠**：支持[RBPS(Recovery buffer pool server)](../tool_and_commandreference/server_tool/rbps_instructions.md)
-  - 数据库可在恢复过程中使用 RBPS 中保存的页面，从而缩短节点故障恢复场景下的RTO时间。[#298](https://atomgit.com/opengauss/oGRAC/pull/298) [#337](https://atomgit.com/opengauss/oGRAC/pull/337) [@Miyano](https://atomgit.com/Miyano)
-
-- **高可靠**：[备份恢复](../database_administration_guide/online_backup_offline_restore.md)支持离线操作
-  - 全量备份及全量/增量恢复均支持离线操作。[#383](https://atomgit.com/opengauss/oGRAC/pull/383) [@gcw_Y2UmAK9J](https://atomgit.com/gcw_Y2UmAK9J)
+- **高可靠**：
+  - 支持[恢复缓冲池服务（RBPS）](../tool_and_commandreference/server_tool/rbps_instructions.md)。数据库在恢复过程中可使用 RBPS 保存的数据页，缩短节点故障后的恢复时间。[#298](https://atomgit.com/opengauss/oGRAC/pull/298) [#337](https://atomgit.com/opengauss/oGRAC/pull/337) [@Miyano](https://atomgit.com/Miyano)
+  - 支持[在线备份和离线恢复](../database_administration_guide/online_backup_offline_restore.md)。全量备份和增量备份均在线执行。数据库停止后，可从全量备份集或完整的增量备份链恢复物理文件。[#383](https://atomgit.com/opengauss/oGRAC/pull/383) [@gcw_Y2UmAK9J](https://atomgit.com/gcw_Y2UmAK9J)
 
 - **企业级能力增强**：
   - [ogsql](../tool_and_commandreference/client_tool/ogsql_instructions.md#交互式输入编辑)支持readline，关键字自动补齐。[#316](https://atomgit.com/opengauss/oGRAC/pull/316) [@leweiyang](https://atomgit.com/leweiyang)
@@ -42,14 +38,10 @@ oGRAC（openGauss Real Application Cluster）7.0.0(LTS) 是 openGauss 社区 202
 - **工具增强**:
   - 支持[Oracle到oGRAC的全量数据迁移工具](https://docs.opengauss.org/zh/docs/latest/data_migration_guide/oracle2ograc_migration.html)。提供了从 Oracle 到 oGRAC 全量数据和对象的迁移能力，全量数据迁移采用多表并行迁移，全量对象支持表、约束、索引、外键、视图、函数、触发器、存储过程和序列的迁移。 [#409](https://atomgit.com/opengauss/debezium/pull/409) [#411](https://atomgit.com/opengauss/debezium/pull/411) [#413](https://atomgit.com/opengauss/debezium/pull/413) [#414](https://atomgit.com/opengauss/debezium/pull/414) [#415](https://atomgit.com/opengauss/debezium/pull/415) [@wang4721](https://atomgit.com/wang4721)
 
-## 版本兼容性说明
-
-- 不涉及
-
-### 已修复问题
+## 已修复问题
 
 完整问题清单请参见[完整问题清单](https://atomgit.com/opengauss/oGRAC/issues)。
-完整的内核提交记录请参见[提交记录](https://atomgit.com/opengauss/oGRAC/tree/7.0.0)。
+内核变更请参见[提交记录](https://atomgit.com/opengauss/oGRAC/commits/master)。
 
 已修复问题请参见下表。
 
@@ -57,8 +49,8 @@ oGRAC（openGauss Real Application Cluster）7.0.0(LTS) 是 openGauss 社区 202
 | ------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------ |
 | [147](https://atomgit.com/opengauss/oGRAC/issues/147) | oGRAC | [Bug]: 创建外键约束表数据库core |
 | [156](https://atomgit.com/opengauss/oGRAC/issues/156) | oGRAC | [Bug]: cms命令拉起指定节点ograc失败后会自动重拉失败 |
-| [159](https://atomgit.com/opengauss/oGRAC/issues/159) | oGRAC | [Bug]: 【测试类型：功能测试】【测试版本：7.0.0 LTS】部署两节点，0节点部署成功，1节点install安装报错 |
-| [160](https://atomgit.com/opengauss/oGRAC/issues/160) | oGRAC | [Bug]: 【测试类型：功能测试】【测试版本：7.0.0 LTS】部署两节点，执行业务或者空载，节点0/1异常挂掉 |
+| [159](https://atomgit.com/opengauss/oGRAC/issues/159) | oGRAC | [Bug]: 【测试类型：功能测试】部署两节点，0节点部署成功，1节点install安装报错 |
+| [160](https://atomgit.com/opengauss/oGRAC/issues/160) | oGRAC | [Bug]: 【测试类型：功能测试】部署两节点，执行业务或者空载，节点0/1异常挂掉 |
 | [194](https://atomgit.com/opengauss/oGRAC/issues/194) | oGRAC | [Bug]: oGRAC 状态类/恢复类语句触发 UDS 断连、core 或节点异常 |
 | [204](https://atomgit.com/opengauss/oGRAC/issues/204) | oGRAC | [Bug]: use_bison_parser=false 下同样的 SELECT 1 可以正常返回；use_bison_parser=true 后才触发 UDS 断连和节点异常。 |
 | [203](https://atomgit.com/opengauss/oGRAC/issues/203) | oGRAC | [Bug]: RESTORE DATABASE 异常失败后导致 UDS 断连/core 或 node0 db UNKNOWN |
@@ -79,7 +71,7 @@ oGRAC（openGauss Real Application Cluster）7.0.0(LTS) 是 openGauss 社区 202
 | [329](https://atomgit.com/opengauss/oGRAC/issues/329) | oGRAC | [Bug]: 数据库重启后执行alter index rebuild发生core |
 | [331](https://atomgit.com/opengauss/oGRAC/issues/331) | oGRAC | [Bug]: 【测试功能：工具功能】【双节点】节点0关闭读写自动切换，节点0、1分别kill掉dss进程，发生core dump |
 
-### 继承功能
+## 其他功能
 
   - 基础功能：[SQL基础能力](../about_ograc/product_description/sql_ability.md#sql基础能力概述)、[SQL优化器](../about_ograc/product_description/sql_ability.md#sql-优化器能力概述)、[事务管理](../about_ograc/product_architecture/transaction_mechanism.md#事务机制)等。
   - [多写能力](../about_ograc/product_architecture/technical_feature_overview_of_database_multi_write_capability.md#ograc引擎多写技术特性概述)
@@ -94,13 +86,13 @@ oGRAC（openGauss Real Application Cluster）7.0.0(LTS) 是 openGauss 社区 202
     - [JDBC 驱动](../developer_guide/jdbc/jdbc_package_driver_class_and_environment_class.md#jdbc包驱动类和环境类)，JDBC（Java Database Connectivity，Java 数据库连接）是一种用于执行 SQL 语句的 Java API，可以为多种关系数据库提供统一访问接口，应用程序可基于它操作数据。
     - [ODBC 驱动](../developer_guide/odbc/linux_configure_data_source.md#linux下配置数据源)，Open Database Connectivity（ODBC）是一个被广泛接受的应用程序编程接口（API），用于数据库访问。它基于开放组和 ISO/IEC 中用于数据库 API 的 Call-Level 接口（CLI）规范，并使用结构化查询语言（SQL）作为其数据库访问语言。
 
-### CVE漏洞
+## CVE 漏洞
 
-本版本是2026年9月发布的LTS版本，版本涉及的CVE漏洞可通过[CVE列表](https://opengauss.org/zh/cve)查询。
+有关 oGRAC 的 CVE 信息，请参见 [CVE 列表](https://opengauss.org/zh/cve)。
 
-## 版本使用注意事项
+## 使用注意事项
 
-- 版本技术规格可以参照《关于oGRAC》中的[规格](../about_ograc/specification/specification.md#表相关规格)。
+- oGRAC 的技术规格请参见《关于oGRAC》中的[规格](../about_ograc/specification/specification.md#表相关规格)。
 - 可参照《安装指南》中的[本地安装](../installation_guide/single_node_guide/local_installation_on_a_single_node.md)或[安装两节点集群](../installation_guide/two_nodes_guide/ograc_two_node_installation.md)，选择业务需要的部署架构，保证数据库集群的可靠性和可用性。
 
 ## 源代码
@@ -117,12 +109,6 @@ oGRAC包含多个代码仓，包括引用开源软件的补丁代码仓、JDBC�
 
 oGRAC是一款支持多读多写的开源数据库。采用协议"木兰宽松许可证"（Mulan PSL V2），用户可以自由复制、使用、修改、分发，不论修改与否。
 
-oGRAC 的版本号遵循 X.Y.0-RCx 的格式，旨在区分不同类型的版本更新。具体而言：
-
- + LTS 版本（X.0.0）：每两年发布一次，标志着长期稳定支持的版本，适合大规模部署与生产环境使用。社区承诺为每个 LTS 版本提供为期三年的维护支持，确保其持续稳定与安全。
- + 创新版本（X.Y.0-RCx）：每半年推出，旨在快速迭代，提供最新的功能与技术预览。这些版本主要用于用户测试与创新合作，社区将提供为期半年的维护支持，鼓励探索与反馈。
- + 补丁版本（X.Y.0）：当遇到重大问题时，会适时发布，旨在迅速修复关键性错误，保障系统稳定运行。
-
 ## 致谢
 
-衷心感谢参与和协助 oGRAC 7.0.0(LTS) 版本发布的所有开发者和伙伴。正是大家的辛勤付出使得版本顺利发布，也为 oGRAC 更好地发展提供了可能。
+衷心感谢参与和协助 oGRAC 发布的所有开发者和伙伴。正是大家的辛勤付出使得产品顺利发布，也为 oGRAC 更好地发展提供了可能。

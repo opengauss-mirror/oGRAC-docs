@@ -190,13 +190,13 @@ cmake --version
 bison --version
 ```
 
-编译 `master` 或 `7.0.0` 分支时，CMake 版本不得低于 3.14.1。其他版本的最低要求见源码根目录下的 `CMakeLists.txt`。
+编译 `master` 分支时，CMake 版本不得低于 3.14.1。其他分支的最低要求见源码根目录下的 `CMakeLists.txt`。
 
 使用 `master` 分支编译单节点或两节点版本时，Bison 版本不得低于 3.6.4。
 
 - 单节点编译时，`local_install.sh prepare` 会检查并准备 Bison。
 - 两节点编译时，若未安装 Bison 或版本过低，请在获取源码后进入源码根目录，执行 `sudo bash build/prepare_bison.sh`，再执行 `bison --version` 核对版本。
 
-`7.0.0` 分支不包含 `build/prepare_bison.sh`，无需执行上述脚本。
+如果所用分支不包含 `build/prepare_bison.sh`，请跳过该脚本，按该分支的编译要求准备 Bison。
 
 以编译用户[获取源码及第三方依赖库](./compiling_the_version.md)。

@@ -106,7 +106,7 @@ The following command can be used to check the operating system version of the n
 cat /etc/os-release
 ```
 
-In the current directory of node 0 and node 1, download the official 7.0.0 installation package matching the operating system version and CPU architecture:
+On both nodes, download the package for the target oGRAC version, operating system, and CPU architecture to the current directory. The following examples are for openEuler.
 
 ```shell
 # openEuler 20.03 / aarch64

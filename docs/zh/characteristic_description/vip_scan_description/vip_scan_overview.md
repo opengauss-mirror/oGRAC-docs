@@ -1,9 +1,5 @@
 # oGRAC Node VIP / SCAN VIP 特性说明
 
-## 可获得性
-
-本特性随 oGRAC 8.0.0-RC1 版本提供。
-
 ## 特性简介
 
 oGRAC 提供两类浮动地址能力：

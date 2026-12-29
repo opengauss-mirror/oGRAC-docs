@@ -39,7 +39,7 @@ sh local_install.sh compile -b debug --incremental
 
 ## RPM 打包
 
-单节点 RPM 打包仅适用于 Ubuntu 24.04 LTS（x86_64）。请使用支持 Ubuntu 24.04 单节点 RPM 打包的源码版本。`7.0.0` 分支的 RPM 规格文件与本节的单节点打包流程不同。
+单节点 RPM 打包仅适用于 Ubuntu 24.04 LTS（x86_64）。请确认所用分支的 RPM 规格文件支持单节点打包。
 
 检查编译机是否已安装 `rpmbuild`。
 
