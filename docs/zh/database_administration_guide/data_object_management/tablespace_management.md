@@ -58,7 +58,7 @@ DEPT                                                             TABLE        16
 
 ### 表空间修改
 
-使用 [`ALTER TABLESPACE`](../../sql_reference/statements/alter_tablespace.md) 重命名表空间、添加数据文件或调整自动扩展设置。当前版本不支持使用 `ALTER TABLESPACE ... DROP DATAFILE` 删除单个数据文件。
+使用 [`ALTER TABLESPACE`](../../sql_reference/alter_tablespace.md) 重命名表空间、添加数据文件或调整自动扩展设置。当前版本不支持使用 `ALTER TABLESPACE ... DROP DATAFILE` 删除单个数据文件。
 
 以下示例将 `OGRACSPACE` 重命名为 `OGRACSPACENEW`，再添加一个 128 MB 的数据文件。重命名后的所有操作都使用新名称。
 
