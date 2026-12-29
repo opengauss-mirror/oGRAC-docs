@@ -2,103 +2,126 @@
 
 ## 功能简介
 
-`ogbackup`提供在线备份和离线恢复能力。在线备份阶段数据库保持运行，工具通过`ogsql`执行备份操作，将备份集写入指定目录；离线恢复阶段不启动`ogracd`和`ogsql`，直接读取本地目录中的备份集恢复物理文件。
+`ogbackup`支持在线备份和离线恢复。在线备份时，数据库保持运行。`ogbackup`通过`ogsql`执行备份命令，将备份集写入指定目录。
 
-离线恢复适用于需要在数据库服务未运行时恢复数据文件、控制文件、联机日志和归档日志的场景。恢复工具会校验备份链、备份分片、文件大小、校验和以及压缩或加密的备份载荷；校验通过后才会开始改写目标文件。
+离线恢复时，`ogbackup`不启动`ogracd`和`ogsql`，直接读取本地目录中的备份集，恢复数据文件、控制文件、联机日志和归档日志。使用DSS存储时，需先以维护模式启动`dssserver`。
 
-> **说明：**
+> **说明**
 >
-> 离线恢复只完成物理文件恢复，不执行日志应用、不执行`RECOVER DATABASE`、不执行`RESETLOGS`，也不会自动打开数据库。文件恢复成功后，需按照既有维护流程启动数据库，由内核完成恢复，并验证数据库能够正常打开。
+> 离线恢复仅恢复物理文件，不应用日志，也不会自动打开数据库。文件恢复成功后，仍需启动数据库并确认其状态为`OPEN`。
 
 ## 前提条件
 
-- 执行`ogbackup`的操作系统用户环境中需设置`OGDB_HOME`和`OGDB_DATA`。工具通过`$OGDB_HOME/bin/ogsql`调用`ogsql`，不从`PATH`中查找；在线备份通过`ogsql / AS SYSDBA`本地登录数据库，该登录方式依赖`OGDB_DATA`。
-- 在线备份时，数据库必须处于运行状态，执行用户需具有写入备份目录的权限。
-- 离线恢复的`--backup-dir`必须是本地文件系统目录，不能是DSS路径。该目录应为某次备份生成的`oGRAC`子目录，详见“离线恢复的备份目录”。原地恢复时工具在该目录中写入状态标记，执行用户必须具有该目录的读写权限。
-- 原地恢复前，必须停止当前操作系统用户的所有`ogracd`和CMS Server进程。本地存储场景下，当前用户不能有运行中的`dssserver`；DSS存储场景下，环境中的`DSS_HOME`必须可用，且只能保留一个当前用户以`maintenance`模式启动的`dssserver`，参考命令：`dssserver -D $DSS_HOME -M &`。工具会通过`$DSS_HOME/bin/dsscmd getstatus`确认`DSS_MAINTAIN is TRUE`。
-- 原地恢复的备份链中包含归档日志时，工具从`$OGDB_DATA/cfg/ogracd.ini`读取`ARCHIVE_DEST_1`和`ARCHIVE_FORMAT`确定归档恢复路径；`ARCHIVE_DEST_1`为空时使用`$OGDB_DATA/archive_log`，该目录必须已存在且可读写。
-- 使用加密备份集时，恢复端必须提供创建备份时使用的密码。推荐通过权限为`0600`的普通密码文件传递，避免密码出现在命令行参数中。
-- 恢复前应确认备份目录、目标数据目录和归档目录有足够空间。备份集经过压缩或加密时，工具会将每个分片解码到`/tmp`下的临时文件，`/tmp`的可用空间必须大于单个分片大小加64MB。建议先在测试环境验证恢复流程。
+**在线备份**
+
+- 确认主库处于`OPEN`状态、可读写且已启用归档模式。执行`ogbackup`的操作系统用户必须具有连接数据库和写入备份目录的权限。
+- 设置环境变量`OGDB_HOME`和`OGDB_DATA`，确认可通过`$OGDB_HOME/bin/ogsql / AS SYSDBA`在本地登录数据库。
+- `--target-dir`指定的备份目录必须已存在且为空。`ogbackup`在备份前检查该目录，目录不存在或非空时直接报错退出，不会删除已有文件。备份失败并触发自动重试时，`ogbackup`会先清空该目录再重试。
+
+**离线恢复**
+
+- `--backup-dir`必须指向本地文件系统中的目录，不能指定DSS路径。目录中必须包含可用的备份集，恢复链依赖的全量和中间备份集目录也必须可访问。具体路径请参见“离线恢复的备份目录”。
+- 恢复加密备份集时，必须提供备份时使用的密码。建议通过权限为`0600`的普通文件传递密码，避免在命令行中显示密码。
+- 确认备份目录、目标数据目录和归档目录有足够的可用空间。将备份分片写入临时文件前，`/tmp`必须有足够的空间存放当前分片，并额外预留至少64MB。对于压缩备份集，还需确保有足够的空间存放解压后的数据。
+
+**原地恢复的其他要求**
+
+- 执行用户必须对`--backup-dir`指定的目录具有读写权限。`ogbackup`在该目录中写入恢复状态标记。
+- 执行原地恢复或原地恢复预检查前，必须停止当前操作系统用户的所有`ogracd`和CMS Server进程。
+  - 使用本地存储时，当前用户不能有正在运行的`dssserver`进程。
+  - 使用DSS存储时，设置`DSS_HOME`，确保当前用户只有一个以维护模式运行的`dssserver`进程。可在恢复节点执行`dssserver -D $DSS_HOME -M &`启动该进程。禁止在多个节点同时以维护模式启动`dssserver`。执行`$DSS_HOME/bin/dsscmd getstatus`，确认服务状态为`OPEN`且输出包含`DSS_MAINTAIN is TRUE`。
+- 恢复链中包含归档日志时，设置环境变量`OGDB_DATA`，并检查`$OGDB_DATA/cfg/ogracd.ini`中的`ARCHIVE_DEST_1`和`ARCHIVE_FORMAT`。
+  - 使用本地存储时，归档目录必须使用绝对路径。`ARCHIVE_DEST_1`为空时，默认使用`$OGDB_DATA/archive_log`。该默认目录必须已存在，且执行用户必须具有读、写和执行权限。
+  - 使用DSS存储时，归档目录必须使用以`+`开头的DSS路径。
 
 ## 在线备份
 
 ### 备份目录
 
-`--target-dir`指定备份父目录，必须满足以下条件：
+使用`--target-dir`指定已存在的空目录，路径长度不得超过120字节。目录中不能包含隐藏文件或隐藏目录。
 
-- 目录必须已存在且为空。工具在开始备份前检查，目录不存在或非空时直接报错。
-- 路径长度不超过120个字符。
+备份集头文件`backupset`和各备份分片保存在`--target-dir`指定目录下的`oGRAC`子目录中。
 
-工具会在该目录下创建`oGRAC`子目录，数据库将备份集头文件`backupset`和各备份分片写入该子目录。例如`--target-dir=/backup/ograc/full_20260901`时，备份集位于`/backup/ograc/full_20260901/oGRAC`。
+> **注意**
+>
+> 备份期间请勿向备份目录写入其他文件，以免自动重试时被删除。
 
 备份过程中，若`ogsql`输出`tcp connection is closed, reason: 32`并以非零退出码退出，且数据库仍在线，`ogbackup`会清空`--target-dir`后重试一次。若重试仍失败，`ogbackup`返回非零退出码。
 
 若`ogsql`进程被信号终止（例如执行`kill -9`），`ogbackup`会报告终止信号并返回非零退出码，不会自动重试或清空备份目录。
 
+以下示例假设`/backup/ograc`已存在且可写。各示例均使用`mkdir`为本次备份创建空目录。
+
 ### 执行全量备份
 
-未指定`--incremental`时，`ogbackup`执行级别0备份，即全量备份，并作为后续增量备份的基线。
+未指定`--incremental`时，`ogbackup`执行全量备份（级别0）。该全量备份是后续增量备份的基线。
 
 ```bash
+mkdir /backup/ograc/full_20260901
 ogbackup --backup --target-dir=/backup/ograc/full_20260901
 ```
 
-带并行度和LZ4压缩的全量备份示例：
+以下示例将并行度设置为`4`，并启用LZ4压缩。
 
 ```bash
-ogbackup --backup --target-dir=/backup/ograc/full_20260901 --parallel=4 --compress=lz4
+mkdir /backup/ograc/full_lz4_20260901
+ogbackup --backup --target-dir=/backup/ograc/full_lz4_20260901 --parallel=4 --compress=lz4
 ```
 
-`--parallel`取值范围为`1`到`16`，不指定时数据库默认使用`4`。并行度应根据磁盘吞吐和数据库负载合理设置，避免备份任务影响在线业务。
+`--parallel`指定备份并行度，取值范围为`1`到`16`，默认值为`4`。请根据磁盘吞吐量和数据库负载设置并行度，避免影响在线业务。
 
-`--compress=lz4`表示使用LZ4压缩备份集；不指定时备份集不压缩。
+默认不压缩备份集。指定`--compress=lz4`可启用LZ4压缩。压缩通常可减少备份集占用的存储空间，但会增加CPU开销。
 
 ### 执行增量备份
 
-差异增量备份会以最近一次备份为基础，仅备份变化的数据；累积增量备份会以最近一次全量备份为基础，备份自该全量备份以来变化的数据。增量备份必须依赖完整的全量备份链，不得删除或移动其依赖的全量或中间备份集。
+执行增量备份前，必须有可用的全量备份。同一备份链中，差异增量备份和累计增量备份只能选择一种。切换增量备份类型前，必须重新执行全量备份。
 
-执行差异增量备份：
+**差异增量备份**
+
+指定`--incremental`且未指定`--cumulative`时，`ogbackup`备份自最近一次全量备份或差异增量备份以来发生变化的数据。
 
 ```bash
+mkdir /backup/ograc/inc_20260902
 ogbackup --backup --target-dir=/backup/ograc/inc_20260902 --incremental
 ```
 
-执行累积增量备份：
+**累计增量备份**
+
+同时指定`--incremental`和`--cumulative`时，`ogbackup`备份自最近一次全量备份以来发生变化的数据。
 
 ```bash
+mkdir /backup/ograc/cum_20260903
 ogbackup --backup --target-dir=/backup/ograc/cum_20260903 --incremental --cumulative
 ```
 
-> **说明：**
->
-> 仅在新的全量备份之后才能切换差异增量和累积增量备份类型。
-
 ### 加密备份
 
-在线备份只能通过`--password-file`设置备份集加密密码，不能与`--password`同时指定。只指定`--password`时，该参数会被忽略，备份集不会加密。
+在线备份时，只能通过`--password-file`指定密码文件来加密备份集。仅指定`--password`时，`ogbackup`忽略该参数，不会加密备份集。同时指定这两个参数时，`ogbackup`报错退出。
+
+**密码文件要求**
+
+- 备份前创建密码文件，以明文保存密码。请将密码文件保存在`--target-dir`指定的目录之外。
+- 密码文件必须是普通文件，不能是符号链接。文件权限必须为`0600`。
+- 文件大小为1到511字节。`ogbackup`读取密码时会去除文件末尾的换行符。密码中间不能包含换行符。
+
+**备份密码要求**
+
+- 密码长度为8到64个字符，只能包含可打印的ASCII字符，且不能包含分号（`;`）。
+- 密码必须包含大写字母、小写字母、数字和特殊字符中的至少三类。空格属于特殊字符。
+
+以下示例使用已创建的密码文件`/backup/ograc/.backup_password`执行加密全量备份。
 
 ```bash
 chmod 600 /backup/ograc/.backup_password
+mkdir /backup/ograc/full_encrypt
 ogbackup --backup --target-dir=/backup/ograc/full_encrypt --password-file=/backup/ograc/.backup_password
 ```
 
-密码文件需满足以下条件：
-
-- 提前创建，文件内容为明文密码。
-- 必须是普通文件，不能是符号链接，权限必须为`0600`。
-- 文件大小为1到511字节。文件末尾的换行符会被去掉，密码中间不能包含换行符。
-
-密码本身还需满足数据库的备份密码规则，否则数据库拒绝执行备份：
-
-- 长度为8到64个字符，不满足时报`OG-00658`错误。
-- 只能由大写字母、小写字母、数字和特殊字符组成，且至少包含其中三类，类型不足时报`OG-00657`错误。特殊字符指除字母和数字以外的ASCII可打印字符，包括空格。
-- 不能包含`;`，也不能包含中文等非ASCII字符，否则报`OG-00658`错误。
-
-离线恢复加密备份集时不校验上述密码规则，只需提供与备份时相同的密码；使用`--password-file`时，密码文件仍需满足上述文件条件。
-
 ### 备份完成后的处理
 
-备份成功后，应完整保留每次备份生成的`oGRAC`目录。离线恢复按增量备份集中记录的备份目录路径查找其依赖的全量和中间备份集，因此依赖的备份集必须保留在备份时的原始路径。复制或归档到其他介质时，应将目标备份集及其依赖的全部备份集一起保存；恢复前需将它们放回原始路径，否则离线恢复无法构建完整恢复链。
+备份成功后，应保留每次备份生成的`oGRAC`目录及其中的全部文件。复制或归档时，应同时保存目标备份集及其依赖的全量和中间备份集。如果目录中有恢复清单（`offline_restore.manifest`或`manifest`），还需一并保存该清单。
+
+离线恢复时，`ogbackup`按恢复清单或备份集头文件中记录的路径查找依赖的备份集。删除任一依赖的备份集都会导致`ogbackup`无法构建完整的恢复链。将备份集复制到其他目录或主机后，路径变化可能导致恢复失败。恢复前，请确认仍能按记录的路径访问所有依赖的备份集。
 
 建议定期将备份目录复制到独立介质或异地存储，并通过离线恢复演练验证备份可用性。
 
@@ -120,151 +143,156 @@ SELECT TYPE, STATUS, TOTAL_PROC FROM SYS.DV_BACKUP_PROCESSES;
 
 ### 离线恢复的备份目录
 
-`--backup-dir`指定要恢复的备份链末端备份集所在目录，即该次在线备份`--target-dir`下的`oGRAC`子目录，目录中包含`backupset`文件。例如恢复`--target-dir=/backup/ograc/cum_20260903`生成的累积增量备份时，指定`--backup-dir=/backup/ograc/cum_20260903/oGRAC`。
+`--backup-dir`指定备份集所在的本地目录。使用`ogbackup`在线备份生成的备份集时，请指定备份目录下包含`backupset`文件的`oGRAC`子目录。
 
-工具读取该备份集，并按其中记录的路径依次加载依赖的全量和中间备份集，组成恢复链。
+例如，备份时指定`--target-dir=/backup/ograc/cum_20260903`，恢复时应指定`--backup-dir=/backup/ograc/cum_20260903/oGRAC`。
 
-> **说明：**
+恢复清单是可选的。`ogbackup`在线备份不会生成恢复清单。离线恢复时，`ogbackup`先查找`offline_restore.manifest`，未找到时再查找`manifest`。
+
+- 找到恢复清单时，按清单加载备份集。请勿在备份集目录中存放与恢复清单同名的无关文件。
+- 两个文件均不存在时，按备份集头文件`backupset`中记录的路径加载依赖的备份集。
+
+> **说明**
 >
-> 如果`--backup-dir`下存在`offline_restore.manifest`或`manifest`文件，工具会优先按该清单加载备份链。`ogbackup`在线备份不会生成清单文件，请勿在备份目录中放置同名文件。
-> 备份集中包含备份的数据库的刷redo模式，串行刷盘与并行刷盘模式的备份集不可互混恢复，跨模式恢复时`ogbackup`会报错提示。
+> 串行刷盘和并行刷盘模式下生成的备份集不能混用。原地恢复时，备份集与目标数据库的日志刷盘模式必须一致。采用并行刷盘模式时，日志分组数也必须一致。
 
 ### 恢复方式
 
-离线恢复支持两种方式：
+离线恢复支持原地恢复和目标目录恢复。使用DSS存储时，仅支持原地恢复。
 
-- 原地恢复：使用`--in-place`将数据文件、控制文件和联机日志恢复到最终控制文件记录的原始路径，归档日志按控制文件记录或`ogracd.ini`中的归档配置恢复。该操作会覆盖原有文件，必须同时指定`--force`确认。
-- 目标目录恢复：不指定`--in-place`时，使用`--target-dir`指定恢复目标目录，目标目录必须使用绝对路径。数据文件恢复到`data`子目录，联机日志恢复到`redo`子目录，归档日志恢复到`arch`子目录，控制文件恢复为`data/ctrl1`、`data/ctrl2`、`data/ctrl3`，控制文件中的文件路径会改写为目标目录下的路径。DSS备份只支持原地恢复。
-
-默认恢复到完成时间最新的备份集；也可用`--backup-id`指定恢复链末端，或使用`--target-time`选择完成时间不晚于指定时间的最新备份集。可选范围为`--backup-dir`中的备份集及其依赖的备份集。`--backup-id`和`--target-time`不能同时指定。
+- **原地恢复**时，同时指定`--in-place`和`--force`，将数据文件、控制文件和联机日志恢复到原始路径。归档日志优先恢复到备份集中的控制文件所记录的路径。控制文件中没有对应记录时，按`ogracd.ini`中的归档配置恢复。
+- **目标目录恢复**时，使用`--target-dir`指定本地目标目录的绝对路径。数据文件、联机日志和归档日志分别恢复到`data`、`redo`和`arch`子目录。控制文件恢复为`data/ctrl1`、`data/ctrl2`和`data/ctrl3`，其中记录的文件路径相应更新为目标目录下的路径。
 
 ### 恢复前检查
 
-执行实际恢复前，建议先使用`--dry-run`校验备份集并生成恢复计划。该模式不创建、不写入目标文件，也不写恢复状态标记；压缩或加密的分片仍会解码到`/tmp`下的临时文件进行校验，校验后删除。
+默认情况下，`ogbackup`从已加载的备份集中选择完成时间最晚的备份集作为恢复链末端。未使用恢复清单时，可选范围为`--backup-dir`中的备份集及其依赖的备份集。
 
-原地恢复的`--dry-run`与实际恢复执行相同的进程检查，因此预检查前也必须按前提条件停止相关进程。
+建议先在恢复命令中添加`--dry-run`，校验备份集并生成恢复计划。预检查不会创建或写入目标文件，也不会写入恢复状态标记。
 
-原地恢复预检查示例：
+执行原地恢复预检查前，请按“原地恢复的其他要求”检查进程状态和相关配置。
 
 ```bash
 ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --in-place --force --dry-run
 ```
 
-恢复到指定目录的预检查示例：
+恢复到新的本地目录`/restore/ograc`前，执行以下命令进行预检查。
 
 ```bash
 ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --target-dir=/restore/ograc --dry-run
 ```
 
-预检查会验证备份链的身份、版本、日志范围和分片连续性；对于加密或压缩备份集，还会验证解密和解压是否成功。预检查失败时，应先根据输出修复备份文件或环境问题，不要执行实际恢复。
+预检查通过后，请核对恢复计划中的备份集和文件路径。
 
-预检查输出的`selected backup chain`中列出所选恢复链上各备份集的`id`，即备份集tag，可作为`--backup-id`的取值。
+- 在`selected backup chain`中核对目标备份集及其依赖的备份集。`id`为备份集标签（tag）。
+- 在`files to restore`中核对数据文件、联机日志和归档日志的目标路径（`target`）。
+- 在`control restore`中核对控制文件的恢复方式。
 
 ### 执行原地恢复
 
-确认预检查成功后，执行原地恢复：
+> **注意**
+>
+> 原地恢复会覆盖恢复路径下已有的同名文件，操作不可逆。执行前，请确认所选备份集和恢复路径正确。`--in-place`必须与`--force`同时指定，不能与`--target-dir`同时指定。
+
+请根据需要选择以下一条命令，先添加`--dry-run`进行预检查。确认恢复计划无误后，移除`--dry-run`，其余参数保持不变。
+
+**恢复最新备份集**
 
 ```bash
 ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --in-place --force
 ```
 
-恢复指定备份链末端的示例：
+**按备份集标签恢复**
+
+使用`--backup-id`指定恢复链末端的备份集。将以下命令中的`<tag>`替换为预检查报告中目标备份集的`id`。
 
 ```bash
-ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --backup-id=<tag> --in-place --force
+ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --backup-id='<tag>' --in-place --force
 ```
 
-`--backup-id`取值为备份集tag。未在备份语句中指定tag时，数据库自动生成格式为`<备份开始时间>_<SCN>`的tag。可通过以下语句查询：
+也可在停止数据库前执行以下语句查询备份集标签。
 
 ```sql
 SELECT TAG, INCREMENTAL_LEVEL, BASE_TAG, DIR, COMPLETION_TIME FROM SYS.SYS_BACKUP_SETS ORDER BY COMPLETION_TIME;
 ```
 
-按完成时间选择链尾的示例：
+**按备份完成时间恢复**
+
+`--target-time`指定备份完成时间的上限。`ogbackup`选择完成时间不晚于该值的最新备份集。`--target-time`和`--backup-id`不能同时指定。
 
 ```bash
 ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --target-time=849398400000000 --in-place --force
 ```
 
-`--target-time`只接受整数，单位为微秒，起点为2000-01-01 00:00:00，并按备份时数据库主机的本地时区计算，换算方式为`(Unix时间戳秒数 - 946684800 + 时区偏移秒数) × 1000000`。示例值对应东八区2026-12-01 00:00:00。
+`--target-time`以数据库主机的本地时间2000-01-01 00:00:00为起点，单位为微秒。按整秒换算时，使用备份时数据库主机的时区偏移量，换算公式为`(Unix时间戳秒数 - 946684800 + 时区偏移秒数) × 1000000`。示例中的`849398400000000`对应东八区2026-12-01 00:00:00。
 
-恢复加密备份集的示例：
+**恢复加密备份集**
+
+使用`--password-file`指定包含备份密码的文件。
 
 ```bash
 chmod 600 /backup/ograc/.backup_password
 ogbackup --offline-restore --backup-dir=/backup/ograc/full_encrypt/oGRAC --in-place --force --password-file=/backup/ograc/.backup_password
 ```
 
-> **注意：**
->
-> `--in-place`不能与`--target-dir`同时使用。原地恢复会覆盖最终控制文件中记录的原始数据文件、控制文件、联机日志和归档日志，操作不可逆。执行前必须确认选定的备份链、恢复目标和归档路径正确。
-
 ### 执行目标目录恢复
 
-将备份恢复到新的本地目录时，指定绝对路径的`--target-dir`：
+目标目录必须使用绝对路径，不能指定根目录`/`。以下示例将备份恢复到新的本地目录`/restore/ograc`。
 
 ```bash
-ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --target-dir=/restore/ograc --force
+ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --target-dir=/restore/ograc
 ```
 
-目标目录的处理规则如下：
+预检查和实际恢复时，`ogbackup`按以下规则处理目标目录。
 
-- 目录不存在时，实际恢复会自动创建；`--dry-run`不创建目录。
+- 目录不存在时，预检查不创建目录，实际恢复时自动创建目录。
 - 目录已存在且为空时，无需指定`--force`。
-- 目录非空时，必须指定`--force`确认覆盖，`--dry-run`同样需要。
-- 目录中存在`cfg/ogracd.ini`、`cfg/ogsql.ini`、`data`、`dbs`、`redo`、`ctrl`或`database.ctrl`时，工具视其为现有数据库目录，即使指定`--force`也拒绝恢复。
+- 目录中存在`cfg/ogracd.ini`、`cfg/ogsql.ini`、`data`、`dbs`、`redo`、`ctrl`或`database.ctrl`时，`ogbackup`将其视为已有数据库目录。即使指定`--force`，也不能将备份恢复到该目录。
+- 对于其他非空目录，预检查和实际恢复时均需指定`--force`确认覆盖。
 
-目标目录恢复不检查`ogracd`、CMS Server等进程，请勿将正在使用的数据库目录作为目标目录。
-
-离线恢复读取并串行处理备份分片，`--parallel`只允许取值`1`。
+执行目标目录恢复时，`ogbackup`不检查`ogracd`和CMS Server进程。请勿将正在使用的数据库目录作为恢复目标。
 
 ### 恢复完成后的操作
 
-成功完成物理文件恢复后，工具会在状态标记目录中生成`.ogbackup_offline_restore_file_phase_complete`标记文件。原地恢复的状态标记目录为`--backup-dir`；目标目录恢复的状态标记目录为`--target-dir`。该标记表示文件阶段已完成，不表示数据库已经恢复并打开。
+物理文件恢复成功后，`ogbackup`生成标记文件`.ogbackup_offline_restore_file_phase_complete`。原地恢复时，标记文件保存在`--backup-dir`指定的目录中。目标目录恢复时，标记文件保存在`--target-dir`指定的目录中。
 
-后续操作如下：
+该标记仅表示物理文件恢复完成。请按以下步骤完成数据库恢复和验证。
 
-1. 按数据库维护流程启动相关服务和`ogracd`。
-2. 让数据库内核完成恢复；如维护流程要求，执行相应的恢复、日志重置或打开操作。
-3. 检查数据库状态为`OPEN`，并验证关键表、索引和应用数据。
-4. 完成验证后，再恢复业务连接。
+1. 确认目标实例的`CONTROL_FILES`指向本次恢复的控制文件。
+2. 按数据库维护流程启动相关服务和`ogracd`，等待数据库完成恢复。
+3. 确认数据库状态为`OPEN`，并验证关键表、索引和应用数据。
+4. 验证通过后，恢复业务连接。
 
 ## 失败处理
 
-实际恢复过程中，工具在状态标记目录中维护以下故障保护标记：
+恢复失败或中断后，请检查恢复状态标记。原地恢复时，检查`--backup-dir`指定的目录。目标目录恢复时，检查`--target-dir`指定的目录。
 
-- `.ogbackup_offline_restore_in_progress`：恢复正在进行。
-- `.ogbackup_offline_restore_failed`：恢复在写入阶段失败，目标文件可能不一致。
-- `.ogbackup_offline_restore_file_phase_complete`：物理文件恢复阶段完成，仍需执行后续数据库恢复和验证。
+- `.ogbackup_offline_restore_in_progress`表示恢复正在进行，或上次恢复异常中断。
+- `.ogbackup_offline_restore_failed`表示恢复失败，目标文件可能不一致。
 
-存在`in_progress`或`failed`标记时，不要启动该数据库。这些标记只由`ogbackup`检查，数据库启动时不会读取，工具不会阻止数据库启动。
+> **注意**
+>
+> 存在上述任一标记时，请勿启动数据库，也不要手动删除标记文件。
 
-存在`in_progress`或`failed`标记时，不指定`--force`的实际恢复命令会直接报错（`--dry-run`不检查这些标记）。必须先查明失败原因，确认需要重新开始恢复后按以下方式处理：
+`--dry-run`不检查上述标记。重新执行恢复前，请确认上次恢复已停止，并排除故障。
 
-- 原地恢复：使用相同的恢复命令并保留`--force`，工具会重新准备所有计划目标并从头执行，不会跳过已处理文件或从中断位置续传。
+- **原地恢复**时，使用与上次相同的恢复命令，保留`--force`。恢复将从头开始。
 
-  ```bash
-  ogbackup --offline-restore --backup-dir=/backup/ograc/cum_20260903/oGRAC --in-place --force
-  ```
-
-- 目标目录恢复：如果上一次恢复已在目标目录中生成`data`、`redo`等子目录，工具会将其视为现有数据库目录并拒绝恢复，即使指定`--force`也不例外。需清空目标目录或改用新的空目录后重新执行。
-
-不要手工删除标记文件来绕过恢复检查。
+- **目标目录恢复**时，如果上次恢复已在目标目录中创建`data`、`redo`等子目录，即使指定`--force`，`ogbackup`也会拒绝恢复。请改用新的空目录重新执行恢复。
 
 ## 参数说明
 
 | 参数 | 适用操作 | 说明 |
 | :--- | :--- | :--- |
-| `--target-dir` | 在线备份、目标目录恢复 | 在线备份时指定已存在的空备份父目录，长度不超过120个字符；目标目录恢复时指定绝对恢复目标目录。 |
-| `--incremental` | 在线备份 | 执行级别1增量备份。 |
-| `--cumulative` | 在线备份 | 指定增量备份为累积增量，必须与`--incremental`配合使用。 |
-| `--parallel` | 在线备份、离线恢复 | 在线备份取值范围为`1`到`16`，不指定时默认为`4`；离线恢复仅允许`1`。 |
-| `--compress=lz4` | 在线备份 | 使用LZ4压缩备份集；不指定时不压缩。 |
+| `--target-dir` | 在线备份、目标目录恢复 | 在线备份时，指定已存在的空目录，路径长度不超过120字节。目标目录恢复时，指定本地目标目录的绝对路径。 |
+| `--incremental` | 在线备份 | 执行增量备份（级别1）。未同时指定`--cumulative`时，执行差异增量备份。 |
+| `--cumulative` | 在线备份 | 与`--incremental`同时指定时，执行累计增量备份。 |
+| `--parallel` | 在线备份、离线恢复 | 在线备份时，取值范围为`1`到`16`，默认值为`4`。离线恢复时，仅允许取值`1`。 |
+| `--compress=lz4` | 在线备份 | 启用LZ4压缩。默认不压缩备份集。 |
 | `--password-file` | 在线备份、离线恢复 | 从权限为`0600`的普通文件读取备份加密密码，不能与`--password`同时指定。 |
-| `--password` | 离线恢复 | 在命令行中指定备份加密密码，不推荐使用；在线备份不使用该参数。 |
-| `--backup-dir` | 离线恢复 | 指定恢复链末端备份集所在的本地目录，即在线备份`--target-dir`下的`oGRAC`子目录。 |
-| `--backup-id` | 离线恢复 | 指定恢复链末端备份集的tag。 |
+| `--password` | 离线恢复 | 在命令行中指定备份密码。建议使用`--password-file`。在线备份时，仅指定`--password`不会启用加密。 |
+| `--backup-dir` | 离线恢复 | 指定备份集所在的本地目录。目录中可包含恢复清单`offline_restore.manifest`或`manifest`。 |
+| `--backup-id` | 离线恢复 | 指定恢复链末端的备份集标签（tag）。可从`SYS_BACKUP_SETS.TAG`列或`--dry-run`报告中`selected backup chain`部分的`id`字段获取。 |
 | `--target-time` | 离线恢复 | 选择完成时间不晚于该值的最新备份集，取值为自2000-01-01起按数据库主机本地时区计算的微秒数。 |
-| `--dry-run` | 离线恢复 | 仅校验并打印恢复计划，不写目标文件和状态标记。 |
-| `--in-place` | 离线恢复 | 按最终控制文件记录的原始路径恢复，必须与`--force`配合使用。 |
-| `--force` | 离线恢复 | 确认覆盖目标文件，或在失败后重新开始原地恢复。 |
+| `--dry-run` | 离线恢复 | 校验备份集并输出恢复计划，不写入目标文件和恢复状态标记。 |
+| `--in-place` | 离线恢复 | 执行原地恢复。必须与`--force`同时指定，不能与`--target-dir`同时指定。 |
+| `--force` | 离线恢复 | 确认覆盖目标文件。若`ogbackup`将`--target-dir`指定的目录识别为已有数据库目录，即使指定`--force`也会拒绝恢复。 |
