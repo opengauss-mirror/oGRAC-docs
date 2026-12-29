@@ -11,6 +11,10 @@ sections:
     sections:
       - label: 基于内存语义的全局缓冲池（GBP）
         href: ./global_buffer_pool/memory_semantic_gbp.md
+  - label: 鲲鹏超节点 SCN
+    sections:
+      - label: 鲲鹏超节点 SCN 可靠性
+        href: ./scn_ub/scn_ub_reliability.md
   - label: 双集群说明
     sections:
       - label: 双集群搭建指南
