@@ -20,15 +20,15 @@ cd oGRAC
 
 **openEuler**
 
-如需编译 `7.0.0` 版本，请在源码根目录执行以下命令。
+如需编译指定分支的源码，请在源码根目录执行以下命令，将 `[branch_name]` 替换为目标分支名。
 
 ```bash
-git checkout 7.0.0
+git checkout [branch_name]
 ```
 
 **Ubuntu 24.04 LTS（x86_64）**
 
-`7.0.0` 分支的 `local_install.sh prepare` 使用 yum 安装依赖。Ubuntu 24.04 需使用支持 apt 的源码版本，例如 `master` 分支。可参考[提交 `30f81356`](https://gitcode.com/opengauss/oGRAC/tree/30f8135605ec6c776f23f60c32bd4fc637ecbc48) 的依赖安装脚本。
+在 Ubuntu 24.04 上，请选择支持 apt 的源码分支（如 `master`），以便通过 `local_install.sh prepare` 安装依赖。可参考[提交 `30f81356`](https://gitcode.com/opengauss/oGRAC/tree/30f8135605ec6c776f23f60c32bd4fc637ecbc48) 的依赖安装脚本。
 
 ### 选择编译目标
 

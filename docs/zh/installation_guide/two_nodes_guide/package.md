@@ -15,7 +15,7 @@ cd /data/ograc
 
 ## 2. 下载 openEuler 安装包（可选）
 
-以下以 openEuler 上的 oGRAC 7.0.0 为例。安装其他版本时，请使用对应版本的安装包。
+以下以 openEuler 为例。请根据待安装的 oGRAC 版本选择对应的安装包。
 
 在目标节点上查询操作系统版本和 CPU 架构。
 

@@ -22,7 +22,7 @@ This section mainly describes the test method for measuring the peak TPCC perfor
 - Software environment requirements:
     |Resource Name|Version|
     |:--|:--|
-    |Database|oGRAC 8.0.0 LTS |
+    |Database|oGRAC|
     |TPCC client|[benchmarksql tool for oGRAC](https://gitcode.com/opengauss/oGRAC-common-tools)|
     |OS|openEuler 24.03-LTS SP1|
     |NIC driver|The latest version released by the Huawei Technical Support Community that matches the OS|

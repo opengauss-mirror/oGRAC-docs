@@ -105,7 +105,7 @@ ORDER BY NAME;
 
 **生效方式**
 
-立即生效（7.0.0-LTS 实测 `EFFECTIVE=immediately`）。7.0.0-LTS 实测 `ALTER SYSTEM SET CHECKPOINT_PERIOD = 0 SCOPE=MEMORY;` 报错：
+立即生效（`EFFECTIVE=immediately`）。执行 `ALTER SYSTEM SET CHECKPOINT_PERIOD = 0 SCOPE=MEMORY;` 时，数据库返回以下错误。
 
 ```
 OG-00209, The value of parameter "CHECKPOINT_PERIOD" is too small, at least 1
@@ -124,9 +124,9 @@ OG-00209, The value of parameter "CHECKPOINT_PERIOD" is too small, at least 1
 - 内核缺省值：0.125。
 - 部署默认值：0.032（随包部署工具写入，见 ograc_ctl.py:610）。
 
-**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。7.0.0-LTS 实测：`ALTER SYSTEM SET` 后 `VALUE` 立即变、`RUNTIME_VALUE` 不变；`deploy stop` 后 `deploy start` 重启，重启后 `RUNTIME_VALUE` 才等于新 `VALUE`。
+**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。执行 `ALTER SYSTEM SET` 后，`VALUE` 立即更新，`RUNTIME_VALUE` 保持不变。依次执行 `deploy stop` 和 `deploy start` 重启实例后，`RUNTIME_VALUE` 才等于新的 `VALUE`。
 
-**配置建议**：请按视图取值区间 `[0.001,0.999]` 设置。7.0.0-LTS 实测越界均被拒，且**报错里显示的名字是 `MES_TASK_RATIO`**（说明二者在引擎内部是同一校验对象，文档宜提示该别名关系）：
+**配置建议**：请按视图取值区间 `[0.001,0.999]` 设置。超出该范围时，错误信息中显示的参数名为 `MES_TASK_RATIO`。
 
 ```
 alter system set DTC_CKPT_NOTIFY_TASK_RATIO = 5;       ->  OG-00202, The parameter value "MES_TASK_RATIO" was invalid
@@ -135,16 +135,16 @@ alter system set DTC_CKPT_NOTIFY_TASK_RATIO = 0.0001;  ->  OG-00202, The paramet
 
 修改需重启，请安排在维护窗口。上述试设/恢复示例使用 `SCOPE=MEMORY`，仅用于临时验证，不会写入参数配置文件；生产持久调整请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`，并安排重启后在维护窗口确认 `RUNTIME_VALUE` 更新。
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 0.05）
+-- 修改前请记录参数原值。临时设置为 0.05。
 ALTER SYSTEM SET DTC_CKPT_NOTIFY_TASK_RATIO = 0.05 SCOPE=MEMORY;
 
 -- 读回：VALUE 立即为新值，RUNTIME_VALUE 在重启前仍为旧值
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='DTC_CKPT_NOTIFY_TASK_RATIO';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 0.032，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 0.032，请将下方语句中的 0.032 替换为修改前记录的值。
 ALTER SYSTEM SET DTC_CKPT_NOTIFY_TASK_RATIO = 0.032 SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
@@ -254,7 +254,7 @@ ALTER SYSTEM SET DTC_REMOTE_SGA_SIZE = 8G SCOPE=MEMORY;
 - 最小值：`64M`（67,108,864 字节）
 - 最大值：`100G`（107,374,182,400 字节）
 
-小于最小值会被拒绝。8.0.0-RC1 实测 `DTC_REMOTE_DATA_BUF_SIZE=1M` 返回：
+将 `DTC_REMOTE_DATA_BUF_SIZE` 设为 `1M` 时，取值小于允许的最小值，数据库返回以下错误。
 
 ```text
 OG-00601, size value is smaller than minimum(67108864) required
@@ -298,7 +298,7 @@ ALTER SYSTEM SET DTC_REMOTE_DATA_BUF_SIZE = 128M SCOPE=MEMORY;
 
 `OG_TYPE_INTEGER`；整数 `[1, 128]`。视图 `RANGE` 为 `[1, 128]`。`0` 和 `129` 不属于合法值。
 
-8.0.0-RC1 实测 `DTC_REMOTE_BUF_POOL_NUM=0` 返回：
+将 `DTC_REMOTE_BUF_POOL_NUM` 设为 `0` 时，数据库返回以下错误。
 
 ```text
 OG-00211, The value of parameter "BUFFER_POOL_NUMBER" should be in [1, 128]
@@ -512,7 +512,7 @@ ALTER SYSTEM SET OGRAC_TASK_NUM = 256;   -- 还原（部署默认值 256；小�
 
 **生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`，修改后立即生效，不需要重启。
 
-**配置建议**：取值必须**不带引号**。7.0.0-LTS 实测 `ALTER SYSTEM SET PAGE_CLEAN_MODE = 'SINGLE' SCOPE=MEMORY;`（带单引号）报错：
+**配置建议**：参数值不加引号。执行 `ALTER SYSTEM SET PAGE_CLEAN_MODE = 'SINGLE' SCOPE=MEMORY;` 时，数据库返回以下错误。
 
 ```
 OG-00601, [1:36]Sql syntax error: SINGLE or ALL expected
@@ -520,16 +520,16 @@ OG-00601, [1:36]Sql syntax error: SINGLE or ALL expected
 
 写成 `ALTER SYSTEM SET PAGE_CLEAN_MODE = SINGLE;`（不带引号）则执行成功。上述示例使用 `SCOPE=MEMORY`，修改立即生效但不会持久化，重启后丢失；如需持久化，请省略 scope（默认 `SCOPE=BOTH`）。
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 SINGLE，注意不加引号）
+-- 修改前请记录参数原值。临时设置为 SINGLE，取值不加引号。
 ALTER SYSTEM SET PAGE_CLEAN_MODE = SINGLE SCOPE=MEMORY;
 
 -- 读回
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='PAGE_CLEAN_MODE';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 ALL，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 ALL，请将下方语句中的 ALL 替换为修改前记录的值。
 ALTER SYSTEM SET PAGE_CLEAN_MODE = ALL SCOPE=MEMORY;
 ```
 
@@ -577,7 +577,7 @@ ALTER SYSTEM SET PAGE_CLEAN_MODE = ALL SCOPE=MEMORY;
 
 布尔值，`FALSE,TRUE`。
 
-说明：本实例视图 `DEFAULT_VALUE` 为 `FALSE`；开源 v7.0.0 源码 `pkg/src/server/params/srv_param.c` 中该参数的内核缺省值为 `TRUE`，两者不一致，本文数值以实例视图为准。
+说明：所测实例的参数视图中，`DEFAULT_VALUE` 为 `FALSE`，与源码 `pkg/src/server/params/srv_param.c` 中定义的内核默认值 `TRUE` 不同。此处的默认值以实例的参数视图为准。
 
 **默认值**
 
@@ -685,7 +685,7 @@ ALTER SYSTEM SET PAGE_CLEAN_MODE = ALL SCOPE=MEMORY;
 
 **生效方式**
 
-立即生效（7.0.0-LTS 实测 `EFFECTIVE=immediately`）。7.0.0-LTS 实测 `ALTER SYSTEM SET CHECKPOINT_PAGES = 0 SCOPE=MEMORY;` 报错：
+立即生效（`EFFECTIVE=immediately`）。执行 `ALTER SYSTEM SET CHECKPOINT_PAGES = 0 SCOPE=MEMORY;` 时，数据库返回以下错误。
 
 ```
 OG-00209, The value of parameter "CHECKPOINT_PAGES" is too small, at least 1
@@ -799,15 +799,15 @@ OG-00209, The value of parameter "CHECKPOINT_PAGES" is too small, at least 1
 
 **生效方式**
 
-重启生效（7.0.0-LTS 实测 `EFFECTIVE=reboot`）。通过 `ALTER SYSTEM SET` 修改后，重启数据库实例后 `RUNTIME_VALUE` 更新为新值；上述试设示例使用 `SCOPE=MEMORY`，仅用于临时验证。
+重启生效（`EFFECTIVE=reboot`）。通过 `ALTER SYSTEM SET` 修改参数并重启数据库实例后，`RUNTIME_VALUE` 更新为新值；`SCOPE=MEMORY` 仅用于临时验证。
 
-**7.0.0-LTS 实测补充**：实例 `OPTIMIZED_WORKER_THREADS = 2000` 时，`ALTER SYSTEM SET MAX_WORKER_THREADS = 1000 SCOPE=MEMORY;` 被拒绝：
+**错误示例**：当 `OPTIMIZED_WORKER_THREADS = 2000` 时，执行 `ALTER SYSTEM SET MAX_WORKER_THREADS = 1000 SCOPE=MEMORY;` 返回以下错误。
 
 ```
 OG-00209, The value of parameter "MAX_WORKER_THREADS" is too small, at least 2000
 ```
 
-即该版本存在动态下限（实测不低于当时的 `OPTIMIZED_WORKER_THREADS` 值），该动态下限的来源在 master 源码中未见对应实现（master 仅做静态范围校验），**来源待确认**。另设置 `10001` 报 `OG-00202, The parameter value "MAX_WORKER_THREADS" was invalid`，与取值范围上限 `10000` 一致。
+上述错误信息中的取值下限与当时 `OPTIMIZED_WORKER_THREADS` 的值一致。将 `MAX_WORKER_THREADS` 设置为 `10001` 时，超出上限 `10000`，数据库返回 `OG-00202, The parameter value "MAX_WORKER_THREADS" was invalid`。
 
 ## **PARALLEL_MAX_THREADS**
 
@@ -894,7 +894,7 @@ SQL 并行执行框架可用的最大线程数。该值同时参与会话池的�
 
 **生效方式**
 
-重启生效（7.0.0-LTS 实测 `EFFECTIVE=reboot`）。通过 `ALTER SYSTEM SET` 修改后，重启数据库实例后 `RUNTIME_VALUE` 更新为新值。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
+重启生效（`EFFECTIVE=reboot`）。通过 `ALTER SYSTEM SET` 修改参数并重启数据库实例后，`RUNTIME_VALUE` 更新为新值。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
 
 **配置建议与示例**
 
@@ -904,16 +904,16 @@ SQL 并行执行框架可用的最大线程数。该值同时参与会话池的�
 alter system set AUTONOMOUS_SESSIONS = 9999;  ->  OG-00210, The value of parameter "AUTONOMOUS_SESSIONS" is too large, at most 256
 ```
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 16）
+-- 修改前请记录参数原值。临时设置为 16。
 ALTER SYSTEM SET AUTONOMOUS_SESSIONS = 16 SCOPE=MEMORY;
 
 -- 读回
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='AUTONOMOUS_SESSIONS';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 8，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 8，请将下方语句中的 8 替换为修改前记录的值。
 ALTER SYSTEM SET AUTONOMOUS_SESSIONS = 8 SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
@@ -934,7 +934,7 @@ ALTER SYSTEM SET AUTONOMOUS_SESSIONS = 8 SCOPE=MEMORY;
 
 **生效方式**
 
-重启生效（7.0.0-LTS 实测 `EFFECTIVE=reboot`）。通过 `ALTER SYSTEM SET` 修改后，重启数据库实例后 `RUNTIME_VALUE` 更新为新值。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
+重启生效（`EFFECTIVE=reboot`）。通过 `ALTER SYSTEM SET` 修改参数并重启数据库实例后，`RUNTIME_VALUE` 更新为新值。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
 
 **配置建议与示例**
 
@@ -944,16 +944,16 @@ ALTER SYSTEM SET AUTONOMOUS_SESSIONS = 8 SCOPE=MEMORY;
 alter system set KNL_AUTONOMOUS_SESSIONS = 9999;  ->  OG-00210, The value of parameter "AUTONOMOUS_SESSIONS" is too large, at most 256
 ```
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 16）
+-- 修改前请记录参数原值。临时设置为 16。
 ALTER SYSTEM SET KNL_AUTONOMOUS_SESSIONS = 16 SCOPE=MEMORY;
 
 -- 读回
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='KNL_AUTONOMOUS_SESSIONS';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 8，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 8，请将下方语句中的 8 替换为修改前记录的值。
 ALTER SYSTEM SET KNL_AUTONOMOUS_SESSIONS = 8 SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
@@ -979,11 +979,11 @@ CONNECT user/password@uds
 
 **类型与取值范围**：`OG_TYPE_REAL`；取值范围 `[0,1]`（闭区间）。
 
-**默认值**：1（7.0.0-LTS 实例 `DV_PARAMETERS.DEFAULT_VALUE`）。
+**默认值**：`1`。
 
 **生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`，修改后立即生效，不需要重启。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
 
-**配置建议**：取值范围为 `[0,1]`，超出该区间会被拒绝。7.0.0-LTS 实测 `ALTER SYSTEM SET NORMAL_USER_RESERVED_SESSIONS_FACTOR = 2 SCOPE=MEMORY;` 报错：
+**配置建议**：取值范围为 `[0,1]`，超出该区间会被拒绝。执行 `ALTER SYSTEM SET NORMAL_USER_RESERVED_SESSIONS_FACTOR = 2 SCOPE=MEMORY;` 时，数据库返回以下错误。
 
 ```
 OG-00202, The parameter value "NORMAL_USER_RESERVED_SESSIONS_FACTOR" was invalid
@@ -991,16 +991,16 @@ OG-00202, The parameter value "NORMAL_USER_RESERVED_SESSIONS_FACTOR" was invalid
 
 （视图取值范围 `[0,1]` 可解释该报错。）
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 0.5）
+-- 修改前请记录参数原值。临时设置为 0.5。
 ALTER SYSTEM SET NORMAL_USER_RESERVED_SESSIONS_FACTOR = 0.5 SCOPE=MEMORY;
 
 -- 读回：该参数为 immediately 生效，VALUE 与 RUNTIME_VALUE 应同时为新值
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='NORMAL_USER_RESERVED_SESSIONS_FACTOR';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 1，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 1，请将下方语句中的 1 替换为修改前记录的值。
 ALTER SYSTEM SET NORMAL_USER_RESERVED_SESSIONS_FACTOR = 1 SCOPE=MEMORY;
 ```
 
@@ -1010,26 +1010,26 @@ ALTER SYSTEM SET NORMAL_USER_RESERVED_SESSIONS_FACTOR = 1 SCOPE=MEMORY;
 
 **类型与取值范围**：`OG_TYPE_INTEGER`；取值范围 `[1,16384]`。
 
-**默认值**：2000（7.0.0-LTS 实例 `DV_PARAMETERS.DEFAULT_VALUE`）。
+**默认值**：`2000`。
 
 **生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`，修改后立即生效，不需要重启。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
 
-**配置建议**：上限为 16384。7.0.0-LTS 实测 `ALTER SYSTEM SET OPEN_CURSORS = 99999999 SCOPE=MEMORY;` 报错：
+**配置建议**：取值上限为 `16384`。执行 `ALTER SYSTEM SET OPEN_CURSORS = 99999999 SCOPE=MEMORY;` 时，数据库返回以下错误。
 
 ```
 OG-00210, The value of parameter "OPEN_CURSORS" is too large, at most 16384
 ```
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 3000）
+-- 修改前请记录参数原值。临时设置为 3000。
 ALTER SYSTEM SET OPEN_CURSORS = 3000 SCOPE=MEMORY;
 
 -- 读回：该参数为 immediately 生效，VALUE 与 RUNTIME_VALUE 应同时为新值
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='OPEN_CURSORS';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 2000，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 2000，请将下方语句中的 2000 替换为修改前记录的值。
 ALTER SYSTEM SET OPEN_CURSORS = 2000 SCOPE=MEMORY;
 ```
 
@@ -1345,7 +1345,7 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'BACKUP_RETRY'
 
 **配置建议与示例**
 
-未启用 DBStor 批量刷盘时保持默认值；在启用该功能的部署中，调整前应评估存储 I/O 和内存负载。生产持久调整需通过 `SCOPE=PFILE` 写入配置并安排重启窗口。以下是在 7.0.0 单节点文件系统实例上验证过的临时设置接口示例，假设原值为 `160`；示例会恢复原值，不重启数据库，也未验证 DBStor 批量刷盘效果。
+未启用 DBStor 批量刷盘时保持默认值；在启用该功能的部署中，调整前应评估存储 I/O 和内存负载。生产持久调整需通过 `SCOPE=PFILE` 写入配置并安排重启窗口。以下示例在使用文件系统存储的单节点实例上临时设置参数并恢复原值，假设原值为 `160`。示例不涉及重启数据库或验证 DBStor 批量刷盘效果。
 
 ```sql
 ALTER SYSTEM SET BATCH_FLUSH_CAPACITY = 161 SCOPE=MEMORY;
@@ -1403,7 +1403,7 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'BLOCK_REPAIR_
 
 **配置建议与示例**
 
-与 `DATA_BUFFER_SIZE` 和服务器可用内存一起规划。资源有限时不要照搬大型性能测试中的高分区数。生产持久调整需按 `SCOPE=PFILE` 和数据库重启流程处理。修改前先查询当前实例的 `VALUE`、`RUNTIME_VALUE`，并核对持久化配置中的原值；下方恢复为 `1` 仅适用于原配置值为 `1` 的实例。若原值不是 `1`，须将恢复命令中的 `1` 换成事先记录的原值。以下是在 7.0.0 实例上验证过的临时设置接口示例，不重启或重新分配缓冲池。
+与 `DATA_BUFFER_SIZE` 和服务器可用内存一起规划。资源有限时不要照搬大型性能测试中的高分区数。生产持久调整需按 `SCOPE=PFILE` 和数据库重启流程处理。修改前先查询当前实例的 `VALUE`、`RUNTIME_VALUE`，并核对持久化配置中的原值；下方恢复为 `1` 仅适用于原配置值为 `1` 的实例。若原值不是 `1`，须将恢复命令中的 `1` 换成事先记录的原值。以下示例仅临时设置参数，不重启数据库，也不重新分配缓冲池。
 
 ```sql
 SELECT NAME, VALUE, RUNTIME_VALUE, DEFAULT_VALUE FROM DV_PARAMETERS WHERE NAME = 'BUF_POOL_NUM';
@@ -1779,7 +1779,7 @@ ALTER SYSTEM SET LSNR_PORT = 1611;
 
 **生效方式**：立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。实测：设为 TRUE → 立即读回 `VALUE=RUNTIME_VALUE=TRUE`；还原 FALSE → 立即读回 FALSE/FALSE，无需重启。
 
-**配置建议**：关闭严格检查会放宽集群状态校验；单节点部署与多节点部署的校验行为可能不同，调整前请确认部署形态与业务要求。修改立即生效，请评估对在线业务的影响。本次验证实例的当前值为 `FALSE`（取值来源未核实，仅作实例状态参考）。
+**配置建议**：关闭严格检查会放宽集群状态校验；单节点部署与多节点部署的校验行为可能不同，调整前请确认部署形态与业务要求。修改立即生效，请评估对在线业务的影响。以下示例假设修改前的参数值为 `FALSE`。
 
 **示例**：
 
@@ -1789,7 +1789,7 @@ SELECT NAME, DATATYPE, RANGE, DEFAULT_VALUE, VALUE, RUNTIME_VALUE
   FROM DV_PARAMETERS WHERE NAME='OG_CLUSTER_STRICT_CHECK';
 -- DEFAULT_VALUE = TRUE, VALUE = RUNTIME_VALUE = TRUE
 
-ALTER SYSTEM SET OG_CLUSTER_STRICT_CHECK = FALSE;   -- 还原为本次验证前的取值（该实例为 FALSE）
+ALTER SYSTEM SET OG_CLUSTER_STRICT_CHECK = FALSE;   -- 仅当修改前的值为 FALSE 时，才执行此语句。
 ```
 
 ## `ALARM_LOG_DIR`
@@ -1830,7 +1830,7 @@ OG-00601, [1:34]Sql syntax error: " is not an existing folder
 
 **生效方式**
 
-重启生效（7.0.0-LTS 实测 `EFFECTIVE=reboot`）。执行 `ALTER SYSTEM SET` 后 `VALUE` 立即改变、`RUNTIME_VALUE` 不变，重启数据库后 `RUNTIME_VALUE` 才等于新的 `VALUE`。
+重启生效（`EFFECTIVE=reboot`）。执行 `ALTER SYSTEM SET` 后 `VALUE` 立即改变、`RUNTIME_VALUE` 不变，重启数据库后 `RUNTIME_VALUE` 才等于新的 `VALUE`。
 
 ## `LOG_BUFFER_SIZE`
 
@@ -1933,7 +1933,7 @@ ALTER SYSTEM SET MES_CHANNEL_UPGRADE_TIME_MS = 0;      -- 还原
 
 ## `MES_CPU_INFO`
 
-**参数说明**：设置 MES 模块使用的 CPU 信息。**可接受的取值格式未确认**：7.0.0-LTS 实测中，形如 `1-3` 的 CPU 区间与任意字符串均被拒绝（报错原文见下），该参数接受的格式需结合产品实现确认；本节仅描述参数配置接口层面的实测结果。
+**参数说明**：设置 MES 模块使用的 CPU 信息。**可接受的取值格式未确认**。以下两条语句分别指定 CPU 区间 `1-3` 和字符串 `grac-verify`，均被拒绝。
 
 **取值范围**：`OG_TYPE_VARCHAR`；参数视图未提供范围。
 
@@ -1976,7 +1976,7 @@ ALTER SYSTEM SET MES_CRC_CHECK_SWITCH = TRUE;    -- 还原
 
 ## `MES_POOL_SIZE`
 
-**参数说明**：设置 MES 模块的内存池大小。该参数的具体消费方式（池数量或容量、单位换算）在 7.0.0-LTS 的公开文档与安装包中未见说明，**实现细节待确认**；本节仅描述参数配置接口层面的实测结果。
+**参数说明**：设置 MES 模块的内存池大小。该参数的具体含义（内存池数量或容量）及单位换算方式尚未确认。本节仅描述参数配置接口的实测结果。
 
 **取值范围**：整数，`[256,16384]`。
 
@@ -1997,7 +1997,7 @@ ALTER SYSTEM SET MES_POOL_SIZE = 256;   -- 还原（下限值）
 
 ## `MES_SSL_CRT_KEY_PATH`
 
-**参数说明**：设置 MES 的 SSL 证书密钥路径。7.0.0-LTS 实测：**该参数要求路径指向已存在的目录**——指向已存在的目录设置成功；指向该目录下不存在的文件被拒绝。
+**参数说明**：设置 MES 的 SSL 证书密钥路径。**该参数要求路径指向已存在的目录**——指向已存在的目录设置成功；指向该目录下不存在的文件被拒绝。
 
 **取值范围**：字符串路径；参数视图未提供范围。
 
@@ -2005,7 +2005,7 @@ ALTER SYSTEM SET MES_POOL_SIZE = 256;   -- 还原（下限值）
 
 **生效方式**：重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
 
-**配置建议**：与 `MES_SSL_SWITCH`、`MES_SSL_KEY_PWD` 联动——**开启 SSL 前必须先配置有效的证书目录与密钥口令（口令须为 Base64 编码）**。7.0.0-LTS 实测：在未配置有效证书的情况下将 `MES_SSL_SWITCH` 持久化为 TRUE 并重启，ogracd 无法启动（详见 issue #62 的边界证据）；路径须为已存在目录，且 oGRAC 运行用户具备读权限。
+**配置建议**：与 `MES_SSL_SWITCH`、`MES_SSL_KEY_PWD` 联动——**开启 SSL 前必须先配置有效的证书目录与密钥口令（口令须为 Base64 编码）**。在未配置有效证书的情况下将 `MES_SSL_SWITCH` 持久化为 TRUE 并重启，ogracd 无法启动（详见 issue #62 的边界证据）；路径须为已存在目录，且 oGRAC 运行用户具备读权限。
 
 **边界证据**：
 
@@ -2019,7 +2019,7 @@ OG-00601, [1:41]Sql syntax error: <已存在目录>/grac.crt is not an existing 
 
 ## `MES_SSL_KEY_PWD`
 
-**参数说明**：设置 MES 的 SSL 证书密钥口令。属敏感参数：**口令值不应写入文档、不应出现在任何公开截图或平台字段中**。7.0.0-LTS 实测：可通过 `SCOPE=MEMORY` 临时设置（不写入参数配置文件），设置返回 `Succeed.`，读回可见值——因含明文口令，不提供该参数的公开截图。
+**参数说明**：设置 MES 的 SSL 证书密钥口令。可通过 `SCOPE=MEMORY` 临时设置口令，不写入参数配置文件。设置成功后返回 `Succeed.`，查询结果中可见明文口令。**请勿将口令写入文档，或在截图及公开平台中显示口令。**
 
 **取值须为 Base64 编码后的口令**：明文口令可被 `ALTER SYSTEM SET` 接受，但实例启动时解码失败；应填写对明文口令做 Base64 编码后的字符串。
 
@@ -2050,7 +2050,7 @@ ALTER SYSTEM SET MES_SSL_KEY_PWD = '<BASE64 编码后的口令>' SCOPE=MEMORY;
 
 **生效方式**：重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
 
-**重要边界（7.0.0-LTS 实测）**：在**未配置有效证书目录与密钥口令**的情况下，将本参数持久化为 `TRUE` 并重启，**ogracd 进程无法启动**（cms 正常启动，ogracd 未起来）；回滚配置文件中该参数为 `FALSE` 后重启恢复。该现象表明本开关与证书配置强耦合：**开启前必须先完成 `MES_SSL_CRT_KEY_PATH` 与 `MES_SSL_KEY_PWD` 的有效配置**。失败时的具体报错以引擎日志为准（属实现细节，待确认），本节只给出可复现的操作序列与结果。
+**注意**：开启 SSL 前，必须正确配置 `MES_SSL_CRT_KEY_PATH` 和 `MES_SSL_KEY_PWD`。未配置有效的证书目录和密钥口令时，将本参数持久化为 `TRUE` 并重启，CMS 正常启动，但 `ogracd` 无法启动。将配置文件中的本参数恢复为 `FALSE` 后重启，`ogracd` 恢复正常。具体错误信息请查看引擎日志。
 
 **配置建议**：
 
@@ -2166,7 +2166,7 @@ ALTER SYSTEM SET MES_SSL_SWITCH = TRUE;    -- 持久化（默认 SCOPE=BOTH）
 
 **取值范围**：布尔值，`FALSE,TRUE`。
 
-**默认值**：内核默认值 `TRUE`；7.0.0-LTS 安装值为 `FALSE`（部署覆盖）。
+**默认值**：内核默认值为 `TRUE`。安装后的实测值为 `FALSE`（部署覆盖）。
 
 **生效方式**：立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
 
@@ -2248,7 +2248,7 @@ OG-00203, KMC_KEY_FILES is a readonly parameter
 
 **取值范围**：布尔值，`FALSE, TRUE`。
 
-**默认值**：内核默认值 `FALSE`；7.0.0-LTS 安装值为 `TRUE`（部署覆盖）。
+**默认值**：内核默认值为 `FALSE`。安装后的实测值为 `TRUE`（部署覆盖）。
 
 **生效方式**：立即生效（`MODIFIABLE=TRUE`、`EFFECTIVE=immediately`）。
 
@@ -3191,7 +3191,7 @@ OG-00202, The parameter value "LOG_FILE_NAME_CONVERT" was invalid
 
 > **备注：** `DV_PARAMETERS.RANGE` 显示为 `[1,512]`，实际设置上限取决于 `ENABLE_DUAL_CLUSTER`。
 
-**默认值**：内核默认值 `1`；7.0.0-LTS 安装值为 `64`（部署时由自动调优写入）。
+**默认值**：内核默认值为 `1`。安装后的实测值为 `64`（部署时由自动调优写入）。
 
 **生效方式**：重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
 
@@ -3217,15 +3217,15 @@ OG-00202, The parameter value "LOG_FILE_NAME_CONVERT" was invalid
 
 **配置建议与示例**
 
-建议保留默认值。调大该值会增加每个新建会话所需的内存，应结合并发会话数和 `SESSIONS` 评估总开销。oGRAC 7.0.0 的查询校验会拒绝形如 `表名@链接名` 的远程表引用，调大此参数不能启用该查询方式。
+建议保留默认值。调大该值会增加每个新建会话所需的内存，应结合并发会话数和 `SESSIONS` 评估总开销。oGRAC 的查询校验会拒绝形如 `表名@链接名` 的远程表引用，调大此参数不能启用该查询方式。
 
-以下示例仅展示 oGRAC 7.0.0-LTS 单节点文件系统实例的设置与读回结果。该实例接受了 `SCOPE=MEMORY` 试设，`VALUE` 从 `32` 变为 `33`，`RUNTIME_VALUE` 仍为 `32`。先查询并记录修改前的值。若原 `VALUE` 不为 `32`，请将恢复语句中的 `32` 替换为记录的原 `VALUE`。
+以下示例展示单节点文件系统实例的设置与查询结果。使用 `SCOPE=MEMORY` 临时修改参数后，`VALUE` 从 `32` 变为 `33`，`RUNTIME_VALUE` 仍为 `32`。请先查询并记录修改前的值。若原 `VALUE` 不为 `32`，请将恢复语句中的 `32` 替换为记录的原 `VALUE`。
 
 ```sql
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABLES';
 ALTER SYSTEM SET MAX_LINK_TABLES = 33 SCOPE=MEMORY;
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABLES';
--- 恢复本例修改前的值并核对
+-- 恢复修改前的值并核对查询结果。
 ALTER SYSTEM SET MAX_LINK_TABLES = 32 SCOPE=MEMORY;
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABLES';
 ```
@@ -3256,7 +3256,7 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABL
 
 **参数描述**
 
-该参数在实例级保存远程参数数量的配置值。oGRAC 7.0.0 的常规 SQL 绑定参数数量检查使用固定上限 `32768`，调整本参数不会改变该检查的上限。
+该参数在实例级保存远程参数数量的配置值。oGRAC 的常规 SQL 绑定参数数量检查使用固定上限 `32768`，调整本参数不会改变该检查的上限。
 
 **类型与取值范围**
 
@@ -3326,7 +3326,7 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MAX_LINK_TABL
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MERGE_SORT_BATCH_SIZE';
 ALTER SYSTEM SET MERGE_SORT_BATCH_SIZE = 100001 SCOPE=MEMORY;
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MERGE_SORT_BATCH_SIZE';
--- 恢复本例修改前的值并核对
+-- 恢复修改前的值并核对查询结果。
 ALTER SYSTEM SET MERGE_SORT_BATCH_SIZE = 100000 SCOPE=MEMORY;
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MERGE_SORT_BATCH_SIZE';
 ```
@@ -3391,7 +3391,7 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MERGE_SORT_BA
 
 | 格式 | 显示内容 |
 | --- | --- |
-| `SIMPLE` | 仅选择操作编号、操作名称和表名。使用前请参见下方的版本限制。 |
+| `SIMPLE` | 仅选择操作编号、操作名称和表名。使用前请参见下方的使用限制。 |
 | `BASIC` | 在 `SIMPLE` 的基础上增加所有者、估算行数、代价、字节数和备注等列。 |
 | `TYPICAL` | 在 `BASIC` 的基础上显示可用的谓词信息。 |
 | `ALL` | 包含 `TYPICAL` 的显示选项，并启用 `QUERY_BLOCK` 和 `OUTLINE` 选项。 |
@@ -3410,9 +3410,9 @@ SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'MERGE_SORT_BA
 
 建议保留 `TYPICAL`，以便查看执行步骤和过滤条件。仅排查当前会话时，建议在会话级别调整，避免影响其他使用实例默认格式的会话。
 
-**版本限制**
+**使用限制**
 
-在 oGRAC 7.0.0-LTS 单节点文件系统实例中，使用 `TYPICAL` 时能正常显示计划。切换到 `SIMPLE` 后可以读回该值，但在同一会话中对同一查询执行 `EXPLAIN` 时未观察到计划输出。建议避免使用 `SIMPLE`，也避免省略基本格式而只指定附加选项。
+在使用文件系统存储的单节点实例中，使用 `TYPICAL` 时能正常显示计划。切换到 `SIMPLE` 后可以读回该值，但在同一会话中对同一查询执行 `EXPLAIN` 时未观察到计划输出。建议避免使用 `SIMPLE`，也避免省略基本格式而只指定附加选项。
 
 ## **QUORUM_ANY**
 
@@ -3852,7 +3852,7 @@ RAFT 使用的本地数据目录。
 
 **取值范围**：布尔值，`FALSE,TRUE`。
 
-**默认值**：内核默认值 `FALSE`；7.0.0-LTS 安装值为 `TRUE`。
+**默认值**：内核默认值为 `FALSE`。安装后的实测值为 `TRUE`。
 
 **生效方式**：重启生效（`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`）。
 
@@ -3967,11 +3967,11 @@ RAFT 使用的本地数据目录。
 
 `OG_TYPE_INTEGER`；取值范围 `[1, 4294967295]`（下限 1；上限按 32 位无符号整数校验）。
 
-**默认值**：1000（7.0.0-LTS 实例 `DV_PARAMETERS.DEFAULT_VALUE`）。
+**默认值**：`1000`。
 
-**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。7.0.0-LTS 实测：`ALTER SYSTEM SET` 后 `VALUE` 立即变、`RUNTIME_VALUE` 不变；重启后 `RUNTIME_VALUE` 才等于新 `VALUE`。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
+**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。执行 `ALTER SYSTEM SET` 后，`VALUE` 立即更新，`RUNTIME_VALUE` 保持不变。重启实例后，`RUNTIME_VALUE` 才等于新的 `VALUE`。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
 
-**配置建议**：视图 `RANGE` 为 `[1,-)`，即未给出固定上限。7.0.0-LTS 实测下限被拒，报错原文：
+**配置建议**：视图 `RANGE` 为 `[1,-)`，即未给出固定上限。参数值低于下限时，数据库返回以下错误。
 
 ```
 alter system set RAFT_PENDING_CMDS_BUFFER_SIZE = 0;  ->  OG-00209, The value of parameter "RAFT_PENDING_CMDS_BUFFER_SIZE" is too small, at least 1
@@ -3979,16 +3979,16 @@ alter system set RAFT_PENDING_CMDS_BUFFER_SIZE = 0;  ->  OG-00209, The value of 
 
 上限为 4294967295（32 位无符号整数校验上限）。修改需重启。**生效条件**：仅在启用 RAFT 的部署中生效；单节点、未启用 RAFT 时该值仅保存，不代表已生效。
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 2000）
+-- 修改前请记录参数原值。临时设置为 2000。
 ALTER SYSTEM SET RAFT_PENDING_CMDS_BUFFER_SIZE = 2000 SCOPE=MEMORY;
 
 -- 读回
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='RAFT_PENDING_CMDS_BUFFER_SIZE';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 1000，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 1000，请将下方语句中的 1000 替换为修改前记录的值。
 ALTER SYSTEM SET RAFT_PENDING_CMDS_BUFFER_SIZE = 1000 SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
@@ -3999,28 +3999,28 @@ ALTER SYSTEM SET RAFT_PENDING_CMDS_BUFFER_SIZE = 1000 SCOPE=MEMORY;
 
 **类型与取值范围**：`OG_TYPE_INTEGER`；取值范围 `[1,10000]`。
 
-**默认值**：100（7.0.0-LTS 实例 `DV_PARAMETERS.DEFAULT_VALUE`）。
+**默认值**：`100`。
 
-**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。7.0.0-LTS 实测：`ALTER SYSTEM SET` 后 `VALUE` 立即变、`RUNTIME_VALUE` 不变；重启后 `RUNTIME_VALUE` 才等于新 `VALUE`。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
+**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。执行 `ALTER SYSTEM SET` 后，`VALUE` 立即更新，`RUNTIME_VALUE` 保持不变。重启实例后，`RUNTIME_VALUE` 才等于新的 `VALUE`。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
 
-**配置建议**：取值范围 `[1,10000]`。7.0.0-LTS 实测越界被拒，报错原文：
+**配置建议**：取值范围 `[1,10000]`。设置的值超出范围时，数据库返回以下错误。
 
 ```
 alter system set RAFT_RECEIVE_BUFFER_SIZE = 99999;  ->  OG-00211, The value of parameter "RAFT_RECEIVE_BUFFER_SIZE" should be in [1, 10000]
 ```
 
-（`OG-00211` 是 7.0.0-LTS 实测见到的第三类越界错误码，`should be in [a, b]` 形式，与 `OG-00209`（too small）、`OG-00210`（too large）并列。）修改需重启。**生效条件**：仅在启用 RAFT 的部署中生效；单节点、未启用 RAFT 时该值仅保存，不代表已生效。
+越界错误包括 `OG-00211`（`should be in [a, b]`）、`OG-00209`（too small）和 `OG-00210`（too large）。修改需重启。**生效条件**：仅在启用 RAFT 的部署中生效；单节点、未启用 RAFT 时该值仅保存，不代表已生效。
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 200）
+-- 修改前请记录参数原值。临时设置为 200。
 ALTER SYSTEM SET RAFT_RECEIVE_BUFFER_SIZE = 200 SCOPE=MEMORY;
 
 -- 读回
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='RAFT_RECEIVE_BUFFER_SIZE';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 100，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 100，请将下方语句中的 100 替换为修改前记录的值。
 ALTER SYSTEM SET RAFT_RECEIVE_BUFFER_SIZE = 100 SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
@@ -4031,11 +4031,11 @@ ALTER SYSTEM SET RAFT_RECEIVE_BUFFER_SIZE = 100 SCOPE=MEMORY;
 
 **类型与取值范围**：`OG_TYPE_INTEGER`；取值范围 `[1,10000]`。
 
-**默认值**：100（7.0.0-LTS 实例 `DV_PARAMETERS.DEFAULT_VALUE`）。
+**默认值**：`100`。
 
-**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。7.0.0-LTS 实测：`ALTER SYSTEM SET` 后 `VALUE` 立即变、`RUNTIME_VALUE` 不变；重启后 `RUNTIME_VALUE` 才等于新 `VALUE`。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
+**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。执行 `ALTER SYSTEM SET` 后，`VALUE` 立即更新，`RUNTIME_VALUE` 保持不变。重启实例后，`RUNTIME_VALUE` 才等于新的 `VALUE`。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
 
-**配置建议**：取值范围 `[1,10000]`。7.0.0-LTS 实测越界被拒，报错原文：
+**配置建议**：取值范围 `[1,10000]`。设置的值超出范围时，数据库返回以下错误。
 
 ```
 alter system set RAFT_SEND_BUFFER_SIZE = 0;  ->  OG-00211, The value of parameter "RAFT_SEND_BUFFER_SIZE" should be in [1, 10000]
@@ -4043,16 +4043,16 @@ alter system set RAFT_SEND_BUFFER_SIZE = 0;  ->  OG-00211, The value of paramete
 
 修改需重启。**生效条件**：仅在启用 RAFT 的部署中生效；单节点、未启用 RAFT 时该值仅保存，不代表已生效。
 
-**试设与恢复示例**（下列设置值取自 7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 200）
+-- 修改前请记录参数原值。临时设置为 200。
 ALTER SYSTEM SET RAFT_SEND_BUFFER_SIZE = 200 SCOPE=MEMORY;
 
 -- 读回
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='RAFT_SEND_BUFFER_SIZE';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 100，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 100，请将下方语句中的 100 替换为修改前记录的值。
 ALTER SYSTEM SET RAFT_SEND_BUFFER_SIZE = 100 SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
@@ -4062,9 +4062,9 @@ ALTER SYSTEM SET RAFT_SEND_BUFFER_SIZE = 100 SCOPE=MEMORY;
 **参数描述**  
 RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所需页面，用于缩短实例或节点故障后的恢复时间。
 
-**版本说明**
+**参数检查**
 
-本节 RBP 参数定义以 oGRAC 7.0.0 实现为依据。在 openEuler 20.03/aarch64 的 7.0.0 发行包中，`DV_PARAMETERS` 实测包含 `USE_RBP`、`RBP_PORT` 和 `RBP_RT_ANALYSIS`；此前测试的 7.0.0-RC3 发行包未检出这三项。使用其他发行包前，应先在实际实例的参数视图中核对可用项。
+在 openEuler 20.03/aarch64 环境中，不同发行包提供的 RBP 参数可能不同。配置前，请查询当前实例的 `DV_PARAMETERS` 视图，确认是否支持 `USE_RBP`、`RBP_PORT` 和 `RBP_RT_ANALYSIS`。
 
 默认关闭：未部署 RBPS 或不需要恢复加速时，关闭该能力可以避免引入额外资源开销。
 
@@ -4208,7 +4208,7 @@ RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所�
 **配置建议**
 
 - 该参数需要 `USE_RBP=TRUE`、`RBP_FOR_RECOVERY=TRUE` 才有实际意义。
-- oGRAC 7.0.0 的运行期分析启用检查还要求 DTC 集群模式、节点数为 2，并且未启用 DBStor。单独将本参数设为 `TRUE` 不足以证明运行期分析线程已经工作。
+- 启用运行期分析还要求使用 DTC 集群模式、节点数为 2，并且未启用 DBStor。单独将本参数设为 `TRUE` 不足以证明运行期分析线程已经工作。
 - 对运行期资源消耗敏感，或不属于 DTC 恢复加速场景时，保持默认值。
 
 ## **RBP_RT_PARSE_WORKERS**
@@ -4600,7 +4600,7 @@ RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所�
 
 控制执行 RESTORE 时是否校验备份集的数据库版本与当前数据库版本一致。
 
-设置为 `TRUE` 时，恢复任务在打开备份集阶段做版本校验，避免使用不兼容的备份集恢复数据。校验取版本号按点号分隔的前三段进行比较（例如 `7.0.0.sp001` 只比较 `7.0.0`），前三段一致才通过，构建后缀不同不影响通过。旧的非并行备份格式在校验开启时会被直接拒绝。
+设置为 `TRUE` 时，恢复任务在打开备份集阶段做版本校验，避免使用不兼容的备份集恢复数据。校验时按点号分隔版本号，前三段一致才通过，构建后缀不同不影响通过。旧的非并行备份格式在校验开启时会被直接拒绝。
 
 设置为 `FALSE` 时跳过该版本校验，直接继续恢复。
 
@@ -4656,7 +4656,7 @@ RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所�
 
 **参数描述**
 
-设置实例初始化锁池时从共享内存池申请的页数。`lock_area_init` 按此值创建锁池，并据此确定初始锁项容量。这里的页是共享内存池的页，7.0.0 源码中的大小为 32 KiB。
+设置实例初始化锁池时从共享内存池申请的页数。`lock_area_init` 按此值创建锁池，并据此确定初始锁项容量。这里的页是共享内存池的页，源码中的大小为 32 KiB。
 
 **类型与取值范围**
 
@@ -4718,7 +4718,7 @@ RBP 总开关。开启后，数据库可与 RBPS 配合保存和读取恢复所�
 
 结合 `VARIANT_MEMORY_AREA_SIZE`、其他 SGA 内存区和主机可用内存估算启动开销。调整前确认工作负载确有变长内存分配压力，并为实例其他内存和操作系统保留空间。
 
-下例适用于原值和运行值均为 `32M` 的验证实例。请先记录实际原值，恢复时使用该实例记录的值。7.0.0-LTS 实例上试设后读回 `33M / 32M`，恢复后读回 `32M / 32M`。验证范围为设置接口及读回。
+下例适用于 `VALUE` 和 `RUNTIME_VALUE` 均为 `32M` 的实例。请先记录实际原值，恢复时使用记录的值。临时设置后，`VALUE` 和 `RUNTIME_VALUE` 的查询结果为 `33M / 32M`，恢复后为 `32M / 32M`。示例仅验证参数设置和查询结果。
 
 ```sql
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS
@@ -4771,11 +4771,11 @@ WHERE NAME = 'LARGE_VARIANT_MEMORY_AREA_SIZE';
 
 **生效方式**
 
-`DV_PARAMETERS.MODIFIABLE` 为 `TRUE`，`EFFECTIVE` 为 `immediately`。7.0.0 的设置校验要求 `SCOPE=BOTH`。修改涉及运行配置、参数文件和已有 SSL 口令密文，应通过实例的密钥维护流程进行。
+`DV_PARAMETERS.MODIFIABLE` 为 `TRUE`，`EFFECTIVE` 为 `immediately`。设置该参数时，生效范围必须为 `SCOPE=BOTH`。修改涉及运行配置、参数文件和已有 SSL 口令密文，应通过实例的密钥维护流程进行。
 
 **配置建议**
 
-保护工作密钥、因子密钥、相关配置及备份。核对参数时，只查询类型、长度、生效方式等非敏感属性，值字段使用掩码。7.0.0-LTS 验证实例仅完成视图与源码核对。
+保护工作密钥、因子密钥、相关配置及备份。核对参数时，只查询类型、长度、生效方式等非敏感属性，值字段使用掩码。
 
 ## **LOCAL_TEMPORARY_TABLE_ENABLED**
 
@@ -4815,7 +4815,7 @@ WHERE NAME = 'LARGE_VARIANT_MEMORY_AREA_SIZE';
 
 **生效方式**
 
-可修改，`DV_PARAMETERS.EFFECTIVE` 为 `reboot`。持久修改可使用 `SCOPE=PFILE`，并在维护窗口重启以使 agent 按新配置初始化。7.0.0 源码中，内存设置的通知函数也会更新实例属性，新初始化的 agent 和登录响应可能读取该属性。评估在线修改影响时，应结合设置方式、连接状态和客户端协议版本。
+可修改，`DV_PARAMETERS.EFFECTIVE` 为 `reboot`。持久修改可使用 `SCOPE=PFILE`，并在维护窗口重启以使 agent 按新配置初始化。源码中，内存设置的通知函数也会更新实例属性，新初始化的 agent 和登录响应可能读取该属性。评估在线修改影响时，应结合设置方式、连接状态和客户端协议版本。
 
 **配置建议**
 
@@ -4843,9 +4843,9 @@ WHERE NAME = 'LARGE_VARIANT_MEMORY_AREA_SIZE';
 
 **生效方式**
 
-重启生效（7.0.0-LTS 实测 `EFFECTIVE=reboot`）。7.0.0-LTS 实测：`ALTER SYSTEM SET TEMP_BUFFER_SIZE = 1G` 返回 `Succeed.`，随后回退为 `2G`；实例启动加载的仍是 `2G`。
+重启生效（`EFFECTIVE=reboot`）。执行 `ALTER SYSTEM SET TEMP_BUFFER_SIZE = 1G` 返回 `Succeed.`，随后将参数恢复为 `2G`。实例启动时加载的值仍为 `2G`。
 
-数据库启动时出现告警（原文来自7.0.0-LTS 实例运行日志 `ogracd.rlog`）：
+数据库启动时出现告警（摘自实例运行日志 `ogracd.rlog`）：
 
 ```
 The parameter temp pool num (8) is too large, reset to (1), each temp pool must not be smaller than (2147483648).
@@ -4891,11 +4891,11 @@ The parameter temp pool num (8) is too large, reset to (1), each temp pool must 
 
 **类型与取值范围**：`OG_TYPE_INTEGER`；取值范围 `[0,1T]`。
 
-**默认值**：128M（7.0.0-LTS 实例 `DV_PARAMETERS.DEFAULT_VALUE`）。
+**默认值**：`128M`。
 
-**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。7.0.0-LTS 实测：`ALTER SYSTEM SET` 后 `VALUE` 立即变、`RUNTIME_VALUE` 不变；`deploy stop` 后 `deploy start` 重启，重启后 `RUNTIME_VALUE` 才等于新 `VALUE`。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
+**生效方式**：`MODIFIABLE=TRUE`、`EFFECTIVE=reboot`。执行 `ALTER SYSTEM SET` 后，`VALUE` 立即更新，`RUNTIME_VALUE` 保持不变。依次执行 `deploy stop` 和 `deploy start` 重启实例后，`RUNTIME_VALUE` 才等于新的 `VALUE`。使用 `SCOPE=MEMORY` 仅用于临时验证、不持久化；持久化请省略 scope（默认 `SCOPE=BOTH`）或使用 `SCOPE=PFILE`。
 
-**配置建议**：视图 `RANGE` 为 `[0,1T]`。7.0.0-LTS 实测越界被拒，报错原文：
+**配置建议**：视图 `RANGE` 为 `[0,1T]`。设置的值超出范围时，数据库返回以下错误。
 
 ```
 alter system set PMA_BUFFER_SIZE = 2T;  ->  OG-00601, [1:36]Sql syntax error: size value is bigger than maximum(1099511627776) required
@@ -4903,16 +4903,16 @@ alter system set PMA_BUFFER_SIZE = 2T;  ->  OG-00601, [1:36]Sql syntax error: si
 
 1099511627776 字节 = 1T，与视图上限一致。修改需重启，请安排在维护窗口。
 
-**试设与恢复示例**（下列设置值取自7.0.0-LTS 实测设置过的值）：
+**临时修改与恢复**
 
 ```sql
--- 试设（7.0.0-LTS 实测设置值 256M）
+-- 修改前请记录参数原值。临时设置为 256M。
 ALTER SYSTEM SET PMA_BUFFER_SIZE = 256M SCOPE=MEMORY;
 
 -- 读回：VALUE 立即为新值，RUNTIME_VALUE 在重启前仍为旧值
 SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME='PMA_BUFFER_SIZE';
 
--- 恢复安装后原值（7.0.0-LTS 实例安装后原值为 128M，请与实际实例核对后再执行）
+-- 恢复原值。若原值不是 128M，请将下方语句中的 128M 替换为修改前记录的值。
 ALTER SYSTEM SET PMA_BUFFER_SIZE = 128M SCOPE=MEMORY;
 -- 该参数为 reboot 生效：重启（deploy stop / deploy start）后 RUNTIME_VALUE 才恢复为新设置值
 ```
@@ -4928,9 +4928,9 @@ ALTER SYSTEM SET PMA_BUFFER_SIZE = 128M SCOPE=MEMORY;
 
 **生效方式**
 
-立即生效（7.0.0-LTS 实例 `DV_PARAMETERS` 实测 `EFFECTIVE=immediately`、`MODIFIABLE=TRUE`）。
+立即生效（`DV_PARAMETERS` 视图显示 `EFFECTIVE=immediately`、`MODIFIABLE=TRUE`）。
 
-7.0.0-LTS 实测 `ALTER SYSTEM SET CHECKPOINT_IO_CAPACITY = 5000 SCOPE=MEMORY;` 报错：
+执行 `ALTER SYSTEM SET CHECKPOINT_IO_CAPACITY = 5000 SCOPE=MEMORY;` 时，数据库返回以下错误。
 
 ```
 OG-00210, The value of parameter "CHECKPOINT_IO_CAPACITY" is too large, at most 4096
