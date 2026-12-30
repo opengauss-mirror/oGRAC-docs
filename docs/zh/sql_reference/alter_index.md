@@ -13,45 +13,47 @@ ALTER INDEX用于修改现有索引的定义。
 - 重命名表索引的名称。
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        RENAME TO [ schema_name.]new_name;
+    ALTER INDEX [schema_name.]index_name
+        RENAME TO [schema_name.]new_name;
     ```
 
 - 重建表索引或索引分区。
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        REBUILD [ PARTITION part_name[,...] | SUBPARTITION subpart_name[,...] ] 
-        [ PARALLEL n | PCTFREE n | TABLESPACE tablespace_name ] [,...] ;
+    ALTER INDEX [schema_name.]index_name
+        REBUILD [ PARTITION part_name | SUBPARTITION subpart_name ]
+            [ PCTFREE n ] [ PARALLEL n ];
     ```
+
+    `REBUILD` 的 `PCTFREE` 和 `PARALLEL` 选项在两种解析器下均可使用。`USE_BISON_PARSER = TRUE` 时，每次最多指定一个分区或子分区。仅原生解析器（`USE_BISON_PARSER = FALSE`）支持 `TABLESPACE tablespace_name` 选项和以逗号分隔的多个分区名或子分区名（最多 32 个）。
 
 - 索引空页回收。
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        COALESCE
+    ALTER INDEX [schema_name.]index_name
+        COALESCE;
     ```
 
 - 设置失效索引。
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        UNUSABLE
+    ALTER INDEX [schema_name.]index_name
+        UNUSABLE;
     ```
 
 - 修改索引初始数据页面上事务槽的个数。
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        INITRANS integer
+    ALTER INDEX [schema_name.]index_name
+        INITRANS integer;
     ```
 
 - 修改特定分区或二级分区索引。
 
     ```
-    ALTER INDEX [ schema_name.]index_name ON [ schema_name.]table_name
-        MODIFY [ PARTITION part_name { COALESCE | UNUSABLE | INITRANS integer }
-                 | SUBPARTITION subpart_name { COALESCE | UNUSABLE } ]
+    ALTER INDEX [schema_name.]index_name
+        MODIFY { PARTITION part_name { COALESCE | UNUSABLE | INITRANS integer }
+                 | SUBPARTITION subpart_name { COALESCE | UNUSABLE } };
     ```
 
 ## 参数说明
@@ -59,8 +61,6 @@ ALTER INDEX用于修改现有索引的定义。
 - **schema_name**: 模式名
 
 - **index_name**: 要修改的索引名
-
-- **table_name**: 索引所在的表名
 
 - **new_name**: 新的索引名
 
@@ -95,19 +95,19 @@ SQL> CREATE TABLE alter_index_test(id INT) PARTITION BY RANGE(id)
 SQL> CREATE INDEX idx ON alter_index_test(id) LOCAL;
 
 -- 重命名索引
-SQL> ALTER INDEX idx ON alter_index_test RENAME TO new_idx;
+SQL> ALTER INDEX idx RENAME TO new_idx;
 
 -- 失效索引
-SQL> ALTER INDEX new_idx ON alter_index_test UNUSABLE;
+SQL> ALTER INDEX new_idx UNUSABLE;
 
 -- 重建索引
-SQL> ALTER INDEX new_idx ON alter_index_test REBUILD PCTFREE 50;
+SQL> ALTER INDEX new_idx REBUILD;
 
--- 重建索引分区，指定并行度
-SQL> ALTER INDEX new_idx ON alter_index_test REBUILD PARTITION p2 PARALLEL 2;
+-- 重建索引分区 p2
+SQL> ALTER INDEX new_idx REBUILD PARTITION p2;
 
 -- 指定分区p1的INITRANS
-SQL> ALTER INDEX new_idx ON alter_index_test MODIFY PARTITION p1 INITRANS 200;
+SQL> ALTER INDEX new_idx MODIFY PARTITION p1 INITRANS 200;
 
 SQL> DROP TABLE alter_index_test;
 ```
