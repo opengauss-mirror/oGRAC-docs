@@ -15,6 +15,7 @@
 - 执行如下操作时需要在数据库为open restricted的状态下执行：
     - 修改数据文件名称
 - 只能对用户的表空间设置AUTOOFFLINE的属性
+- `_ENABLE_GBP=TRUE` 时不允许执行 `ALTER TABLESPACE`，包括重命名表空间、收缩或压缩表空间、修改 `AUTOOFFLINE`/`AUTOEXTEND`、增加或删除数据文件、重命名数据文件。语句可以通过解析，执行时返回 `OG-01110, The operation alter tablespace when GBP is enabled was not allowed`。
 
 ## 语法格式
 
