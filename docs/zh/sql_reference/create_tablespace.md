@@ -17,6 +17,7 @@
 
 ```sql
 CREATE [UNDO] TABLESPACE name
+    [EXTENTS page_count]
     DATAFILE {datafile_clause [, ...]} 
     [autooffline_clause]
     [NOLOGGING | EXTENT AUTOALLOCATE]
@@ -57,7 +58,11 @@ CREATE [UNDO] TABLESPACE name
 ## 参数说明
 
 - **UNDO**: 创建UNDO表空间
-- **file_name**: 表空间数据文件路径，可以指定绝对路径，也可以指定为相对路径，相对路径保存在数据目录。数据文件所在目录/父目录的属主和属组与数据库安装用户一致，权限700。非 DBStor 模式下，数据文件路径不能以 `-` 或 `*` 开头。
+- **EXTENTS page_count**: 普通表空间中每个区的页数。取值为 8 到 8192 之间的 2 的整数次幂。`EXTENTS` 不能与 `EXTENT AUTOALLOCATE` 同时指定。
+    - 对于固定区大小的普通表空间，省略 `EXTENTS` 时使用创建表空间时的 `DEFAULT_EXTENTS` 值。该参数的引擎默认值为 8，安装默认值为 128。可查询 `ADM_TABLESPACES.EXTENT_PAGES` 确认每个区的实际页数。
+- **file_name**: 表空间数据文件路径。非 DBStor 模式下，数据文件路径不能以 `-` 或 `*` 开头。
+    - 单节点使用本地文件系统时，可以指定绝对路径或相对路径。相对路径默认位于数据目录的 `data` 子目录下。数据文件所在目录的属主和属组应与数据库安装用户一致，权限为 700。
+    - 多节点集群必须使用所有节点都能访问的共享存储路径。
 - **NOLOGGING**: 表空间为NOLOGGING类型，不能同时指定 `EXTENT AUTOALLOCATE`。
 - **EXTENT AUTOALLOCATE**: 自动分配表空间的 extent 大小，不能用于 `NOLOGGING` 表空间。
 - **COMPRESS**: 表压缩特性，集群模式不适用
@@ -69,6 +74,8 @@ CREATE [UNDO] TABLESPACE name
 - **AUTOOFFLINE ON/OFF**: 表空间自动离线，启动时生效，文件打开失败自动离线。只能对用户表空间设置。
 
 ## 示例
+
+以下示例使用单节点本地文件系统。使用 DSS 时，请先执行 `SHOW PARAMETER SHARED_PATH` 确认共享卷组名，再替换示例中的数据文件路径。例如，卷组为 `+vg1` 时，第一个示例中的路径应改为 `'+vg1/tbs1.dbf'`。在 DSS 上创建和扩展表空间的完整示例见[表空间管理](../database_administration_guide/data_object_management/tablespace_management.md)。
 
 ```
 -- 1. 创建基础表空间

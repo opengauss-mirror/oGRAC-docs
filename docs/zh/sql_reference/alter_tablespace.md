@@ -71,14 +71,17 @@ datafile_clause ::= 'file_name' SIZE integer [ K | M | G ] [COMPRESS]
 
 - **RENAME TO new_tablespace_name**: 修改表空间的名称
 
-- **SHRINK SPACE KEEP integer [ K | M | G | T ]**: 收缩表空间大小。
-    - 实例参数 `ENABLE_HWN_CHANGE` 的运行值必须为 `TRUE`。该参数默认为 `FALSE`，修改后重启实例生效。
-    - `KEEP` 指定的大小不得小于该表空间中各数据文件最小保留大小之和。
+- **SHRINK SPACE KEEP integer [ K | M | G | T ]**: 收缩表空间。`KEEP` 指定收缩后希望保留的表空间总大小。
+    - 实例参数 `ENABLE_HWN_CHANGE` 的运行值必须为 `TRUE`。该参数只读，默认为 `FALSE`，不能通过 `ALTER SYSTEM SET` 修改。请在实例启动前配置，启动后执行以下语句，检查 `RUNTIME_VALUE` 列。
+
+        ```sql
+        SELECT NAME, VALUE, RUNTIME_VALUE FROM DV_PARAMETERS WHERE NAME = 'ENABLE_HWN_CHANGE';
+        ```
+
+    - `KEEP` 指定的大小不得小于该表空间中各数据文件最小保留大小之和。实际可回收的空间取决于各数据文件高水位线以上的连续空闲空间和各文件的最小保留大小。
     - 在RESTRICTED模式且保证无残留事务的前提下，可以用于重建UNDO表空间。
     - 在OPEN模式下可以对除了TEMP表空间之外的其他表空间进行收缩。
     - TEMP表空间需要在OPEN RESTRICT模式下进行收缩。
-    - 表空间实际可收缩的空间大小依赖当前表空间中的各个数据文件从高水位线开始的连续空闲空间大小。
-    - 当用户指定的KEEP SIZE小于实际可保留的空间时，以用户指定的保留空间大小为准，当用户指定的KEEP SIZE大于等于实际可保留的空间时，以实际可保留的空间大小为准
     - SHRINK操作被中断后可能造成信息残留。
 
     取值范围：`1M - 8000T`
@@ -101,7 +104,9 @@ datafile_clause ::= 'file_name' SIZE integer [ K | M | G ] [COMPRESS]
       - 当MAXSIZE和NEXT同时设置时，指定的上限值不得小于指定的自动扩展值
 
 - **ADD DATAFILE { 'file_name' SIZE integer [ K | M | G ] [COMPRESS] [AUTOEXTEND ...] [ segments integer ] }**: 向表空间中添加数据文件
-    - `file_name`为数据文件名，如果指定文件名是相对路径的格式时，默认保存在数据目录的data目录下。非 DBStor 模式下，数据文件路径不能以 `-` 或 `*` 开头。
+    - `file_name` 为数据文件路径。非 DBStor 模式下，数据文件路径不能以 `-` 或 `*` 开头。
+        - 单节点使用本地文件系统时，相对路径默认位于数据目录的 `data` 子目录下。
+        - 多节点集群必须使用共享存储路径。使用 DSS 时，先执行 `SHOW PARAMETER SHARED_PATH` 确认共享卷组名，再将示例 `'+vg1/my_datafile.dbf'` 中的 `+vg1` 替换为实际卷组名。
     - COMPRESS表示指定新增的数据文件为压缩属性，压缩文件用于存储压缩属性的表，当使用压缩表特性时，需要同步在对应表空间下创建压缩文件。
     - AUTOEXTEND属性参考上一个描述
     - **segments integer** 表示需要扩展的SEGMENT数量，SEGMENTS子句仅在RESTRICT模式下可用，且仅支持UNDO表空间，仅支持单次添加单个数据文件。SEGMENTS子句的取值下限为1，在_UNDO_SEGMENTS尚未达到1024上限时，子句的上限取值为`1024 - 当前UNDO_SEGMENTS的大小`。若_UNDO_SEGMENTS已经为1024了，那么此时无法继续扩展。SEGMENTS子句是一种在受限模式下使用的补救措施，其过程包含了多个涉及资源持久化的过程，所以无法保证整个端到端操作的原子性。如果在使用SEGMENTS子句的过程中出现异常，用户需要根据实际情况自行处理。
