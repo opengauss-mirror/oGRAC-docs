@@ -9,6 +9,7 @@
 - 清除其他用户的表需要TRUNCATE ANY TABLE权限
 - TRUNCATE语句不能回滚
 - 数据库重启回滚期间不支持
+- `_ENABLE_GBP=TRUE` 时不允许执行 `TRUNCATE TABLE`，包括 `PURGE`、`DROP STORAGE`、`REUSE STORAGE` 等形式。语句可以通过解析，执行时返回 `OG-01110, The operation truncate table when GBP is enabled was not allowed`。
 
 ## 语法格式
 
